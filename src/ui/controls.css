@@ -61,6 +61,7 @@
   text-align: left;
   color: var(--accent);
   font-size: var(--fs-body);
+  text-decoration: none;
 }
 
 .row-action:active:not(:disabled) {
