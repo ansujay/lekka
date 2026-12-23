@@ -695,6 +695,18 @@
   }
 }
 
+/* The fallback picker (every file type), under the main button's hint. */
+.import__any {
+  margin: 0 var(--sp-4);
+  font-size: var(--fs-footnote);
+  text-align: start;
+}
+
+/* What a snapshot restore takes away: said plainly, not as small print. */
+.import-lose {
+  font-weight: 600;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .import__body,
   .import-series__edit,

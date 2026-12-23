@@ -6,12 +6,14 @@ import type { SnapshotSummary } from '../../storage/snapshots';
 import { useApp, useAppState } from '../../state/react';
 import { Sheet } from '../../ui/Sheet';
 import { formatDateTime } from '../data/operations';
-import { plural } from './importView';
+import { addedSinceSnapshot, plural } from './importView';
 
 export function PriorImport({ count }: { readonly count: number }) {
   const app = useApp();
   const snapRev = useAppState((s) => s.snapshotRevision);
   const [snap, setSnap] = useState<SnapshotSummary | null | undefined>(undefined);
+  // Entries and repeating items added by hand since the import: restoring removes them too.
+  const [added, setAdded] = useState<{ entries: number; series: number } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -19,10 +21,16 @@ export function PriorImport({ count }: { readonly count: number }) {
   useEffect(() => {
     let live = true;
     void Promise.all([app.db(), import('../../storage/snapshots')])
-      .then(([db, mod]) => mod.listSnapshots(db))
+      .then(async ([db, mod]) => {
+        const found = (await mod.listSnapshots(db)).find((s) => s.reason === 'pre-import') ?? null;
+        const before = found ? await mod.readSnapshotDataset(db, found.id) : null;
+        return { found, lost: before ? addedSinceSnapshot(app.getState().dataset, before) : null };
+      })
       .then(
-        (list) => {
-          if (live) setSnap(list.find((s) => s.reason === 'pre-import') ?? null);
+        ({ found, lost }) => {
+          if (!live) return;
+          setSnap(found);
+          setAdded(lost);
         },
         () => {
           if (live) setSnap(null);
@@ -50,6 +58,8 @@ export function PriorImport({ count }: { readonly count: number }) {
     );
   };
 
+  const lostCount = added ? added.entries + added.series : 0;
+
   return (
     <>
       <div className="callout import-callout" role="note" data-testid="import-prior">
@@ -61,7 +71,8 @@ export function PriorImport({ count }: { readonly count: number }) {
       </div>
       <p className="import__lead-text">
         To import again (for example from a newer export, or in another time zone), restore the snapshot taken just
-        before the import, then import. Anything entered since that import is lost, so back up first if it matters.
+        before the import, then import. Restoring removes the import <strong>and everything you have added or changed
+        since</strong>, so back up first (Settings → Back up now) if any of that matters.
       </p>
       {snap === undefined ? (
         <p className="group-footer">Looking for the snapshot…</p>
@@ -77,6 +88,7 @@ export function PriorImport({ count }: { readonly count: number }) {
           </button>
           <p className="group-footer">
             Taken {formatDateTime(snap.createdAt)} · {plural(snap.counts.entries, 'entry', 'entries')}
+            {lostCount > 0 ? ` · ${plural(lostCount, 'item', 'items')} added since would be removed` : ''}
           </p>
         </div>
       )}
@@ -90,8 +102,19 @@ export function PriorImport({ count }: { readonly count: number }) {
               Replace the data on this device with the snapshot from before the import ({formatDateTime(snap.createdAt)},{' '}
               {plural(snap.counts.entries, 'entry', 'entries')})?
             </p>
+            <p className="sheet-text import-lose" role="alert" data-testid="import-restore-loss">
+              {lostCount > 0
+                ? `This also removes ${[
+                    added && added.entries > 0 ? plural(added.entries, 'entry', 'entries') : '',
+                    added && added.series > 0 ? plural(added.series, 'repeating item', 'repeating items') : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' and ')} you added after the import, and any other change made since. They do not come back when you import again.`
+                : 'This removes the import and any change made since. Nothing was added by hand after the import.'}
+            </p>
             <p className="sheet-text sheet-text--secondary">
-              A snapshot of the current data is taken first, so this can be undone. Settings are not changed.
+              A snapshot of the current data is taken first (Settings → Snapshots), so this can be undone. Settings are
+              not changed.
             </p>
             <div className="sheet-actions">
               <button type="button" className="btn btn--primary btn--large" disabled={busy} onClick={restore}>

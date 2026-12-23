@@ -9,7 +9,7 @@ import { importAdditions, priorImportCount, type ImportReview } from '../../core
 import { useApp, useAppState } from '../../state/react';
 import { requestTab } from '../../state/nav';
 import { closeImport } from './importHost';
-import { addPicked, deviceTimeZone, type PickedFile } from './importView';
+import { addPicked, deviceTimeZone, tagsSignature, type PickedFile } from './importView';
 import { createPlanner, type PlanResult } from './planner';
 import { PickStep } from './PickStep';
 import { PriorImport } from './PriorImport';
@@ -39,7 +39,16 @@ export default function ImportFlow() {
   const [tz, setTz] = useState<string>(deviceTimeZone);
   const [plan, setPlan] = useState<PlanState>({ status: 'idle' });
   // The review being edited; reset whenever a new plan arrives.
-  const [review, setReview] = useState<ImportReview | null>(null);
+  const [review, setReviewState] = useState<ImportReview | null>(null);
+  // The newest review, readable in the same event that changed it (an edit
+  // applied by leaving a field as Import is pressed must be in what is written).
+  const reviewRef = useRef<ImportReview | null>(null);
+  const setReview = (r: ImportReview): void => {
+    reviewRef.current = r;
+    setReviewState(r);
+  };
+  // The live tags the review was planned against (see confirm).
+  const plannedTags = useRef('');
   const [planInfo, setPlanInfo] = useState<{ ms: number; where: PlanResult['where'] } | null>(null);
   const [done, setDone] = useState<DoneSummary | null>(null);
   const [committing, setCommitting] = useState(false);
@@ -81,9 +90,11 @@ export default function ImportFlow() {
       return;
     }
     setPlan({ status: 'planning', key: k });
+    const existingTags = app.getState().dataset.tags;
+    const sig = tagsSignature(existingTags);
     const opts = {
       tz: nextTz,
-      existingTags: app.getState().dataset.tags,
+      existingTags,
       today: app.clock.today(),
       months: MONTHS_SHOWN,
     };
@@ -96,6 +107,7 @@ export default function ImportFlow() {
         (result) => {
           if (latest.current !== k) return;
           setPlan({ status: 'ready', key: k, result });
+          plannedTags.current = sig;
           setReview(result.review);
           setPlanInfo({ ms: result.ms, where: result.where });
         },
@@ -124,10 +136,18 @@ export default function ImportFlow() {
   };
 
   const confirm = (): void => {
-    if (!review || committing) return;
+    const final = reviewRef.current;
+    if (!final || committing) return;
+    // Tags are matched by name when the files are read (core-api §14.4). If
+    // the app's tags have changed since (another window), what was reviewed
+    // no longer describes what would be written: read the files again.
+    if (tagsSignature(app.getState().dataset.tags) !== plannedTags.current) {
+      setCommitError('Your tags changed while this was open, so nothing was imported. The files have been read again: check the review, then import.');
+      runPlan(files, tz);
+      return;
+    }
     setCommitting(true);
     setCommitError(null);
-    const final = review;
     app.commitImport((existing, now) => importAdditions(final, existing, now)).then(
       (res) => {
         setCommitting(false);
@@ -165,7 +185,7 @@ export default function ImportFlow() {
     title = 'Import complete';
     leading = null;
     body = <DoneStep summary={done} onFinish={finish} />;
-  } else if (prior > 0) {
+  } else if (prior > 0 && !committing) {
     title = 'Import from Nudget';
     body = <PriorImport count={prior} />;
   } else if (step === 'review' && review && planInfo) {

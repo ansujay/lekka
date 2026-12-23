@@ -23,6 +23,7 @@ export function SeriesItem({
   symbol,
   defaultEnd,
   onEdit,
+  onInvalid,
 }: {
   readonly series: ImportSeries;
   /** Offered by "Set end" for a running item: the end of the files' newest month. */
@@ -31,6 +32,8 @@ export function SeriesItem({
   readonly symbol: string;
   /** Applies a patch; returns an error code, or null when applied. */
   readonly onEdit: (id: string, patch: ImportSeriesPatch) => string | null;
+  /** A field was left holding something unusable (the review must not be confirmed past it unseen). */
+  readonly onInvalid: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +55,7 @@ export function SeriesItem({
     const p = parseRupees(amountDraft);
     if (p === null) {
       setError(editErrorText('badAmount'));
+      onInvalid();
       return;
     }
     setAmountDraft(null);
@@ -65,6 +69,7 @@ export function SeriesItem({
     const n = t === '' ? 0 : Number(t);
     if (!Number.isInteger(n) || n < 0 || n > 100) {
       setError(editErrorText('badSavingsPct'));
+      onInvalid();
       return;
     }
     setPctDraft(null);
@@ -80,7 +85,14 @@ export function SeriesItem({
         className="import-series__head"
         aria-expanded={open}
         aria-controls={`${base}-edit`}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          // Closing takes the fields away without a blur: apply what they hold first.
+          if (open) {
+            commitAmount();
+            commitPct();
+          }
+          setOpen((o) => !o);
+        }}
       >
         <span className="import-series__emoji" aria-hidden="true">
           {tag?.emoji ?? '•'}

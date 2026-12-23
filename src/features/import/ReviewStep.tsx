@@ -2,10 +2,11 @@
 // pressed. Warnings come first, above everything the user might compare or
 // edit: a wrong time zone, skipped lines (negative amounts by name), every
 // series looking ended, and the entries worth a second look.
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
   editImportSeries,
   editImportTag,
+  importMonthlyTotals,
   type ImportIssue,
   type ImportReview,
   type ImportSeriesPatch,
@@ -33,7 +34,9 @@ import {
   splitByActive,
   splitTags,
   zoneLabel,
+  zoneSampleTimes,
   zonesWithOffset,
+  type MonthRow,
   type ReviewWarning,
 } from './importView';
 import { SeriesItem } from './SeriesItem';
@@ -80,17 +83,45 @@ export function ReviewStep({
   const { active, ended } = useMemo(() => splitByActive(review.series), [review.series]);
   const { created, matched } = useMemo(() => splitTags(review.tags), [review.tags]);
   const rows = useMemo(() => monthRows(review), [review]);
+  // Every month of the files, not only the last few: the check that matters
+  // before committing is that ALL of them agree with the file.
+  const allRows = useMemo(() => monthRows({ monthly: importMonthlyTotals(review) }), [review]);
+  const olderRows = allRows.slice(rows.length);
+  const offRows = allRows.filter((r) => !r.incomeOk || !r.spendingOk);
   const stale = review.tz !== tz;
   const defaultEnd = review.referenceMonth ? monthEnd(review.referenceMonth) : null;
   const suspect = review.tzCheck.suspect;
   const nothing = review.counts.entries + review.counts.series === 0;
   const blocked = nothing || stale || replanning || committing || (suspect && !ack);
 
+  // Set when an edit is refused or a field is left unusable; see confirmNow.
+  const rejected = useRef(false);
+  const [fixFirst, setFixFirst] = useState(false);
+
   const editSeries = (id: string, patch: ImportSeriesPatch): string | null => {
     const r = editImportSeries(review, id, patch);
-    if (!r.ok) return r.errors[0] ?? 'badAmount';
+    if (!r.ok) {
+      rejected.current = true;
+      return r.errors[0] ?? 'badAmount';
+    }
     onChange(r.value);
     return null;
+  };
+
+  // Amount and percentage fields apply when they lose focus. On iOS, tapping
+  // a button does not take focus from a text field, so a figure just typed
+  // would be left out of the import: leave the field first. If what it holds
+  // is not usable, nothing is imported until it is put right.
+  const confirmNow = (e: MouseEvent<HTMLButtonElement>): void => {
+    rejected.current = false;
+    const el = document.activeElement;
+    if (el instanceof HTMLElement && el !== e.currentTarget) el.blur();
+    if (rejected.current) {
+      setFixFirst(true);
+      return;
+    }
+    setFixFirst(false);
+    onConfirm();
   };
 
   const setEmoji = (id: string, emoji: string): void => {
@@ -186,7 +217,7 @@ export function ReviewStep({
                 <h3 className="import-subtitle">Still running ({active.length.toLocaleString('en-IN')})</h3>
                 <ul className="group import-series-list" aria-label="Repeating items still running">
                   {active.map((s) => (
-                    <SeriesItem key={s.id} series={s} tag={tagsById.get(s.tagId)} symbol={symbol} defaultEnd={defaultEnd} onEdit={editSeries} />
+                    <SeriesItem key={s.id} series={s} tag={tagsById.get(s.tagId)} symbol={symbol} defaultEnd={defaultEnd} onEdit={editSeries} onInvalid={() => (rejected.current = true)} />
                   ))}
                 </ul>
               </>
@@ -198,7 +229,7 @@ export function ReviewStep({
                 </summary>
                 <ul className="group import-series-list" aria-label="Repeating items that ended">
                   {ended.map((s) => (
-                    <SeriesItem key={s.id} series={s} tag={tagsById.get(s.tagId)} symbol={symbol} defaultEnd={defaultEnd} onEdit={editSeries} />
+                    <SeriesItem key={s.id} series={s} tag={tagsById.get(s.tagId)} symbol={symbol} defaultEnd={defaultEnd} onEdit={editSeries} onInvalid={() => (rejected.current = true)} />
                   ))}
                 </ul>
               </details>
@@ -255,25 +286,26 @@ export function ReviewStep({
             agree to within {symbol}1.
           </p>
           <div className="group import-months">
-            <table data-testid="import-months">
-              <thead>
-                <tr>
-                  <th scope="col">Month</th>
-                  <th scope="col">Income</th>
-                  <th scope="col">Spending</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.month} data-month={r.month}>
-                    <th scope="row">{r.label}</th>
-                    <MonthCell lekka={r.income} file={r.fileIncome} ok={r.incomeOk} symbol={symbol} kind="income" />
-                    <MonthCell lekka={r.spending} file={r.fileSpending} ok={r.spendingOk} symbol={symbol} kind="expense" />
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <MonthsTable rows={rows} symbol={symbol} testId="import-months" />
           </div>
+          <p className="group-footer" data-testid="import-months-all" data-off={offRows.length}>
+            {offRows.length === 0
+              ? `Across all ${plural(allRows.length, 'month', 'months')} in the files, Lekka’s figures agree with the files’ own sums to within ${symbol}1.`
+              : `Lekka differs from the files’ own sums in ${offRows.length.toLocaleString('en-IN')} of ${plural(allRows.length, 'month', 'months')}: ${offRows
+                  .slice(0, 6)
+                  .map((r) => r.label)
+                  .join(', ')}${offRows.length > 6 ? ', …' : ''}. That is expected only if you changed an amount or a date above.`}
+          </p>
+          {olderRows.length > 0 && (
+            <details className="import-details">
+              <summary>
+                <span>Earlier months ({olderRows.length.toLocaleString('en-IN')})</span>
+              </summary>
+              <div className="group import-months">
+                <MonthsTable rows={olderRows} symbol={symbol} testId="import-months-earlier" />
+              </div>
+            </details>
+          )}
           {review.counts.skippedLines > 0 && (
             <p className="group-footer">
               Skipped lines are in neither figure: Nudget’s own totals include them.
@@ -290,6 +322,11 @@ export function ReviewStep({
             <span>Import in {zoneLabel(review.tz)} anyway</span>
           </label>
         )}
+        {fixFirst && (
+          <p className="sheet-error" role="alert">
+            A repeating item above has an amount or percentage that cannot be used. Correct it, then import.
+          </p>
+        )}
         {commitError && (
           <p className="sheet-error" role="alert">
             {commitError}
@@ -300,7 +337,7 @@ export function ReviewStep({
           className="btn btn--primary btn--large"
           disabled={blocked}
           aria-busy={committing}
-          onClick={onConfirm}
+          onClick={confirmNow}
           data-testid="import-confirm"
         >
           {committing ? (
@@ -318,6 +355,29 @@ export function ReviewStep({
         </p>
       </div>
     </div>
+  );
+}
+
+function MonthsTable({ rows, symbol, testId }: { readonly rows: readonly MonthRow[]; readonly symbol: string; readonly testId: string }) {
+  return (
+    <table data-testid={testId}>
+      <thead>
+        <tr>
+          <th scope="col">Month</th>
+          <th scope="col">Income</th>
+          <th scope="col">Spending</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.month} data-month={r.month}>
+            <th scope="row">{r.label}</th>
+            <MonthCell lekka={r.income} file={r.fileIncome} ok={r.incomeOk} symbol={symbol} kind="income" />
+            <MonthCell lekka={r.spending} file={r.fileSpending} ok={r.spendingOk} symbol={symbol} kind="expense" />
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -343,7 +403,7 @@ function MonthCell({
       <span className="import-months__file">
         file {formatMoney(file, symbol)}{' '}
         {ok ? (
-          <span className="import-ok" aria-label="matches">
+          <span className="import-ok" role="img" aria-label="matches">
             ✓
           </span>
         ) : (
@@ -368,7 +428,6 @@ function TagRow({
   readonly onEmoji: (e: string) => void;
 }) {
   const id = useId();
-  const [draft, setDraft] = useState<string | null>(null);
   return (
     <li className="group__row">
       <input
@@ -379,14 +438,13 @@ function TagRow({
         spellCheck={false}
         aria-label={`Emoji for ${name}`}
         placeholder="＋"
-        value={draft ?? emoji}
+        value={emoji}
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => {
+          // Anything that is not an emoji is ignored: the field keeps its value.
           const next = emojiFromInput(e.target.value, emoji);
-          setDraft(null);
-          onEmoji(next);
+          if (next !== null && next !== emoji) onEmoji(next);
         }}
-        onBlur={() => setDraft(null)}
       />
       <label className="row-text import-tag__text" htmlFor={id}>
         <span>{name}</span>
@@ -442,7 +500,7 @@ function WarningCard({
         </div>
       );
     case 'timezone':
-      return <ZoneWarning offset={w.offsetMinutes} found={w.found} best={w.best} tz={review.tz} now={now} onTz={onTz} />;
+      return <ZoneWarning offset={w.offsetMinutes} found={w.found} best={w.best} tz={review.tz} at={zoneSampleTimes(review, now)} onTz={onTz} />;
     case 'ignored':
       return (
         <div className="import-warning" role="note">
@@ -543,19 +601,29 @@ function ZoneWarning({
   found,
   best,
   tz,
-  now,
+  at,
   onTz,
 }: {
   readonly offset: number;
   readonly found: number;
   readonly best: number;
   readonly tz: string;
-  readonly now: number;
+  /** Instants in the data's own months: a zone's offset then, not today's, is what counts. */
+  readonly at: readonly number[];
   readonly onTz: (tz: string) => void;
 }) {
+  const [a0, a1] = at;
   const suggestions = useMemo(
-    () => zonesWithOffset(allTimeZones([deviceTimeZone()]), offset, now, [deviceTimeZone()]),
-    [offset, now],
+    () =>
+      zonesWithOffset(
+        allTimeZones([deviceTimeZone()]),
+        offset,
+        [a0, a1].filter((t): t is number => t !== undefined),
+        [deviceTimeZone()],
+        3,
+        [tz],
+      ),
+    [offset, a0, a1, tz],
   );
   return (
     <div className="import-warning import-warning--strong" role="alert" data-testid="import-tz-warning">

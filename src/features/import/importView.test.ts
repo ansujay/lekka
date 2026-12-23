@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { editImportSeries, planNudgetImport, type ImportIssue, type ImportReview } from '../../core/import';
-import { rescaleAmount } from '../../core/money';
-import type { LocalDate } from '../../core/types';
 import {
+  editImportSeries,
+  importAdditions,
+  importMonthlyTotals,
+  planNudgetImport,
+  type ImportIssue,
+  type ImportReview,
+} from '../../core/import';
+import { rescaleAmount } from '../../core/money';
+import { seedTags } from '../../core/tags';
+import type { Dataset, Entry, LocalDate } from '../../core/types';
+import {
+  addedSinceSnapshot,
   addPicked,
   canonicalZone,
   commitCounts,
   dataLineCount,
   emojiFromInput,
   filterZones,
-  firstGrapheme,
   formatOffset,
   issueAmount,
   moneyExact,
@@ -23,14 +31,19 @@ import {
   skippedIssues,
   sniffKind,
   splitByActive,
+  splitTags,
+  tagsSignature,
   withinTolerance,
+  zoneLabel,
   zoneOffsetMinutes,
+  zoneSampleTimes,
   zonesWithOffset,
   type PickedFile,
 } from './importView';
 
 import expenses from '../../../tests/fixtures/nudget/expenses.csv?raw';
 import incomes from '../../../tests/fixtures/nudget/incomes.csv?raw';
+import london from '../../../tests/fixtures/nudget/expenses-london.csv?raw';
 const TODAY = '2026-04-20' as LocalDate;
 
 function plan(files: string[], tz = 'Asia/Kolkata'): ImportReview {
@@ -92,13 +105,46 @@ describe('time zones', () => {
     expect(filterZones(zones, '  ')).toEqual(zones);
   });
 
-  it('suggests zones with an offset, preferred first, never Etc/ ids', () => {
+  it('suggests zones with an offset, preferred first, never Etc/ ids, never the zone in use', () => {
     const zones = ['Asia/Colombo', 'Asia/Kolkata', 'Etc/GMT-5', 'Europe/London'];
-    const at = Date.UTC(2026, 0, 15);
+    const at = [Date.UTC(2026, 0, 15)];
     expect(zonesWithOffset(zones, 330, at, ['Asia/Kolkata'])).toEqual(['Asia/Kolkata', 'Asia/Colombo']);
+    expect(zonesWithOffset(zones, 330, at, ['Asia/Kolkata'], 3, ['Asia/Kolkata'])).toEqual(['Asia/Colombo']);
     expect(zonesWithOffset(zones, 300, at)).toEqual([]);
     expect(zonesWithOffset(zones, 0, at)).toEqual(['Europe/London']);
     expect(zonesWithOffset([], 0, at)).toEqual(['UTC']);
+  });
+
+  it('suggestions use the offset in the DATA\'s months, not today\'s (daylight saving)', () => {
+    const zones = ['Africa/Lagos', 'Europe/London', 'Europe/Paris'];
+    // Files whose newest month is July: London was at +01:00 then, Paris at +02:00.
+    const at = zoneSampleTimes({ newestMonth: '2026-07-01' as LocalDate }, Date.UTC(2026, 11, 23));
+    expect(at).toEqual([Date.UTC(2026, 6, 15, 12), Date.UTC(2026, 0, 15, 12)]);
+    // Zones at +01:00 in the newest month come before one that was only there six months earlier.
+    expect(zonesWithOffset(zones, 60, at)).toEqual(['Africa/Lagos', 'Europe/London', 'Europe/Paris']);
+    expect(zonesWithOffset(zones, 60, at, ['Europe/London'], 1)).toEqual(['Europe/London']);
+    // Today (December) London is at +00:00: judged by today alone it would not be offered at all.
+    expect(zonesWithOffset(zones, 60, [Date.UTC(2026, 11, 23)])).not.toContain('Europe/London');
+    // No rows: fall back to now.
+    expect(zoneSampleTimes({ newestMonth: null }, 5)).toEqual([5]);
+  });
+
+  it('the London fixture read in New York is suspect, and London is among the suggestions', () => {
+    const review = planNudgetImport([london], { tz: 'America/New_York', existingTags: [], today: TODAY });
+    expect(review.tzCheck.suspect).toBe(true);
+    const at = zoneSampleTimes(review, 0);
+    const hits = zonesWithOffset(['Europe/London', 'Asia/Kolkata', 'America/New_York'], review.tzCheck.bestOffsetMinutes, at, [], 3, [review.tz]);
+    expect(hits).toEqual(['Europe/London']);
+  });
+
+  it('a renamed zone shows its current name and is found under either name', () => {
+    expect(zoneLabel('Asia/Calcutta')).toBe('Asia / Kolkata');
+    expect(zoneLabel('Asia/Kolkata')).toBe('Asia / Kolkata');
+    expect(zoneLabel('America/New_York')).toBe('America / New York');
+    // Safari and Chromium list the old id; Firefox the new one.
+    expect(filterZones(['Asia/Calcutta', 'Asia/Colombo'], 'kolkata')).toEqual(['Asia/Calcutta']);
+    expect(filterZones(['Asia/Calcutta', 'Asia/Colombo'], 'calcutta')).toEqual(['Asia/Calcutta']);
+    expect(filterZones(['Asia/Kolkata', 'Asia/Colombo'], 'calcutta')).toEqual(['Asia/Kolkata']);
   });
 });
 
@@ -227,17 +273,90 @@ describe('skipped lines', () => {
 });
 
 describe('emoji field', () => {
-  it('keeps one grapheme, joined emoji and flags whole', () => {
-    expect(firstGrapheme('🍕x')).toBe('🍕');
-    expect(firstGrapheme('👨‍👩‍👧 family')).toBe('👨‍👩‍👧');
-    expect(firstGrapheme('🇮🇳')).toBe('🇮🇳');
-    expect(firstGrapheme('  ')).toBe('');
+  it('keeps exactly one emoji, joined emoji and flags whole', () => {
+    expect(emojiFromInput('🍕', '')).toBe('🍕');
+    expect(emojiFromInput('👨‍👩‍👧', '')).toBe('👨‍👩‍👧');
+    expect(emojiFromInput('🇮🇳', '')).toBe('🇮🇳');
+    expect(emojiFromInput('  ', '🍔')).toBe('');
   });
 
-  it('typing after the current emoji replaces it', () => {
+  it('typing before or after the current emoji replaces it', () => {
     expect(emojiFromInput('🍔🍕', '🍔')).toBe('🍕');
+    expect(emojiFromInput('🍕🍔', '🍔')).toBe('🍕');
     expect(emojiFromInput('🍕', '🍔')).toBe('🍕');
     expect(emojiFromInput('', '🍔')).toBe('');
+  });
+
+  it('text that is not an emoji is refused (the Tags sheet\'s rule)', () => {
+    expect(emojiFromInput('a', '')).toBeNull();
+    expect(emojiFromInput('🍔x', '🍔')).toBeNull();
+    expect(emojiFromInput('Food', '🍔')).toBeNull();
+  });
+});
+
+describe('every month, not only the last few', () => {
+  it('the full list ends with the months shown, and all of them match the file', () => {
+    const review = planNudgetImport([expenses, incomes], { tz: 'Asia/Kolkata', existingTags: [], today: TODAY, months: 3 });
+    const all = monthRows({ monthly: importMonthlyTotals(review) });
+    const shown = monthRows(review);
+    expect(shown).toHaveLength(3);
+    expect(all).toHaveLength(6);
+    expect(all.slice(0, shown.length)).toEqual(shown);
+    expect(all.filter((r) => !r.incomeOk || !r.spendingOk)).toEqual([]);
+  });
+});
+
+describe('importing into an app that already has tags and entries (Start fresh, then import)', () => {
+  const seeds = seedTags();
+  const review = planNudgetImport([expenses, incomes], { tz: 'Asia/Kolkata', existingTags: seeds, today: TODAY });
+
+  it('file tags that match a seed tag by name use it; none is duplicated', () => {
+    const { created, matched } = splitTags(review.tags);
+    expect(matched.length).toBeGreaterThan(0);
+    for (const t of matched) expect(seeds.some((s) => s.id === t.id && s.kind === t.kind)).toBe(true);
+    const liveNames = [...seeds, ...created].map((t) => `${t.kind}:${t.name.toLowerCase()}`);
+    expect(new Set(liveNames).size).toBe(liveNames.length);
+    const food = review.tags.find((t) => t.kind === 'expense' && t.name === 'Food');
+    expect(food).toMatchObject({ id: 'seed-expense-food', existing: true });
+  });
+
+  it('only the new tags are written, and every record points at a tag that exists', () => {
+    const existing: Dataset = { tags: seeds, entries: [], series: [] };
+    const { additions } = importAdditions(review, existing, 1);
+    expect(additions.tags.map((t) => t.id).sort()).toEqual(splitTags(review.tags).created.map((t) => t.id).sort());
+    const ids = new Set([...seeds, ...additions.tags].map((t) => t.id));
+    for (const r of [...additions.entries, ...additions.series]) expect(ids.has(r.tagId)).toBe(true);
+  });
+
+  it('the tag signature changes with a rename, an addition or a deletion, not with order or an emoji', () => {
+    const sig = tagsSignature(seeds);
+    expect(tagsSignature([...seeds].reverse())).toBe(sig);
+    expect(tagsSignature(seeds.map((t, i) => (i === 0 ? { ...t, emoji: '🧪' } : t)))).toBe(sig);
+    expect(tagsSignature(seeds.map((t, i) => (i === 0 ? { ...t, name: 'Dining' } : t)))).not.toBe(sig);
+    expect(tagsSignature(seeds.slice(1))).not.toBe(sig);
+    expect(tagsSignature(seeds.map((t, i) => (i === 0 ? { ...t, deletedAt: 5 } : t)))).toBe(tagsSignature(seeds.slice(1)));
+  });
+
+  it('restoring the pre-import snapshot: counts what was added by hand since, not the import itself', () => {
+    const mine = (id: string, extra: Partial<Entry> = {}): Entry => ({
+      id,
+      kind: 'expense',
+      date: '2026-04-19' as LocalDate,
+      amountMinor: 100,
+      tagId: 'seed-expense-food',
+      createdAt: 1,
+      updatedAt: 1,
+      ...extra,
+    });
+    const before: Dataset = { tags: seeds, entries: [mine('before-import')], series: [] };
+    const { additions } = importAdditions(review, before, 2);
+    const now: Dataset = {
+      tags: [...seeds, ...additions.tags],
+      entries: [...before.entries, ...additions.entries, mine('after-1'), mine('after-2'), mine('after-deleted', { deletedAt: 9 })],
+      series: additions.series,
+    };
+    expect(addedSinceSnapshot(now, before)).toEqual({ entries: 2, series: 0 });
+    expect(addedSinceSnapshot({ ...now, entries: [...before.entries, ...additions.entries] }, before)).toEqual({ entries: 0, series: 0 });
   });
 });
 

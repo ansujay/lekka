@@ -12,11 +12,12 @@ import { formatMoney, rescaleAmount } from '../src/core/money.ts';
 import { periodContaining } from '../src/core/periods.ts';
 import type { Dataset, Entry, LocalDate, Series, Tag } from '../src/core/types.ts';
 import { moneyExact, rupeesText } from '../src/features/import/importView.ts';
-import { collectErrors, nav, openSettings, watchCsp } from './helpers.ts';
+import { seedTags } from '../src/core/tags.ts';
+import { collectErrors, nav, openSettings, startFresh, watchCsp } from './helpers.ts';
 
 const TZ = 'Asia/Kolkata';
-/** Chromium lists this zone under its legacy name. */
-const KOLKATA = /Asia \/ (Kolkata|Calcutta)/;
+/** Chromium lists this zone as Asia/Calcutta; the screen shows its current name. */
+const KOLKATA = /Asia \/ Kolkata/;
 /** 2026-04-18 12:00 in Asia/Kolkata: the fixture's newest month is the current one. */
 const NOW = Date.UTC(2026, 3, 18, 6, 30);
 const TODAY = '2026-04-18' as LocalDate;
@@ -217,6 +218,9 @@ test('a wrong time zone is warned about, blocks Import until acknowledged, and o
   await pickFiles(page, [{ name: 'expenses.csv', text: EXPENSES }]);
   await page.getByTestId('import-zone').click();
   const sheet = page.getByRole('dialog', { name: 'Time zone' });
+  // The zone is found by its current name even where the browser lists it as Asia/Calcutta.
+  await sheet.getByRole('searchbox', { name: 'Search time zones' }).fill('kolkata');
+  await expect(sheet.getByRole('list', { name: 'Time zones' }).getByRole('button')).toHaveText([/Asia \/ Kolkata/]);
   await sheet.getByRole('searchbox', { name: 'Search time zones' }).fill('new york');
   await sheet.getByRole('button', { name: /America \/ New York/ }).click();
   await expect(sheet).toBeHidden();
@@ -239,7 +243,7 @@ test('a wrong time zone is warned about, blocks Import until acknowledged, and o
   await expect(confirm).toBeEnabled();
 
   // The suggested zone re-reads the files: the warning goes and series are found.
-  await warning.getByRole('button', { name: /Use Asia \/ (Kolkata|Calcutta)/ }).click();
+  await warning.getByRole('button', { name: 'Use Asia / Kolkata' }).click();
   await expect(page.getByTestId('import-tz-warning')).toHaveCount(0);
   await expect(page.getByTestId('import-zone')).toContainText(KOLKATA);
   const expected = plan([EXPENSES]);
@@ -262,6 +266,115 @@ test('skipped lines are shown above the totals, negative amounts by name', async
   const a = await skipped.boundingBox();
   const b = await page.getByTestId('import-months').boundingBox();
   expect(a && b && a.y < b.y).toBe(true);
+});
+
+test('Start fresh, add an expense, then import: seed tags are matched, the data is merged, totals add up', async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors = collectErrors(page);
+  await page.clock.install({ time: NOW });
+  await page.goto('/lekka/');
+  await startFresh(page);
+  const addExpense = async (digits: string, tag: string): Promise<void> => {
+    for (const c of digits) await page.getByTestId(`key-${c}`).click();
+    await page.getByTestId('chips').getByRole('button', { name: new RegExp(`^${tag}, `) }).click();
+    await expect(page.getByTestId('entry-status')).toContainText(`Saved ₹${digits}`);
+  };
+  await addExpense('280', 'Food');
+
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Import from Nudget' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Import from Nudget' })).toBeVisible();
+  await pickFiles(page, [
+    { name: 'expenses.csv', text: EXPENSES },
+    { name: 'incomes.csv', text: INCOMES },
+  ]);
+  await page.getByRole('button', { name: 'Review import' }).click();
+
+  // Planned against the seed tags: the file's "Food" is the app's Food, not a second one.
+  const seeds = seedTags();
+  const expected = planNudgetImport([EXPENSES, INCOMES], { tz: TZ, existingTags: seeds, today: TODAY, months: 6 });
+  const created = expected.tags.filter((t) => !t.existing);
+  const matched = expected.tags.filter((t) => t.existing);
+  expect(matched.length).toBeGreaterThan(0);
+  expect(created.length).toBeGreaterThan(0);
+  await expect(page.getByTestId('import-counts')).toContainText(`Tags${expected.counts.tags}${created.length} new`);
+  await expect(page.getByTestId('import-new-tags').getByRole('listitem')).toHaveCount(created.length);
+  const matches = page.getByRole('list', { name: 'Tags that match existing ones' });
+  await expect(matches.getByRole('listitem')).toHaveCount(matched.length);
+  await expect(matches.getByRole('listitem').filter({ hasText: 'Food' })).toContainText('matches existing');
+  // The totals shown are the import's alone, and every month of the files agrees.
+  await expect(page.getByTestId('import-months-all')).toHaveAttribute('data-off', '0');
+
+  // A typed amount counts even when the field still has focus as Import is
+  // pressed (iOS keeps focus on a text field when a button is tapped): an
+  // unusable one stops the import, a good one is what gets written.
+  const running = page.getByRole('list', { name: 'Repeating items still running' });
+  const item = running.getByTestId('import-series').filter({ hasText: 'Broadband' });
+  await item.getByRole('button', { name: /Broadband/ }).click();
+  const amount = item.getByLabel(/^Amount/);
+  const pressImport = () => page.getByTestId('import-confirm').evaluate((b: HTMLButtonElement) => b.click());
+  await amount.fill('abc');
+  await pressImport();
+  await expect(page.getByText('Correct it, then import.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Review import' })).toBeVisible();
+  expect((await readDb(page)).entries).toHaveLength(1);
+  await amount.fill('2150');
+  await expect(amount).toBeFocused();
+  await pressImport();
+  await expect(page.getByRole('heading', { level: 1, name: 'Import complete' })).toBeVisible();
+  await expect(page.getByTestId('import-done')).toContainText(`${created.length} new tags`);
+  await page.getByRole('button', { name: 'Go to Transactions' }).click();
+
+  // Merged: the entry made by hand is still there, next to everything imported.
+  const ds = await readDb(page);
+  expect(ds.entries).toHaveLength(expected.counts.entries + 1);
+  expect(ds.series).toHaveLength(expected.counts.series);
+  expect(ds.series.find((x) => x.memo === 'Broadband' && x.endDate === undefined)?.amountMinor).toBe(215000);
+  expect(ds.tags).toHaveLength(seeds.length + created.length);
+  const names = ds.tags.filter((t) => t.deletedAt === undefined).map((t) => `${t.kind}:${t.name.toLowerCase()}`);
+  expect(new Set(names).size).toBe(names.length);
+  const tagIds = new Set(ds.tags.map((t) => t.id));
+  for (const r of [...ds.entries, ...ds.series]) expect(tagIds.has(r.tagId)).toBe(true);
+  const foodRows = EXPENSES.split(/\r?\n/).filter((l) => /^\d{4}-[^,]+,[^,]+,Food\s*,/.test(l)).length;
+  const food = ds.entries.filter((e) => e.tagId === 'seed-expense-food').length + ds.series.filter((x) => x.tagId === 'seed-expense-food').length;
+  expect(foodRows).toBeGreaterThan(0);
+  expect(food).toBeGreaterThan(1);
+
+  // Totals for a past month are the file's (within ₹1); the current month is the file's plus the ₹280 and the changed item.
+  const fig = (d: Dataset, day: string) => figuresForPeriod(buildIndex(d), periodContaining('M', day as LocalDate));
+  const march = fig(ds, '2026-03-15');
+  expect(Math.abs(march.spending - (fileSum(EXPENSES, '2026-03') + 15000))).toBeLessThanOrEqual(100);
+  expect(Math.abs(march.income - fileSum(INCOMES, '2026-03'))).toBeLessThanOrEqual(100);
+  const april = fig(ds, TODAY);
+  const mine = ds.entries.filter((e) => !expected.entries.some((x) => x.id === e.id));
+  expect(mine).toHaveLength(1);
+  expect(april.spending - fig({ ...ds, entries: ds.entries.filter((e) => e !== mine[0]) }, TODAY).spending).toBeCloseTo(28000, 3);
+  await nav(page).getByRole('button', { name: 'History' }).click();
+  const list = page.getByTestId('history-list');
+  await page.getByRole('radiogroup', { name: 'Period' }).getByRole('radio', { name: 'Month' }).click();
+  const head = list.locator('.hcard-head').filter({ has: page.getByRole('heading', { level: 2, name: 'March', exact: true }) });
+  await head.scrollIntoViewIfNeeded();
+  await expect(head.locator('.hcard-head__totals')).toHaveText(`+${formatMoney(march.income, '₹')}−${formatMoney(march.spending, '₹')}`);
+
+  // Something entered after the import: undoing the import says it will go too.
+  await nav(page).getByRole('button', { name: 'Transactions' }).click();
+  await addExpense('90', 'Food');
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Import from Nudget' }).click();
+  await expect(page.getByTestId('import-prior')).toContainText('Already imported');
+  await expect(page.getByText('1 item added since would be removed')).toBeVisible();
+  await page.getByRole('button', { name: 'Restore the pre-import snapshot' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Restore snapshot' });
+  await expect(dialog.getByTestId('import-restore-loss')).toContainText('This also removes 1 entry you added after the import');
+  await dialog.getByRole('button', { name: 'Restore snapshot' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: /Choose files/ })).toBeVisible();
+  // Back to exactly what was there before the import: the seed tags and the first entry.
+  const back = await readDb(page);
+  expect(back.entries.map((e) => e.amountMinor)).toEqual([28000]);
+  expect(back.series).toHaveLength(0);
+  expect(back.tags).toHaveLength(seeds.length);
+  expect(errors).toEqual([]);
 });
 
 test('perf: a 5,500-row export plans off the main thread, quickly', async ({ page }, info) => {

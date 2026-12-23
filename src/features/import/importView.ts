@@ -1,8 +1,10 @@
 // View-model helpers for the Nudget import screens (BRIEF §9.3). Pure and
 // synchronous: no React, no DOM, so they are unit-tested in Node.
 import type { ImportIssue, ImportIssueCode, ImportFlag, ImportReview, ImportSeries, ImportTag } from '../../core/import';
+import { isImportId } from '../../core/import';
 import { parseDecimalToPaise } from '../../core/money';
-import type { Frequency, Kind, LocalDate, Money, Paise } from '../../core/types';
+import { pickEmoji } from '../tags/tagMath';
+import type { Dataset, Frequency, Kind, LocalDate, Money, Paise, Tag } from '../../core/types';
 
 /** Imported monthly totals may differ from the old app's by up to ₹1 (decisions #9). */
 export const MATCH_TOLERANCE: Paise = 100;
@@ -137,46 +139,97 @@ export function deviceTimeZone(): string {
   return device;
 }
 
-/** Every IANA zone the browser knows, sorted, always holding `include` and UTC. */
+/**
+ * Zones that were renamed. Browsers differ in which name they list (Safari
+ * and Chromium list "Asia/Calcutta", Firefox "Asia/Kolkata"), so the screen
+ * always shows the current name and the search finds a zone under either.
+ * Display and search only: the id handed to the importer is the browser's own.
+ */
+const RENAMED: Readonly<Record<string, string>> = {
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Asia/Dacca': 'Asia/Dhaka',
+  'Asia/Thimbu': 'Asia/Thimphu',
+  'Asia/Ujung_Pandang': 'Asia/Makassar',
+  'Asia/Ulan_Bator': 'Asia/Ulaanbaatar',
+  'Europe/Kiev': 'Europe/Kyiv',
+  'Atlantic/Faeroe': 'Atlantic/Faroe',
+  'America/Godthab': 'America/Nuuk',
+  'Pacific/Truk': 'Pacific/Chuuk',
+  'Pacific/Ponape': 'Pacific/Pohnpei',
+};
+const OLD_NAME: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(RENAMED).map(([o, n]) => [n, o]));
+
+/** The current name of a zone id ("Asia/Calcutta" → "Asia/Kolkata"). */
+export function zoneName(tz: string): string {
+  return RENAMED[tz] ?? tz;
+}
+
+/** Every IANA zone the browser knows, sorted by the name shown, always holding `include` and UTC. */
 export function allTimeZones(include: readonly string[] = []): string[] {
   const set = new Set(supportedZones());
   for (const z of [...include, 'UTC']) set.add(z);
-  return [...set].sort((a, b) => a.localeCompare(b));
+  return [...set].sort((a, b) => zoneName(a).localeCompare(zoneName(b)));
 }
 
-/** Readable form of a zone id: "Asia/Kolkata" → "Asia / Kolkata", underscores as spaces. */
+/** Readable form of a zone id: "Asia/Kolkata" → "Asia / Kolkata", underscores as spaces, renamed zones by their current name. */
 export function zoneLabel(tz: string): string {
-  return tz.replace(/_/g, ' ').replace(/\//g, ' / ');
+  return zoneName(tz).replace(/_/g, ' ').replace(/\//g, ' / ');
 }
 
-/** Zones whose name contains every word of the query (case-insensitive; "_" and "/" count as spaces). */
+/** Zones whose name (current or former) contains every word of the query (case-insensitive; "_" and "/" count as spaces). */
 export function filterZones(zones: readonly string[], query: string): string[] {
   const words = query.toLowerCase().split(/[\s/_]+/).filter(Boolean);
   if (words.length === 0) return zones.slice();
   return zones.filter((z) => {
-    const hay = z.toLowerCase().replace(/[/_]/g, ' ');
+    const hay = `${z} ${RENAMED[z] ?? OLD_NAME[z] ?? ''}`.toLowerCase().replace(/[/_]/g, ' ');
     return words.every((w) => hay.includes(w));
   });
 }
 
 /**
- * Zones with the given offset at `at`, the preferred ones first, then by
- * name, at most `limit`. Used to turn the zone check's suggested offset into
- * zones the user can pick with one tap.
+ * Zones that had the given offset at one of the instants `at`, at most
+ * `limit`: the preferred ones first, then those matching at the earlier
+ * instants of the list, then by name. Used to turn the zone check's
+ * suggested offset into zones the user can pick with one tap. `at` comes
+ * from the DATA's dates (zoneSampleTimes), not from today: a zone with
+ * daylight saving has a different offset now than when the rows were made.
  */
 export function zonesWithOffset(
   zones: readonly string[],
   offsetMinutes: number,
-  at: number,
+  at: readonly number[],
   prefer: readonly string[] = [],
   limit = 3,
+  exclude: readonly string[] = [],
 ): string[] {
-  const hits = zones.filter((z) => !/^(Etc\/|GMT|UTC$|UCT$)/.test(z) && zoneOffsetMinutes(z, at) === offsetMinutes);
-  const pref = prefer.filter((z) => hits.includes(z));
+  const rank = new Map<string, number>();
+  for (const z of zones) {
+    if (/^(Etc\/|GMT|UTC$|UCT$)/.test(z) || exclude.includes(z)) continue;
+    const i = at.findIndex((t) => zoneOffsetMinutes(z, t) === offsetMinutes);
+    if (i >= 0) rank.set(z, i);
+  }
+  const hits = [...rank.keys()].sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0) || zoneName(a).localeCompare(zoneName(b)));
+  const pref = prefer.filter((z) => rank.has(z));
   const rest = hits.filter((z) => !pref.includes(z));
   const out = [...pref, ...rest].slice(0, limit);
-  if (out.length === 0 && offsetMinutes === 0) out.push('UTC');
+  if (out.length === 0 && offsetMinutes === 0 && !exclude.includes('UTC')) out.push('UTC');
   return out;
+}
+
+/**
+ * The instants at which to compare zone offsets for an import: the middle of
+ * the files' newest month, then six months before it (the other half of a
+ * daylight-saving year). `fallback` (now) when the files hold no rows.
+ */
+export function zoneSampleTimes(review: Pick<ImportReview, 'newestMonth'>, fallback: number): number[] {
+  const m = review.newestMonth;
+  if (m === null) return [fallback];
+  const y = Number(m.slice(0, 4));
+  const mo = Number(m.slice(5, 7)) - 1;
+  return [Date.UTC(y, mo, 15, 12), Date.UTC(y, mo - 6, 15, 12)];
 }
 
 // ---------- money and dates ----------
@@ -382,24 +435,19 @@ export function splitTags(tags: readonly ImportTag[]): { created: ImportTag[]; m
   return { created: tags.filter((t) => !t.existing), matched: tags.filter((t) => t.existing) };
 }
 
-/** The first user-perceived character of a string (an emoji with its modifiers), or ''. */
-export function firstGrapheme(text: string): string {
-  const t = text.trim();
-  if (t === '') return '';
-  const Seg = (Intl as unknown as { Segmenter?: typeof Intl.Segmenter }).Segmenter;
-  if (Seg) {
-    const first = new Seg(undefined, { granularity: 'grapheme' }).segment(t)[Symbol.iterator]().next();
-    return first.done ? '' : first.value.segment;
+/**
+ * The emoji field's new value, by the Tags sheet's rule (pickEmoji): exactly
+ * one emoji; typing next to the current one replaces it; '' clears. Null
+ * when the text holds no emoji (letters, digits): the field keeps its value.
+ */
+export function emojiFromInput(text: string, previous: string): string | null {
+  let t = text.trim();
+  if (previous !== '' && t.length > previous.length) {
+    if (t.startsWith(previous)) t = t.slice(previous.length);
+    else if (t.endsWith(previous)) t = t.slice(0, -previous.length);
   }
-  return Array.from(t)[0] ?? '';
-}
-
-/** The emoji field's new value: the LAST grapheme typed, so typing over a prefilled emoji replaces it. */
-export function emojiFromInput(text: string, previous: string): string {
-  const t = text.trim();
-  if (t === '') return '';
-  if (t.startsWith(previous) && t.length > previous.length && previous !== '') return firstGrapheme(t.slice(previous.length));
-  return firstGrapheme(t);
+  const r = pickEmoji(t);
+  return r.kind === 'clear' ? '' : r.kind === 'emoji' ? r.value : null;
 }
 
 /** What the import will create, for the Import button and the done step. */
@@ -409,6 +457,35 @@ export function commitCounts(review: Pick<ImportReview, 'counts' | 'tags'>): {
   newTags: number;
 } {
   return { entries: review.counts.entries, series: review.counts.series, newTags: review.tags.filter((t) => !t.existing).length };
+}
+
+/**
+ * What restoring the pre-import snapshot takes away besides the import
+ * itself: live entries and repeating items that are in the app now, did not
+ * come from the import, and are not in the snapshot (added since).
+ */
+export function addedSinceSnapshot(
+  current: Pick<Dataset, 'entries' | 'series'>,
+  snapshot: Pick<Dataset, 'entries' | 'series'>,
+): { entries: number; series: number } {
+  const count = <T extends { readonly id: string; readonly deletedAt?: number }>(now: readonly T[], then: readonly T[]): number => {
+    const had = new Set(then.map((r) => r.id));
+    return now.filter((r) => r.deletedAt === undefined && !isImportId(r.id) && !had.has(r.id)).length;
+  };
+  return { entries: count(current.entries, snapshot.entries), series: count(current.series, snapshot.series) };
+}
+
+/**
+ * Identifies the live tags an import was planned against. Tags are matched
+ * by name when the files are read (docs/core-api.md §14.4), so if this has
+ * changed by the time the user confirms, the files must be read again.
+ */
+export function tagsSignature(tags: readonly Tag[]): string {
+  return tags
+    .filter((t) => t.deletedAt === undefined)
+    .map((t) => `${t.id}\u0000${t.kind}\u0000${t.name}`)
+    .sort()
+    .join('\u0001');
 }
 
 export function plural(n: number, one: string, many: string): string {

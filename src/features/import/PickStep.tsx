@@ -42,6 +42,7 @@ export function PickStep({
   readonly onReview: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const anyInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   const hintId = useId();
 
@@ -86,9 +87,24 @@ export function PickStep({
       >
         {files.length ? 'Choose other files…' : 'Choose files…'}
       </button>
+      {/* The picker above offers text and CSV files only, which keeps it one tap on iOS. If the
+          export has another extension it is greyed out there: this one offers every file. */}
+      <input
+        ref={anyInput}
+        className="sr-only"
+        type="file"
+        multiple
+        tabIndex={-1}
+        aria-hidden="true"
+        data-testid="import-files-any"
+        onChange={onChange}
+      />
       <p className="group-footer" id={hintId}>
         You can select both files at once.
       </p>
+      <button type="button" className="btn-plain import__any" onClick={() => anyInput.current?.click()}>
+        Files greyed out? Browse all files
+      </button>
 
       {files.length > 0 && (
         <ul className="group import-files" aria-label="Chosen files">
