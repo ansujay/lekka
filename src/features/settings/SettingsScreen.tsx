@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import '../../ui/controls.css';
-import type { Settings } from '../../core/types';
+import type { Kind, Settings } from '../../core/types';
 import { useApp, useAppState, useNow } from '../../state/react';
 import { lastBackupText, selectBackupStatus } from '../../state/selectors';
 import { persistenceStatus, type PersistStatus } from '../../storage/persist';
@@ -10,6 +10,9 @@ import { InstallNotice } from '../data/InstallNotice';
 import { backUpNow, backupOutcomeMessage, csvOutcomeMessage, exportCsv } from '../data/operations';
 import { RestoreButton } from '../data/RestoreButton';
 import { SnapshotList } from '../data/SnapshotList';
+
+// Lazy: the tag editor is only needed when asked for, and stays out of the initial chunk.
+const TagsSheet = lazy(() => import('../tags/TagsSheet').then((m) => ({ default: m.TagsSheet })));
 
 type ThemeChoice = Settings['theme'];
 
@@ -167,6 +170,7 @@ export function SettingsScreen() {
   const persist = usePersistStatus();
   const [message, setMessage] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [tags, setTags] = useState<{ kind: Kind; open: boolean } | null>(null);
   const submitId = useId();
 
   // Synchronous from the tap to share(): the file is built from memory inside backUpNow.
@@ -282,6 +286,23 @@ export function SettingsScreen() {
         <CurrencyRow />
       </ul>
 
+      <h2 className="group-title">Tags</h2>
+      <ul className="group">
+        {(['expense', 'income'] as const).map((kind) => (
+          <li key={kind} className="group__row group__row--action">
+            <button
+              type="button"
+              className="row-action"
+              disabled={!ready}
+              onClick={() => setTags({ kind, open: true })}
+            >
+              <span>{kind === 'expense' ? 'Expense tags' : 'Income tags'}</span>
+              <span className="row-action__value">Manage</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
       <h2 className="group-title">Entry</h2>
       <ul className="group">
         <li className="group__row">
@@ -312,6 +333,12 @@ export function SettingsScreen() {
         </li>
       </ul>
       <InstallNotice />
+
+      {tags && (
+        <Suspense fallback={null}>
+          <TagsSheet open={tags.open} kind={tags.kind} onClose={() => setTags({ ...tags, open: false })} />
+        </Suspense>
+      )}
 
       <DeleteAllSheet
         open={deleteOpen}

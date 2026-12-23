@@ -1,43 +1,377 @@
-import { useEffect, useId, type ReactNode } from 'react';
+// Bottom sheet (phone) and centred dialog (wide). docs/design.md 8.4.
+// The panel is laid out once at full height; a detent is a translateY, so
+// dragging and snapping only ever touch `transform` (BRIEF 13: 60fps).
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { detentOffsets, rubberBand, settle, type Detent } from './sheetMath';
 
-interface SheetProps {
+export interface SheetProps {
   readonly open: boolean;
-  readonly title: string;
   readonly onClose: () => void;
+  readonly title?: string;
+  readonly detents?: readonly Detent[];
+  readonly initialDetent?: Detent;
   readonly children: ReactNode;
 }
 
-/** Stub. Phase 4 adds detents, drag-to-dismiss, focus trap and the wide dialog. */
-export function Sheet({ open, title, onClose, children }: SheetProps) {
+const WIDE = '(min-width: 900px) and (min-height: 500px)';
+const REDUCED = '(prefers-reduced-motion: reduce)';
+const FOCUSABLE =
+  'a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])';
+const SLOW = 'transform var(--dur-slow) var(--ease-spring-soft)';
+const EXIT = 'transform var(--dur-base) var(--ease-in)';
+
+type Phase = 'closed' | 'enter' | 'open' | 'exit';
+
+function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = matchMedia(query);
+      m.addEventListener('change', cb);
+      return () => m.removeEventListener('change', cb);
+    },
+    () => matchMedia(query).matches,
+    () => false,
+  );
+}
+
+// Open sheets, bottom to top. Only the top one is interactive; the app
+// behind them is inert (focus trap and VoiceOver both stay inside).
+const stack: HTMLElement[] = [];
+function syncStack(): void {
+  stack.forEach((el, i) => {
+    el.inert = i < stack.length - 1;
+  });
+  const app = document.getElementById('root');
+  if (app) app.inert = stack.length > 0;
+}
+
+// iOS ignores overflow:hidden on body. Fixing the body in place is the
+// reliable lock; the scroll position is restored on release.
+let locks = 0;
+let lockedY = 0;
+function lockScroll(): void {
+  if (locks++ > 0) return;
+  lockedY = window.scrollY;
+  const s = document.body.style;
+  s.position = 'fixed';
+  s.top = `-${lockedY}px`;
+  s.left = '0';
+  s.right = '0';
+  s.overflow = 'hidden';
+}
+function unlockScroll(): void {
+  if (--locks > 0) return;
+  const s = document.body.style;
+  s.position = s.top = s.left = s.right = s.overflow = '';
+  window.scrollTo(0, lockedY);
+}
+
+interface DragState {
+  startY: number;
+  startOffset: number;
+  offset: number;
+  samples: { t: number; y: number }[];
+}
+
+export function Sheet({ open, onClose, title, detents = ['half', 'full'], initialDetent = 'half', children }: SheetProps) {
   const titleId = useId();
+  const wide = useMedia(WIDE);
+  const [phase, setPhase] = useState<Phase>(open ? 'enter' : 'closed');
+  if (open && (phase === 'closed' || phase === 'exit')) setPhase('enter');
+  if (!open && (phase === 'enter' || phase === 'open')) setPhase('exit');
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const detent = useRef<Detent>(initialDetent);
+  const drag = useRef<DragState | null>(null);
+  const live = useRef({ open, onClose, wide, detents });
+  useLayoutEffect(() => {
+    live.current = { open, onClose, wide, detents };
+  });
+
+  const geometry = useCallback(() => {
+    const full = panelRef.current?.offsetHeight ?? 0;
+    return { full, offsets: detentOffsets(live.current.detents, window.innerHeight, full) };
+  }, []);
+
+  const offsetOf = useCallback(
+    (d: Detent): number => {
+      const { offsets } = geometry();
+      return (offsets.find((o) => o.detent === d) ?? offsets[0])?.offset ?? 0;
+    },
+    [geometry],
+  );
+
+  /** Moves the panel to a detent. `animate` uses the spring; reduced motion never slides. */
+  const goTo = useCallback(
+    (d: Detent, animate: boolean) => {
+      const p = panelRef.current;
+      if (!p || live.current.wide) return;
+      const { offsets } = geometry();
+      const target = (offsets.find((o) => o.detent === d) ?? offsets[0]) ?? { detent: d, offset: 0 };
+      detent.current = target.detent;
+      p.style.setProperty('--sheet-off', `${target.offset}px`);
+      // Under reduced motion the CSS opacity fade must stay in charge: no inline transition.
+      const reduced = matchMedia(REDUCED).matches;
+      p.style.transition = reduced ? '' : animate ? SLOW : 'none';
+      p.style.transform = `translateY(${target.offset}px)`;
+    },
+    [geometry],
+  );
+
+  // Enter: start below the screen (phone), flush styles, then settle on the detent.
+  useLayoutEffect(() => {
+    if (phase !== 'enter') return;
+    const p = panelRef.current;
+    if (!p) return;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const { full } = geometry();
+    const start = detents.includes(initialDetent) ? initialDetent : (detents[0] ?? 'full');
+    if (wide) {
+      p.style.transform = '';
+      p.style.transition = '';
+      p.style.removeProperty('--sheet-off');
+    } else if (!matchMedia(REDUCED).matches) {
+      p.style.transition = 'none';
+      p.style.transform = `translateY(${full}px)`;
+    }
+    void p.offsetHeight;
+    if (!wide) goTo(start, true);
+    p.focus({ preventScroll: true });
+    setPhase('open');
+  }, [phase, wide, detents, initialDetent, geometry, goTo]);
+
+  // Exit: slide away, restore focus, unmount when done.
   useEffect(() => {
-    if (!open) return;
+    if (phase !== 'exit') return;
+    const p = panelRef.current;
+    if (p && !wide && !matchMedia(REDUCED).matches) {
+      p.style.transition = EXIT;
+      p.style.transform = `translateY(${p.offsetHeight}px)`;
+    }
+    const back = opener.current;
+    if (back?.isConnected) back.focus({ preventScroll: true });
+    const t = setTimeout(() => setPhase('closed'), 260);
+    return () => clearTimeout(t);
+  }, [phase, wide]);
+
+  // A resize or a switch between phone and wide re-seats the panel.
+  useEffect(() => {
+    if (phase !== 'open') return;
+    const p = panelRef.current;
+    if (!p) return;
+    if (wide) {
+      p.style.transform = '';
+      p.style.transition = '';
+      p.style.removeProperty('--sheet-off');
+    } else {
+      goTo(detent.current, false);
+    }
+    const onResize = (): void => goTo(detent.current, false);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [phase, wide, goTo]);
+
+  // Modal behaviour: stack, scroll lock, Escape, Tab trap.
+  const mounted = phase !== 'closed';
+  const modal = phase === 'enter' || phase === 'open';
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!modal || !root) return;
+    stack.push(root);
+    syncStack();
+    lockScroll();
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
+      if (stack[stack.length - 1] !== root) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        live.current.onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const p = panelRef.current;
+      if (!p) return;
+      const items = [...p.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) {
+        e.preventDefault();
+        p.focus();
+      } else if (e.shiftKey && (document.activeElement === first || document.activeElement === p)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-  if (!open) return null;
-  return (
-    <div className="sheet-scrim" onClick={onClose}>
+    // iOS rubber-bands the page under the scrim; keep touches off it.
+    const onScrimTouch = (e: TouchEvent): void => {
+      if (!panelRef.current?.contains(e.target as Node)) e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey);
+    root.addEventListener('touchmove', onScrimTouch, { passive: false });
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      root.removeEventListener('touchmove', onScrimTouch);
+      stack.splice(stack.indexOf(root), 1);
+      syncStack();
+      unlockScroll();
+    };
+  }, [modal]);
+
+  // ---- dragging (phone only) ----
+
+  const beginDrag = useCallback(
+    (y: number) => {
+      const p = panelRef.current;
+      if (!p) return;
+      // Grab it where it is now, even in the middle of a snap or the opening slide.
+      const shown = new DOMMatrixReadOnly(getComputedStyle(p).transform).m42;
+      p.style.transition = 'none';
+      p.style.transform = `translateY(${shown}px)`;
+      const offset = shown;
+      drag.current = { startY: y, startOffset: offset, offset, samples: [{ t: performance.now(), y }] };
+    },
+    [],
+  );
+
+  const moveDrag = useCallback(
+    (y: number) => {
+      const d = drag.current;
+      const p = panelRef.current;
+      if (!d || !p) return;
+      const top = geometry().offsets[0]?.offset ?? 0;
+      d.offset = Math.max(rubberBand(d.startOffset + (y - d.startY), top), -80);
+      p.style.transform = `translateY(${d.offset}px)`;
+      const now = performance.now();
+      d.samples.push({ t: now, y });
+      while (d.samples.length > 2 && now - (d.samples[0] as { t: number }).t > 100) d.samples.shift();
+    },
+    [geometry],
+  );
+
+  const endDrag = useCallback(() => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    const a = d.samples[0];
+    const b = d.samples[d.samples.length - 1];
+    const dt = a && b ? b.t - a.t : 0;
+    // A floor on dt keeps two near-simultaneous events from reading as an absurd speed.
+    const velocity = a && b ? ((b.y - a.y) / Math.max(dt, 16)) * 1000 : 0;
+    const { full, offsets } = geometry();
+    const r = settle(d.offset, velocity, offsets, full);
+    if (r === 'dismiss') {
+      live.current.onClose();
+      // If the owner keeps the sheet open (for example, it is busy), come back.
+      setTimeout(() => {
+        if (live.current.open) goTo(detent.current, true);
+      }, 60);
+    } else {
+      goTo(r.detent, true);
+    }
+  }, [geometry, goTo]);
+
+  const onHandleDown = (e: React.PointerEvent): void => {
+    if (wide || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if ((e.target as HTMLElement).closest('button')) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    beginDrag(e.clientY);
+  };
+
+  // Touches that start in the content: pulling down at scrollTop 0 drags the
+  // sheet, and pulling up below the top detent expands it. Native listeners
+  // because touchmove must be non-passive to cancel the scroll.
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!mounted || !body) return;
+    let startY = 0;
+    let tracking = false;
+    let active = false;
+    const onStart = (e: TouchEvent): void => {
+      tracking = !live.current.wide && e.touches.length === 1 && body.scrollTop <= 0;
+      active = false;
+      startY = e.touches[0]?.clientY ?? 0;
+    };
+    const onMove = (e: TouchEvent): void => {
+      const y = e.touches[0]?.clientY ?? 0;
+      if (tracking && !active) {
+        const dy = y - startY;
+        const top = geometry().offsets[0]?.offset ?? 0;
+        if (dy > 6 && body.scrollTop <= 0) active = true;
+        else if (dy < -6 && offsetOf(detent.current) > top + 1) active = true;
+        else if (dy < -6) tracking = false;
+        if (active) beginDrag(y);
+      }
+      if (active && e.cancelable) {
+        e.preventDefault();
+        moveDrag(y);
+      }
+    };
+    const onEnd = (): void => {
+      if (active) endDrag();
+      active = false;
+      tracking = false;
+    };
+    body.addEventListener('touchstart', onStart, { passive: true });
+    body.addEventListener('touchmove', onMove, { passive: false });
+    body.addEventListener('touchend', onEnd);
+    body.addEventListener('touchcancel', onEnd);
+    return () => {
+      body.removeEventListener('touchstart', onStart);
+      body.removeEventListener('touchmove', onMove);
+      body.removeEventListener('touchend', onEnd);
+      body.removeEventListener('touchcancel', onEnd);
+    };
+  }, [mounted, geometry, offsetOf, beginDrag, moveDrag, endDrag]);
+
+  if (phase === 'closed') return null;
+  return createPortal(
+    <div ref={rootRef} className="sheet-root" data-phase={phase}>
+      <div className="sheet-scrim" onClick={onClose} />
       <div
+        ref={panelRef}
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
-        onClick={(e) => e.stopPropagation()}
+        aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : 'Dialog'}
+        tabIndex={-1}
       >
-        <div className="sheet__grabber" aria-hidden="true" />
-        <div className="sheet__header">
-          <button type="button" className="btn-plain" onClick={onClose}>
-            Close
-          </button>
-          <h2 id={titleId}>{title}</h2>
-          <span />
+        <div
+          className="sheet__handle"
+          onPointerDown={onHandleDown}
+          onPointerMove={(e) => drag.current && moveDrag(e.clientY)}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+        >
+          <div className="sheet__grabber" aria-hidden="true" />
+          <div className="sheet__header">
+            <button type="button" className="btn-plain" onClick={onClose}>
+              Close
+            </button>
+            {title ? <h2 id={titleId}>{title}</h2> : <span />}
+            <span />
+          </div>
         </div>
-        <div className="sheet__body">{children}</div>
+        <div ref={bodyRef} className="sheet__body">
+          {children}
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
