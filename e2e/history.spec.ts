@@ -615,7 +615,7 @@ test.describe('History at large text sizes (C1)', () => {
       });
       // Narrow (phone): the amount starts below the name, not beside it. On the
       // wide layout the row is wide enough in rem terms to stay in one line.
-      if (info.project.name === 'chromium-mobile') expect(geo.amountTop).toBeGreaterThanOrEqual(geo.nameBottom - 1);
+      if (info.project.use.isMobile) expect(geo.amountTop).toBeGreaterThanOrEqual(geo.nameBottom - 1);
       else expect(geo.amountLeft).toBeGreaterThanOrEqual(geo.nameRight);
       await page.screenshot({ path: `test-results/hist-${pct}-${info.project.name}.png` });
       // The virtualiser measured the stacked rows: the list is as tall as its rows (no overlap).
