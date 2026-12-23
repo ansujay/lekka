@@ -5,6 +5,7 @@ import { Sheet } from '../../ui/Sheet';
 import { InstallNotice } from '../data/InstallNotice';
 import { RestoreButton } from '../data/RestoreButton';
 import { SnapshotList } from '../data/SnapshotList';
+import { openImport, preloadImport } from '../import/importHost';
 
 /**
  * Shown whenever the database is empty (BRIEF §8): the browser may have
@@ -17,6 +18,8 @@ export function FirstRunScreen() {
   const [busy, setBusy] = useState(false);
   const [hasSnapshots, setHasSnapshots] = useState(false);
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
+
+  useEffect(preloadImport, []);
 
   useEffect(() => {
     let live = true;
@@ -49,11 +52,9 @@ export function FirstRunScreen() {
         <span className="choice__title">Restore from backup</span>
         <span className="choice__text">Choose a lekka-backup file from Files or iCloud Drive.</span>
       </RestoreButton>
-      <button type="button" className="choice" disabled aria-describedby="nudget-soon">
+      <button type="button" className="choice" disabled={!ready} onClick={openImport}>
         <span className="choice__title">Import from Nudget</span>
-        <span className="choice__text" id="nudget-soon">
-          Coming soon.
-        </span>
+        <span className="choice__text">Bring in the expenses and incomes files exported from Nudget.</span>
       </button>
       <button type="button" className="choice" disabled={!ready || busy} onClick={startFresh}>
         <span className="choice__title">Start fresh</span>

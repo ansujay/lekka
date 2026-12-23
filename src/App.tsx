@@ -5,6 +5,8 @@ import { selectBackupStatus } from './state/selectors';
 import { applyTheme } from './state/theme';
 import { TransactionsScreen } from './features/transactions/TransactionsScreen';
 import { EditHost } from './features/edit/EditHost';
+import { closeImport, ImportFlow, useImportOpen } from './features/import/importHost';
+import { onTabRequest } from './state/nav';
 import { ChunkBoundary } from './ui/ChunkBoundary';
 import { lazyChunk } from './ui/lazyChunk';
 import { TabBar } from './ui/TabBar';
@@ -103,9 +105,18 @@ function StorageAlert() {
 }
 
 export function App() {
+  const importing = useImportOpen();
   return (
     <>
-      <Content />
+      {/* Kept mounted under the import flow, so Settings is still there on Cancel. */}
+      <div className="app-content" hidden={importing}>
+        <Content />
+      </div>
+      {importing && (
+        <ChunkBoundary variant="overlay" onDismiss={closeImport} fallback={<div className="screen" aria-busy="true" />}>
+          <ImportFlow />
+        </ChunkBoundary>
+      )}
       <StorageAlert />
     </>
   );
@@ -136,6 +147,7 @@ function Shell() {
   const [tab, setTab] = useState<TabId>(INITIAL_TAB);
   const compact = useCompactOnScroll(tab !== 'transactions', tab);
   const select = useCallback((id: TabId) => setTab(id), []);
+  useEffect(() => onTabRequest(setTab), []);
   // The backup prompt (BRIEF §8: after 7 days or 50 new entries). On the entry
   // screen nothing may appear or move (§7.1), so the prompt is a dot on the
   // Settings destination, where the reminder and "Back up now" are.

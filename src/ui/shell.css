@@ -58,6 +58,15 @@ select {
 
 /* ---------- Layout ---------- */
 
+/* Wraps the app under the import flow (App.tsx): no box of its own. */
+.app-content {
+  display: contents;
+}
+
+.app-content[hidden] {
+  display: none;
+}
+
 .app__main {
   min-height: 100dvh;
 }

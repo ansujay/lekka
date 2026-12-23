@@ -12,6 +12,7 @@ import { InstallNotice } from '../data/InstallNotice';
 import { backUpNow, backupOutcomeMessage, csvOutcomeMessage, exportCsv } from '../data/operations';
 import { RestoreButton } from '../data/RestoreButton';
 import { SnapshotList } from '../data/SnapshotList';
+import { openImport } from '../import/importHost';
 
 // Lazy: the tag editor is only needed when asked for, and stays out of the initial chunk.
 const TagsSheet = lazyChunk(() => import('../tags/TagsSheet').then((m) => ({ default: m.TagsSheet })));
@@ -222,11 +223,8 @@ export function SettingsScreen() {
           </button>
         </li>
         <li className="group__row group__row--action">
-          <button type="button" className="row-action" disabled aria-describedby="import-soon">
+          <button type="button" className="row-action" disabled={!ready} onClick={openImport}>
             <span>Import from Nudget</span>
-            <span className="row-action__value" id="import-soon">
-              Coming soon
-            </span>
           </button>
         </li>
       </ul>
