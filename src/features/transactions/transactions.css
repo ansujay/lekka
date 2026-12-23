@@ -506,11 +506,28 @@
 
 .today-row {
   position: relative;
+}
+
+/* The whole row is a button opening Edit Transaction. */
+.today-row__btn {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
+  width: 100%;
   min-height: 52px;
   padding: 6px var(--sp-4);
+  color: var(--label-1);
+  text-align: left;
+}
+
+.today-row__btn:hover,
+.today-row__btn:active {
+  background: var(--fill);
+}
+
+.today-row__btn:focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--r-sm);
 }
 
 .today-row + .today-row::before {

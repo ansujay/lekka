@@ -326,6 +326,18 @@ select {
   line-height: var(--lh-tight);
 }
 
+/* Phone: trailing round buttons sit in the fixed action row above the title. */
+.large-title__actions {
+  position: fixed;
+  z-index: 16;
+  top: var(--safe-t);
+  right: calc(var(--gutter) + var(--safe-r) - 4px);
+  height: var(--nav-h);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
 @media (min-width: 900px) and (min-height: 500px) {
   .navbar {
     display: none;
@@ -340,6 +352,15 @@ select {
 
   .large-title h1 {
     font-size: var(--fs-title-1);
+  }
+
+  .large-title {
+    justify-content: space-between;
+  }
+
+  .large-title__actions {
+    position: static;
+    height: auto;
   }
 }
 
@@ -514,6 +535,19 @@ select {
   min-height: var(--hit);
   color: var(--accent);
   justify-self: start;
+}
+
+.btn-plain--strong {
+  font-weight: 600;
+}
+
+.sheet__action {
+  justify-self: end;
+}
+
+.btn-plain[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
 }
 
 @media (min-width: 900px) and (min-height: 500px) {

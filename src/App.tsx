@@ -4,6 +4,7 @@ import { useApp, useAppState, useNow } from './state/react';
 import { selectBackupStatus } from './state/selectors';
 import { applyTheme } from './state/theme';
 import { TransactionsScreen } from './features/transactions/TransactionsScreen';
+import { EditHost } from './features/edit/EditHost';
 import { TabBar } from './ui/TabBar';
 import { Sidebar } from './ui/Sidebar';
 import { useCompactOnScroll } from './ui/useCompactOnScroll';
@@ -163,6 +164,7 @@ function Shell() {
         </Suspense>
       </main>
       <TabBar active={tab} badge={badge} compact={compact} onSelect={select} />
+      <EditHost />
     </div>
   );
 }

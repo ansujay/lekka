@@ -145,6 +145,19 @@ describe('edits', () => {
     expect(st.settings.deviceId).toBe(t.app.getState().settings.deviceId);
   });
 
+  it('editSeriesFrom applies whole-series edits and splits in one strict commit', async () => {
+    const factory = freshFactory();
+    const t = await freshWithTags(factory);
+    const s = await t.app.addSeries({ kind: 'expense', tagId: 'seed-expense-home', amountMinor: 2_000_000, frequency: 'monthly', startDate: D('2026-03-05'), memo: 'Rent' });
+    const log = spyTransactions(await t.app.db());
+    const r = await t.app.editSeriesFrom(s.id, { memo: 'Flat rent', tagId: 'seed-expense-utilities' }, D('2026-12-01'), { amountMinor: 2_200_000 });
+    expect(log.map((l) => l.durability)).toEqual(['strict']);
+    expect(r.ended).toMatchObject({ id: s.id, endDate: '2026-11-30', amountMinor: 2_000_000, memo: 'Flat rent', tagId: 'seed-expense-utilities' });
+    expect(r.created).toMatchObject({ startDate: '2026-12-01', amountMinor: 2_200_000, memo: 'Flat rent', tagId: 'seed-expense-utilities' });
+    const again = await started(factory);
+    expect(again.app.getState().dataset.series).toHaveLength(2);
+  });
+
   it('keeps an entry saved while the records were still loading', async () => {
     const factory = freshFactory();
     const seed = await freshWithTags(factory);
