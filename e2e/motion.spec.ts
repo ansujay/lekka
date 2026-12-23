@@ -217,6 +217,9 @@ test.describe('motion', () => {
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x, y + 40, { steps: 8 });
+    // Held still before release: Playwright's steps arrive within a few ms,
+    // which would otherwise read as a flick.
+    await page.waitForTimeout(150);
     await page.mouse.up();
     await page.waitForTimeout(700);
     expect(Math.abs(((await handle.boundingBox())?.y ?? 0) - hb.y)).toBeLessThan(1.5);

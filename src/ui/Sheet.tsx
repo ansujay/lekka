@@ -392,8 +392,10 @@ export function Sheet({
     const a = d.samples[0];
     const b = d.samples[d.samples.length - 1];
     const dt = a && b ? b.t - a.t : 0;
+    // Held still before release (no move for 100 ms): no flick, settle on position.
+    const held = b ? performance.now() - b.t > 100 : true;
     // A floor on dt keeps two near-simultaneous events from reading as an absurd speed.
-    const velocity = a && b ? ((b.y - a.y) / Math.max(dt, 16)) * 1000 : 0;
+    const velocity = a && b && !held ? ((b.y - a.y) / Math.max(dt, 16)) * 1000 : 0;
     const { full, offsets } = geometry();
     const r = settle(d.offset, velocity, offsets, full);
     if (r === 'dismiss') {
