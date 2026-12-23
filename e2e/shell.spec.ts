@@ -46,8 +46,10 @@ test('persistent storage status refreshes when the app returns to view', async (
   await page.addInitScript(() => {
     const w = window as unknown as { __persisted: boolean };
     w.__persisted = false;
-    Object.defineProperty(navigator.storage, 'persisted', { value: () => Promise.resolve(w.__persisted) });
-    Object.defineProperty(navigator.storage, 'persist', { value: () => Promise.resolve(false) });
+    // Patch the prototype: WebKit ignores own-property overrides on navigator.storage.
+    const proto = Object.getPrototypeOf(navigator.storage) as StorageManager;
+    Object.defineProperty(proto, 'persisted', { configurable: true, value: () => Promise.resolve(w.__persisted) });
+    Object.defineProperty(proto, 'persist', { configurable: true, value: () => Promise.resolve(false) });
   });
   await page.goto('/lekka/');
   await startFresh(page);
@@ -57,6 +59,7 @@ test('persistent storage status refreshes when the app returns to view', async (
   await page.evaluate(() => {
     (window as unknown as { __persisted: boolean }).__persisted = true;
     document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
   });
   await expect(status).toHaveText('Protected');
 });
