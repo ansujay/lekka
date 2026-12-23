@@ -483,3 +483,47 @@ select {
     transition-duration: var(--dur-fade);
   }
 }
+
+/* ---------- Storage alert (a save failed, or the app must be reloaded) ---------- */
+
+.storage-alert {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: calc(var(--safe-t) + var(--sp-3)) var(--sp-3) var(--sp-3);
+  pointer-events: none;
+}
+
+.storage-alert--blocking {
+  background: var(--scrim);
+  pointer-events: auto;
+}
+
+.storage-alert__card {
+  width: min(480px, 100%);
+  padding: var(--sp-4);
+  background: var(--sheet);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-3);
+  pointer-events: auto;
+}
+
+.storage-alert__title {
+  font-weight: 600;
+}
+
+.storage-alert__text {
+  margin-top: var(--sp-1);
+  color: var(--label-2);
+  font-size: var(--fs-subhead);
+}
+
+.storage-alert__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-5);
+  margin-top: var(--sp-2);
+}

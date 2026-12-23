@@ -66,7 +66,17 @@ export interface AppState {
   readonly firstRun: boolean | null;
   /** Bumped on every change to `dataset`. Selectors memoise on it. */
   readonly revision: number;
+  /** Bumped whenever an internal snapshot is written, so the snapshot list refreshes. */
+  readonly snapshotRevision: number;
+  /** Why the database could not be opened or read (status 'error'). */
   readonly error: string | null;
+  /**
+   * Something the user must be told, whatever screen they are on:
+   * - 'save-failed': a change could not be written and has been taken back out of memory.
+   * - 'stale': the database connection was closed under the app (an update in
+   *   another window, or the browser closed it); nothing more can be saved until a reload.
+   */
+  readonly alert: 'save-failed' | 'stale' | null;
 }
 
 /** A pending durable write whose record is available synchronously. */
@@ -94,8 +104,16 @@ export interface AppDeps {
 }
 
 export interface RestoreResult {
+  /**
+   * What was actually done. A Merge into a device with no data at all is
+   * carried out as a Replace, so that the backup's settings arrive too.
+   */
   readonly mode: 'merge' | 'replace';
-  readonly counts?: { tags: MergeCounts; entries: MergeCounts; series: MergeCounts };
+  readonly counts?: {
+    tags: MergeCounts;
+    entries: MergeCounts;
+    series: MergeCounts;
+  };
 }
 
 function isEmpty(ds: Dataset): boolean {
@@ -130,7 +148,9 @@ export function createApp(deps: AppDeps) {
     meta: {},
     firstRun: null,
     revision: 0,
+    snapshotRevision: 0,
     error: null,
+    alert: null,
   };
   const listeners = new Set<() => void>();
 
@@ -147,9 +167,12 @@ export function createApp(deps: AppDeps) {
   });
   dbPromise.catch(() => undefined);
   let resolveReady!: () => void;
-  const readyPromise = new Promise<void>((res) => {
+  let rejectReady!: (e: unknown) => void;
+  const readyPromise = new Promise<void>((res, rej) => {
     resolveReady = res;
+    rejectReady = rej;
   });
+  readyPromise.catch(() => undefined);
 
   /** Local date of the last daily snapshot, so only the first change of a day takes one. */
   let snapshotDay: string | undefined;
@@ -161,6 +184,32 @@ export function createApp(deps: AppDeps) {
   function track(p: Promise<unknown>): void {
     background.add(p);
     void p.finally(() => background.delete(p));
+  }
+
+  // ---------- optimistic changes ----------
+  //
+  // Memory is updated before the write commits. Whenever memory is rebuilt from
+  // the database (a reload, or a bulk operation), the changes that the rebuild
+  // could not have seen are applied again on top, so a save made at that
+  // moment never vanishes from the screen while sitting safely in the database.
+
+  /** Changes applied to memory whose transaction has not finished yet, oldest first. */
+  const inflight = new Set<Changes>();
+  const failed = new WeakSet<Changes>();
+  const logs = new Set<Changes[]>();
+
+  /** Starts recording commits. `includeInflight` also takes those already under way. */
+  function openLog(includeInflight: boolean): { replay(ds: Dataset): Dataset } {
+    const log: Changes[] = includeInflight ? [...inflight] : [];
+    logs.add(log);
+    return {
+      replay(ds) {
+        logs.delete(log);
+        let out = ds;
+        for (const c of log) if (!failed.has(c)) out = upsert(out, c);
+        return out;
+      },
+    };
   }
 
   function broadcast(): void {
@@ -181,6 +230,12 @@ export function createApp(deps: AppDeps) {
     booted = true;
     try {
       const db = await deps.openDb();
+      // The connection closes itself when another window upgrades the database
+      // (storage/idb.ts), and the browser can close it too. Either way no write
+      // can succeed any more: say so at once instead of failing save by save.
+      const stale = (): void => set({ alert: 'stale' });
+      db.addEventListener('versionchange', stale);
+      db.addEventListener('close', stale);
       resolveDb(db);
       const boot = await loadBoot(db);
       let settings = boot.settings;
@@ -198,8 +253,12 @@ export function createApp(deps: AppDeps) {
         revision: state.revision + 1,
       });
       mark('lekka-tags-ready');
-      // First launch: ask once to be exempt from eviction (never blocks anything).
+      // Ask to be exempt from eviction (never blocks anything; no prompt in
+      // Safari or Chrome). At once on a first launch; otherwise when idle,
+      // because the browser's answer is a heuristic that can change once the
+      // app is installed or used more (docs/verification.md §1).
       if (boot.empty) void deps.requestPersistence?.();
+      else schedule(() => void deps.requestPersistence?.());
       const rec = await loadRecords(db);
       // Keep any change made in memory while the records were loading.
       const dataset = upsert(
@@ -211,21 +270,40 @@ export function createApp(deps: AppDeps) {
       resolveReady();
     } catch (e) {
       rejectDb(e);
-      set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
+      // Bulk operations wait for the data: fail them instead of leaving them hanging.
+      rejectReady(e);
+      set({
+        status: 'error',
+        error: e instanceof Error ? e.message : String(e),
+      });
     }
   }
 
-  /** Re-reads everything (another tab changed data, or a write failed). */
-  async function reload(): Promise<void> {
-    const db = await dbPromise;
-    const [dataset, boot] = await Promise.all([loadDataset(db), loadBoot(db)]);
-    snapshotDay = boot.meta.lastDailySnapshotDay ?? snapshotDay;
-    set({
-      dataset,
-      settings: boot.settings ?? state.settings,
-      meta: boot.meta,
-      firstRun: isEmpty(dataset),
-      revision: state.revision + 1,
+  /**
+   * Re-reads everything (another tab changed data, or a write failed). Queued
+   * with the bulk operations so that it never interleaves with one.
+   */
+  function reload(): Promise<void> {
+    return serial(async () => {
+      const db = await dbPromise;
+      const log = openLog(true);
+      let loaded: Dataset;
+      let boot: Awaited<ReturnType<typeof loadBoot>>;
+      try {
+        [loaded, boot] = await Promise.all([loadDataset(db), loadBoot(db)]);
+      } catch (e) {
+        log.replay(EMPTY_DATASET);
+        throw e;
+      }
+      const dataset = log.replay(loaded);
+      snapshotDay = boot.meta.lastDailySnapshotDay ?? snapshotDay;
+      set({
+        dataset,
+        settings: boot.settings ?? state.settings,
+        meta: boot.meta,
+        firstRun: isEmpty(dataset),
+        revision: state.revision + 1,
+      });
     });
   }
 
@@ -242,25 +320,30 @@ export function createApp(deps: AppDeps) {
       now: clock.now(),
       ...(day ? { day } : {}),
     });
+    set({ snapshotRevision: state.snapshotRevision + 1 });
   }
 
   /** Before the first change of a day, remember the dataset as it was; write it after the commit, when idle. */
-  function dailySnapshotTask(): (() => void) | null {
+  function dailySnapshotTask(): { run(): void; cancel(): void } | null {
     if (state.status !== 'ready') return null;
     const today = clock.today();
     if (snapshotDay === today) return null;
+    const previous = snapshotDay;
     snapshotDay = today;
     const before = state.dataset;
     const settings = state.settings;
     if (isEmpty(before)) return null;
-    return () =>
-      schedule(() => {
-        track(
-          snapshot('daily', before, settings, today).catch(() => {
-            // A missed snapshot is retried by the next day's first change.
-          }),
-        );
-      });
+    // If the save or the snapshot fails, the next change of the day tries again.
+    const cancel = (): void => {
+      if (snapshotDay === today) snapshotDay = previous;
+    };
+    return {
+      cancel,
+      run: () =>
+        schedule(() => {
+          track(snapshot('daily', before, settings, today).catch(cancel));
+        }),
+    };
   }
 
   /** An operation snapshot of the current data, taken before a bulk change. */
@@ -272,18 +355,41 @@ export function createApp(deps: AppDeps) {
 
   // ---------- commits ----------
 
+  /**
+   * A failed write must never pass silently (BRIEF §8). The change is taken
+   * back out of memory by re-reading the database, the returned promise
+   * rejects, and `alert` makes the app say so on whatever screen is showing.
+   */
+  function saveFailed(): void {
+    if (state.alert === null) set({ alert: 'save-failed' });
+    void reload().catch(() => {
+      // Not even a read works: the connection is gone. Memory may now hold
+      // changes that are not stored, so the app must be reloaded.
+      set({ alert: 'stale' });
+    });
+  }
+
   function commit(changes: Changes): Promise<void> {
-    const afterCommit = dailySnapshotTask();
-    set({ dataset: upsert(state.dataset, changes), firstRun: false, revision: state.revision + 1 });
+    const daily = dailySnapshotTask();
+    inflight.add(changes);
+    for (const log of logs) log.push(changes);
+    set({
+      dataset: upsert(state.dataset, changes),
+      firstRun: false,
+      revision: state.revision + 1,
+    });
     const p = dbPromise.then((db) => putRecords(db, changes, 'strict'));
     p.then(
       () => {
+        inflight.delete(changes);
         broadcast();
-        afterCommit?.();
+        daily?.run();
       },
       () => {
-        set({ error: 'save-failed' });
-        void reload().catch(() => undefined);
+        inflight.delete(changes);
+        failed.add(changes);
+        daily?.cancel();
+        saveFailed();
       },
     );
     return p;
@@ -377,8 +483,14 @@ export function createApp(deps: AppDeps) {
     const settings: Settings = { ...state.settings, ...patch };
     set({ settings });
     const p = dbPromise.then((db) => putSettings(db, settings));
-    p.then(broadcast, () => set({ error: 'save-failed' }));
+    // On failure the reload puts the stored settings back (for example, a
+    // backup time that was never recorded must not look recorded).
+    p.then(broadcast, saveFailed);
     return p;
+  }
+
+  function dismissAlert(): void {
+    if (state.alert === 'save-failed') set({ alert: null });
   }
 
   /** Only after a share resolved or a download started (docs/verification.md §2). */
@@ -407,10 +519,35 @@ export function createApp(deps: AppDeps) {
       const tags = seedTags().filter((t) => !have.has(t.id));
       const meta = firstRunMeta();
       await bulkWrite(db, { changes: { tags }, meta }, clock.now());
-      set({ dataset: upsert(state.dataset, { tags }), meta, firstRun: false, revision: state.revision + 1 });
+      set({
+        dataset: upsert(state.dataset, { tags }),
+        meta,
+        firstRun: false,
+        revision: state.revision + 1,
+      });
       broadcast();
       void deps.requestPersistence?.();
     });
+  }
+
+  /**
+   * Replaces every record in one transaction. Returns the dataset for memory:
+   * the new records plus any edit saved while the write was under way (such an
+   * edit is committed after the replace, so it is in the database too).
+   */
+  async function replaceAll(
+    db: IDBDatabase,
+    dataset: Dataset,
+    extra: { settings?: Settings; meta?: Meta; clearMeta?: boolean },
+  ): Promise<Dataset> {
+    const log = openLog(false);
+    try {
+      await bulkWrite(db, { replace: true, changes: dataset, ...extra }, clock.now());
+    } catch (e) {
+      log.replay(EMPTY_DATASET);
+      throw e;
+    }
+    return log.replay(dataset);
   }
 
   /** Restore a parsed backup. Merge (default) keeps settings; Replace takes them (decisions #10). */
@@ -419,10 +556,16 @@ export function createApp(deps: AppDeps) {
       await opSnapshot('pre-restore');
       const db = await dbPromise;
       const meta = firstRunMeta();
-      if (mode === 'merge') {
+      // A device with no data at all has nothing to merge with and no settings
+      // worth keeping: restore everything, settings included (decisions #10).
+      if (mode === 'merge' && !isEmpty(state.dataset)) {
         const { mergeDatasets } = await import('../core/merge');
         const local = state.dataset;
-        const res = mergeDatasets(local, { tags: backup.tags, entries: backup.entries, series: backup.series });
+        const res = mergeDatasets(local, {
+          tags: backup.tags,
+          entries: backup.entries,
+          series: backup.series,
+        });
         const changed = <T extends { readonly id: string }>(before: readonly T[], after: readonly T[]): T[] => {
           const byId = new Map(before.map((r) => [r.id, r]));
           return after.filter((r) => byId.get(r.id) !== r);
@@ -432,17 +575,38 @@ export function createApp(deps: AppDeps) {
           entries: changed(local.entries, res.dataset.entries),
           series: changed(local.series, res.dataset.series),
         };
-        await bulkWrite(db, { changes, meta }, clock.now());
-        set({ dataset: res.dataset, meta, firstRun: isEmpty(res.dataset), revision: state.revision + 1 });
+        const log = openLog(false);
+        try {
+          await bulkWrite(db, { changes, meta }, clock.now());
+        } catch (e) {
+          log.replay(EMPTY_DATASET);
+          throw e;
+        }
+        const dataset = log.replay(res.dataset);
+        set({
+          dataset,
+          meta,
+          firstRun: isEmpty(dataset),
+          revision: state.revision + 1,
+        });
         broadcast();
-        return { mode, counts: res.counts };
+        return { mode: 'merge', counts: res.counts };
       }
       const { replaceFromBackup } = await import('../core/backup');
-      const { dataset, settings } = replaceFromBackup(backup, state.settings);
-      await bulkWrite(db, { replace: true, changes: dataset, settings, meta }, clock.now());
-      set({ dataset, settings, meta, firstRun: isEmpty(dataset), revision: state.revision + 1 });
+      const replaced = replaceFromBackup(backup, state.settings);
+      const dataset = await replaceAll(db, replaced.dataset, {
+        settings: replaced.settings,
+        meta,
+      });
+      set({
+        dataset,
+        settings: replaced.settings,
+        meta,
+        firstRun: isEmpty(dataset),
+        revision: state.revision + 1,
+      });
       broadcast();
-      return { mode };
+      return { mode: 'replace' };
     });
   }
 
@@ -452,10 +616,15 @@ export function createApp(deps: AppDeps) {
       await opSnapshot('pre-restore');
       const db = await dbPromise;
       const mod = await loadSnapshots();
-      const dataset = await mod.readSnapshotDataset(db, id);
+      const restored = await mod.readSnapshotDataset(db, id);
       const meta = firstRunMeta();
-      await bulkWrite(db, { replace: true, changes: dataset, meta }, clock.now());
-      set({ dataset, meta, firstRun: isEmpty(dataset), revision: state.revision + 1 });
+      const dataset = await replaceAll(db, restored, { meta });
+      set({
+        dataset,
+        meta,
+        firstRun: isEmpty(dataset),
+        revision: state.revision + 1,
+      });
       broadcast();
     });
   }
@@ -470,9 +639,18 @@ export function createApp(deps: AppDeps) {
       await opSnapshot('pre-delete-all');
       const db = await dbPromise;
       const settings = defaultSettings(state.settings.deviceId || ids());
-      await bulkWrite(db, { replace: true, settings, clearMeta: true }, clock.now());
+      const dataset = await replaceAll(db, EMPTY_DATASET, {
+        settings,
+        clearMeta: true,
+      });
       snapshotDay = undefined;
-      set({ dataset: EMPTY_DATASET, settings, meta: {}, firstRun: true, revision: state.revision + 1 });
+      set({
+        dataset,
+        settings,
+        meta: {},
+        firstRun: isEmpty(dataset),
+        revision: state.revision + 1,
+      });
       broadcast();
     });
   }
@@ -517,6 +695,7 @@ export function createApp(deps: AppDeps) {
     deleteTag,
     reorderTags,
     updateSettings,
+    dismissAlert,
     recordBackup,
     startFresh,
     restoreBackup,

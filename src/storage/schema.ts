@@ -37,7 +37,15 @@ export interface Migration {
   readonly down: (d: Dump) => Dump;
 }
 
-/** Real migrations, in order. Empty while the schema is at version 1. */
+/**
+ * Real migrations, in order. Empty while the schema is at version 1.
+ *
+ * Adding one (BRIEF §8) means, in the same change: bump DB_VERSION, give the
+ * migration an exact `down`, and add to schema.test.ts a fixture of the old
+ * format with tests that the real migration carries it forward, that
+ * down(up(x)) = x, and that the pre-migration snapshot restores. The harness
+ * itself is tested today with a stand-in v1 → v2 migration.
+ */
 export const MIGRATIONS: readonly Migration[] = [];
 
 export type SnapshotKind = 'daily' | 'op';

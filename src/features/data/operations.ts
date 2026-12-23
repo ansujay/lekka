@@ -13,6 +13,9 @@ import { deliverFiles, type DeliverOutcome } from './deliver';
  */
 export function backUpNow(app: App): Promise<DeliverOutcome> {
   const s = app.getState();
+  // Never write a backup from a dataset that is still loading: it would look
+  // complete and hold only part of the data.
+  if (s.status !== 'ready') return Promise.resolve('failed');
   const exportedAt = app.clock.now();
   const text = serializeBackup(s.dataset, s.settings, exportedAt);
   const file = new File([text], backupFileName(app.clock.today()), { type: 'application/json' });
@@ -27,6 +30,7 @@ const BOM = '\uFEFF';
 
 /** "Export CSV": transactions and tags, two files. */
 export function exportCsv(app: App): Promise<DeliverOutcome> {
+  if (app.getState().status !== 'ready') return Promise.resolve('failed');
   const ix = selectIndex(app.getState());
   const today = app.clock.today();
   const names = csvFileNames(today);

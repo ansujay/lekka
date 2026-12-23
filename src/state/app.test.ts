@@ -3,7 +3,7 @@ import { parseBackup, serializeBackup } from '../core/backup';
 import { canonicalJson } from '../core/merge';
 import type { Dataset, LocalDate } from '../core/types';
 import { loadDataset } from '../storage/repo';
-import { openLekkaDb } from '../storage/schema';
+import { openLekkaDb, type Dump } from '../storage/schema';
 import { listSnapshots } from '../storage/snapshots';
 import { channelHub, counterIds, freshFactory, movableClock, spyTransactions, testApp } from '../test-support/storage';
 import { backupStatus } from './selectors';
@@ -15,6 +15,21 @@ const T0 = Date.UTC(2026, 11, 23, 6, 0);
 function sortedJson(ds: Dataset): string[] {
   return [...ds.tags, ...ds.entries, ...ds.series].map((r) => canonicalJson(r)).sort();
 }
+
+/** Makes every write on this connection fail, as a full disk would. Returns the undo. */
+function failWrites(db: IDBDatabase): () => void {
+  const orig = db.transaction.bind(db);
+  db.transaction = ((stores: string[], mode: IDBTransactionMode, o?: IDBTransactionOptions) => {
+    const tx = orig(stores, mode, o);
+    if (mode === 'readwrite') queueMicrotask(() => tx.abort());
+    return tx;
+  }) as IDBDatabase['transaction'];
+  return () => {
+    db.transaction = orig;
+  };
+}
+
+const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 20));
 
 async function started(factory = freshFactory(), opts: Partial<Parameters<typeof testApp>[0]> = {}) {
   const t = testApp({ factory, ...opts });
@@ -163,7 +178,144 @@ describe('edits', () => {
     db.transaction = orig;
     await new Promise((r) => setTimeout(r, 20));
     expect(t.app.getState().dataset.entries).toHaveLength(0);
-    expect(t.app.getState().error).toBe('save-failed');
+    // The user is told, on whatever screen is showing, until they acknowledge it.
+    expect(t.app.getState().alert).toBe('save-failed');
+    t.app.dismissAlert();
+    expect(t.app.getState().alert).toBeNull();
+  });
+
+  it('a failed settings write is reported and the stored settings come back', async () => {
+    const t = await freshWithTags();
+    const db = await t.app.db();
+    const restore = failWrites(db);
+    await expect(t.app.recordBackup(T0)).rejects.toBeDefined();
+    restore();
+    await settle();
+    expect(t.app.getState().alert).toBe('save-failed');
+    expect(t.app.getState().settings.lastBackupAt).toBeNull();
+  });
+
+  it('a failed save does not use up the day’s snapshot', async () => {
+    const t = await freshWithTags();
+    const db = await t.app.db();
+    const restore = failWrites(db);
+    await expect(
+      t.app.addEntry({ kind: 'expense', tagId: 'seed-expense-food', amountMinor: 5, date: D('2026-12-23') }),
+    ).rejects.toBeDefined();
+    restore();
+    await settle();
+    await t.app.addEntry({ kind: 'expense', tagId: 'seed-expense-food', amountMinor: 6, date: D('2026-12-23') });
+    await t.flushIdle();
+    const snaps = await listSnapshots(db);
+    expect(snaps.map((s) => [s.reason, s.counts.entries])).toEqual([['daily', 0]]);
+    expect(t.app.getState().snapshotRevision).toBe(1);
+  });
+
+  it('a reload never drops an edit made while it was reading', async () => {
+    const t = await freshWithTags();
+    await t.app.addEntry({ kind: 'expense', tagId: 'seed-expense-food', amountMinor: 1, date: D('2026-12-23') });
+    const reloading = t.app.reload();
+    const saving = t.app.addEntry({ kind: 'expense', tagId: 'seed-expense-food', amountMinor: 2, date: D('2026-12-23') });
+    // Let the reload's read start before more edits arrive.
+    await Promise.resolve();
+    const later = t.app.addEntry({ kind: 'expense', tagId: 'seed-expense-food', amountMinor: 3, date: D('2026-12-23') });
+    await reloading;
+    expect(t.app.getState().dataset.entries.map((e) => e.amountMinor).sort()).toEqual([1, 2, 3]);
+    await Promise.all([saving, later]);
+    await t.app.reload();
+    expect(t.app.getState().dataset.entries.map((e) => e.amountMinor).sort()).toEqual([1, 2, 3]);
+  });
+
+  it('an edit saved while a restore is writing stays on screen and in the database', async () => {
+    const factory = freshFactory();
+    const t = await freshWithTags(factory);
+    await t.app.addEntry({ kind: 'expense', tagId: 'seed-expense-food', amountMinor: 1, date: D('2026-12-23') });
+    const backup = parseBackup(serializeBackup(t.app.getState().dataset, t.app.getState().settings, T0));
+    if (!backup.ok) throw new Error('bad backup');
+    const db = await t.app.db();
+    // Save an edit at the moment the bulk write's transaction is created.
+    let during: Promise<unknown> | undefined;
+    const orig = db.transaction.bind(db);
+    db.transaction = ((stores: string[], mode: IDBTransactionMode, o?: IDBTransactionOptions) => {
+      const tx = orig(stores, mode, o);
+      if (!during && mode === 'readwrite' && stores.includes('entries')) {
+        during = t.app.addEntry({ kind: 'expense', tagId: 'seed-expense-food', amountMinor: 2, date: D('2026-12-23') });
+      }
+      return tx;
+    }) as IDBDatabase['transaction'];
+    await t.app.restoreBackup(backup.value, 'replace');
+    await during;
+    expect(t.app.getState().dataset.entries.map((e) => e.amountMinor).sort()).toEqual([1, 2]);
+    const again = await started(factory);
+    expect(again.app.getState().dataset.entries.map((e) => e.amountMinor).sort()).toEqual([1, 2]);
+  });
+});
+
+describe('storage failures', () => {
+  it('when the database cannot be opened, the app says so and bulk actions fail instead of hanging', async () => {
+    const t = testApp({ factory: freshFactory(), openDb: () => Promise.reject(new Error('blocked')) });
+    await t.app.bootstrap();
+    expect(t.app.getState().status).toBe('error');
+    expect(t.app.getState().firstRun).toBeNull();
+    await expect(t.app.startFresh()).rejects.toThrow('blocked');
+    await expect(t.app.deleteAll()).rejects.toThrow('blocked');
+  });
+
+  it('first run is never shown when the records cannot be read', async () => {
+    const factory = freshFactory();
+    const a = await freshWithTags(factory);
+    await a.app.addEntry({ kind: 'expense', tagId: 'seed-expense-food', amountMinor: 1, date: D('2026-12-23') });
+    const t = testApp({
+      factory,
+      openDb: async () => {
+        const db = await openLekkaDb({ factory });
+        const orig = db.transaction.bind(db);
+        let n = 0;
+        // The boot read succeeds; the read of entries and series fails.
+        db.transaction = ((stores: string[], mode: IDBTransactionMode, o?: IDBTransactionOptions) => {
+          const tx = orig(stores, mode, o);
+          if (++n === 2) queueMicrotask(() => tx.abort());
+          return tx;
+        }) as IDBDatabase['transaction'];
+        return db;
+      },
+    });
+    await t.app.bootstrap();
+    expect(t.app.getState().status).toBe('error');
+    expect(t.app.getState().firstRun).toBe(false);
+  });
+
+  it('an upgrade from another window closes this connection and the app asks for a reload', async () => {
+    const factory = freshFactory();
+    const t = await freshWithTags(factory);
+    const same = (d: Dump): Dump => d;
+    const newer = await openLekkaDb({ factory, version: 2, migrations: [{ to: 2, up: same, down: same }] });
+    expect(t.app.getState().alert).toBe('stale');
+    // A save now fails loudly; the alert cannot be dismissed, only reloaded away.
+    await expect(
+      t.app.addEntry({ kind: 'expense', tagId: 'seed-expense-food', amountMinor: 5, date: D('2026-12-23') }),
+    ).rejects.toBeDefined();
+    await settle();
+    t.app.dismissAlert();
+    expect(t.app.getState().alert).toBe('stale');
+    newer.close();
+  });
+
+  it('asks for persistent storage again on later launches, when idle', async () => {
+    const factory = freshFactory();
+    await freshWithTags(factory);
+    let asked = 0;
+    const t = testApp({
+      factory,
+      requestPersistence: () => {
+        asked++;
+        return Promise.resolve('protected');
+      },
+    });
+    await t.app.bootstrap();
+    expect(asked).toBe(0);
+    await t.flushIdle();
+    expect(asked).toBe(1);
   });
 });
 
@@ -236,6 +388,28 @@ describe('backup and restore', () => {
     expect(b.app.getState().firstRun).toBe(false);
     const again = await started(factory);
     expect(sortedJson(again.app.getState().dataset)).toEqual(sortedJson(a.app.getState().dataset));
+  });
+
+  it('a restore into a device with no data brings the backup’s settings too, whichever mode was asked for', async () => {
+    const phone = await freshWithTags(freshFactory(), { ids: counterIds('p') });
+    await phone.app.addEntry({ kind: 'expense', tagId: 'seed-expense-food', amountMinor: 100, date: D('2026-12-20') });
+    await phone.app.updateSettings({ theme: 'dark', currencySymbol: '$', submitOnTag: false });
+    const backup = parseBackup(serializeBackup(phone.app.getState().dataset, phone.app.getState().settings, T0));
+    if (!backup.ok) throw new Error('bad backup');
+
+    const factory = freshFactory();
+    const fresh = await started(factory, { ids: counterIds('n') });
+    const deviceId = fresh.app.getState().settings.deviceId;
+    const res = await fresh.app.restoreBackup(backup.value, 'merge');
+    expect(res.mode).toBe('replace');
+    const s = fresh.app.getState().settings;
+    expect([s.theme, s.currencySymbol, s.submitOnTag]).toEqual(['dark', '$', false]);
+    // Still this device, and the backup it came from counts as its last backup.
+    expect(s.deviceId).toBe(deviceId);
+    expect(s.lastBackupAt).toBe(T0);
+    expect(sortedJson(fresh.app.getState().dataset)).toEqual(sortedJson(phone.app.getState().dataset));
+    const again = await started(factory);
+    expect(again.app.getState().settings).toEqual(s);
   });
 
   it('merge restore keeps settings, adds and updates by record, takes a pre-restore snapshot first', async () => {

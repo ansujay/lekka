@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { INITIAL_TAB, TABS, type TabId } from './state/tabs';
-import { useAppState } from './state/react';
+import { useApp, useAppState } from './state/react';
 import { applyTheme } from './state/theme';
 import { TransactionsScreen } from './features/transactions/TransactionsScreen';
 import { TabBar } from './ui/TabBar';
@@ -8,16 +8,24 @@ import { Sidebar } from './ui/Sidebar';
 import { useCompactOnScroll } from './ui/useCompactOnScroll';
 
 const InsightsScreen = lazy(() =>
-  import('./features/insights/InsightsScreen').then((m) => ({ default: m.InsightsScreen })),
+  import('./features/insights/InsightsScreen').then((m) => ({
+    default: m.InsightsScreen,
+  })),
 );
 const HistoryScreen = lazy(() =>
-  import('./features/history/HistoryScreen').then((m) => ({ default: m.HistoryScreen })),
+  import('./features/history/HistoryScreen').then((m) => ({
+    default: m.HistoryScreen,
+  })),
 );
 const FirstRunScreen = lazy(() =>
-  import('./features/first-run/FirstRunScreen').then((m) => ({ default: m.FirstRunScreen })),
+  import('./features/first-run/FirstRunScreen').then((m) => ({
+    default: m.FirstRunScreen,
+  })),
 );
 const SettingsScreen = lazy(() =>
-  import('./features/settings/SettingsScreen').then((m) => ({ default: m.SettingsScreen })),
+  import('./features/settings/SettingsScreen').then((m) => ({
+    default: m.SettingsScreen,
+  })),
 );
 
 function Screen({ tab }: { readonly tab: TabId }) {
@@ -41,15 +49,65 @@ function StorageError() {
           Lekka can’t open its storage
         </h1>
         <p className="empty-state__text">
-          The browser refused access to this app’s data (private browsing can do this). Close other Lekka windows
-          and reopen the app.
+          The browser refused access to this app’s data (private browsing can do this). Close other Lekka windows and
+          reopen the app.
         </p>
       </div>
     </main>
   );
 }
 
+/**
+ * Says, on whatever screen is showing, that a change was not saved or that the
+ * app must be reloaded (BRIEF §8: a lost edit must never pass silently). Fixed
+ * over the page, so nothing beneath it moves.
+ */
+function StorageAlert() {
+  const app = useApp();
+  const alert = useAppState((s) => s.alert);
+  if (alert === null) return null;
+  const stale = alert === 'stale';
+  return (
+    <div className={stale ? 'storage-alert storage-alert--blocking' : 'storage-alert'}>
+      <div
+        className="storage-alert__card"
+        role="alertdialog"
+        aria-labelledby="storage-alert-title"
+        aria-describedby="storage-alert-text"
+      >
+        <p id="storage-alert-title" className="storage-alert__title">
+          {stale ? 'Reload Lekka to continue' : 'Your last change was not saved'}
+        </p>
+        <p id="storage-alert-text" className="storage-alert__text">
+          {stale
+            ? 'Lekka was updated or its storage was closed, so changes can no longer be saved here. Anything entered just now may not have been saved: check after reloading.'
+            : 'The device refused the write, so the change has been taken back out. Check what is shown and enter it again. If this keeps happening, free up storage and back up from Settings.'}
+        </p>
+        <div className="storage-alert__actions">
+          {!stale && (
+            <button type="button" className="btn-plain" onClick={() => app.dismissAlert()}>
+              OK
+            </button>
+          )}
+          <button type="button" className="btn-plain" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function App() {
+  return (
+    <>
+      <Content />
+      <StorageAlert />
+    </>
+  );
+}
+
+function Content() {
   const firstRun = useAppState((s) => s.firstRun);
   const failed = useAppState((s) => s.status === 'error');
   const theme = useAppState((s) => (s.status === 'loading' ? null : s.settings.theme));

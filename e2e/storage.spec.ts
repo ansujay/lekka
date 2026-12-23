@@ -93,7 +93,7 @@ test.describe('storage and safety', () => {
     // Snapshots were kept, so the first-run screen offers them.
     await expect(page.getByRole('button', { name: 'Restore an internal snapshot…' })).toBeVisible();
 
-    // Restore the shared backup from the first-run screen (Merge, the default).
+    // Restore the shared backup from the first-run screen (nothing to merge with).
     await restoreFile(page, shared[0]?.text ?? '');
     await expect(page.getByText('Quick entry arrives')).toBeVisible();
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
@@ -104,6 +104,59 @@ test.describe('storage and safety', () => {
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
     expect(await csp()).toEqual([]);
     expect(errors).toEqual([]);
+  });
+
+  test('restoring on a device with no data asks nothing and brings the settings too', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/lekka/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Lekka' })).toBeVisible();
+    const backup = JSON.parse(syntheticBackup(5)) as { settings: Record<string, unknown> };
+    backup.settings = { ...backup.settings, currencySymbol: '$', theme: 'dark', submitOnTag: false };
+    await page.getByTestId('restore-file').setInputFiles({
+      name: 'lekka-backup-2026-12-01.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(backup), 'utf8'),
+    });
+    const dialog = page.getByRole('dialog', { name: 'Restore backup' });
+    await expect(dialog).toContainText('data and settings are restored as they are');
+    await expect(dialog.getByRole('radio')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Restore backup' }).click();
+    await expect(page.getByText('Quick entry arrives')).toBeVisible();
+    expect(await dbCounts(page)).toEqual({ tags: 20, entries: 5, series: 2 });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.reload();
+    await openSettings(page);
+    await expect(page.getByLabel('Currency symbol')).toHaveValue('$');
+    await expect(page.getByRole('switch', { name: 'Submit expense when tagged' })).not.toBeChecked();
+    expect(errors).toEqual([]);
+  });
+
+  test('a change that cannot be saved is announced and taken back, never dropped silently', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    const toggle = page.getByRole('switch', { name: 'Submit expense when tagged' });
+    await expect(toggle).toBeChecked();
+    // Every write now fails, as it would with no space left.
+    await page.evaluate(() => {
+      const orig = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (
+        this: IDBDatabase,
+        stores: string | string[],
+        mode?: IDBTransactionMode,
+        options?: IDBTransactionOptions,
+      ) {
+        const tx = orig.call(this, stores, mode, options);
+        if (mode === 'readwrite') queueMicrotask(() => tx.abort());
+        return tx;
+      };
+    });
+    await toggle.click();
+    const alert = page.getByRole('alertdialog', { name: 'Your last change was not saved' });
+    await expect(alert).toBeVisible();
+    await expect(toggle).toBeChecked();
+    await alert.getByRole('button', { name: 'OK' }).click();
+    await expect(alert).toBeHidden();
   });
 
   test('a snapshot restore recovers data after Delete all', async ({ page }) => {

@@ -132,7 +132,8 @@ export async function restoreFile(page: Page, text: string, mode: 'merge' | 'rep
   const dialog = page.getByRole('dialog', { name: 'Restore backup' });
   await expect(dialog).toBeVisible();
   if (mode === 'replace') await dialog.getByRole('radio', { name: /Replace everything/ }).check();
-  await dialog.getByRole('button', { name: mode === 'merge' ? 'Merge backup' : 'Replace everything' }).click();
+  // On a device with no data there is no choice to make: the button reads "Restore backup".
+  await dialog.getByRole('button', { name: mode === 'merge' ? /^(Merge|Restore) backup$/ : 'Replace everything' }).click();
   await expect(dialog).toBeHidden();
 }
 

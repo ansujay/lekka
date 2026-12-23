@@ -53,6 +53,21 @@ describe('idb wrapper', () => {
     expect(n).toBe(0);
   });
 
+  it('aborts, writing nothing, when the body throws after issuing requests', async () => {
+    const db = await openTest();
+    await expect(
+      transact(db, 'rows', 'readwrite', (tx) => {
+        tx.objectStore('rows').put({ id: 'a' });
+        throw new Error('boom');
+      }),
+    ).rejects.toThrow('boom');
+    const n = await transact(db, 'rows', 'readonly', (tx) => {
+      const c = collect(tx.objectStore('rows').count());
+      return () => c.value;
+    });
+    expect(n).toBe(0);
+  });
+
   it('rejects when the body throws', async () => {
     const db = await openTest();
     await expect(

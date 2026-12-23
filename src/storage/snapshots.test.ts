@@ -82,13 +82,14 @@ describe('snapshots', () => {
     expect(metaDay).toBe('2026-12-05');
   });
 
-  it('a second daily snapshot on the same day replaces the first', async () => {
+  it('the first daily snapshot of a day is kept: a later one never overwrites the earlier data', async () => {
     const db = await openLekkaDb({ factory: freshFactory() });
     await writeSnapshot(db, { kind: 'daily', reason: 'daily', dataset: dataset(1), settings, now: 1, day: '2026-12-23' });
     await writeSnapshot(db, { kind: 'daily', reason: 'daily', dataset: dataset(2), settings, now: 2, day: '2026-12-23' });
     const list = await listSnapshots(db);
     expect(list).toHaveLength(1);
-    expect(list[0]?.counts.entries).toBe(2);
+    expect(list[0]?.counts.entries).toBe(1);
+    expect(list[0]?.createdAt).toBe(1);
   });
 
   it('falls back to uncompressed JSON when CompressionStream is missing', async () => {

@@ -92,17 +92,31 @@ export async function writeSnapshot(db: IDBDatabase, input: SnapshotInput): Prom
     'readwrite',
     (tx) => {
       const os = tx.objectStore(S.snapshots);
-      os.put(rec);
-      if (input.kind === 'daily' && input.day) tx.objectStore(S.meta).put(input.day, 'lastDailySnapshotDay');
-      // Keys of one kind come back in primary-key order, which is time order.
-      const keys = os.index('kind').getAllKeys(input.kind);
-      keys.onsuccess = () => {
-        const all = keys.result;
-        for (let i = 0; i < all.length - keep; i++) {
-          const k = all[i];
-          if (k !== undefined) os.delete(k);
-        }
+      const prune = (): void => {
+        // Keys of one kind come back in primary-key order, which is time order.
+        const keys = os.index('kind').getAllKeys(input.kind);
+        keys.onsuccess = () => {
+          const all = keys.result;
+          for (let i = 0; i < all.length - keep; i++) {
+            const k = all[i];
+            if (k !== undefined) os.delete(k);
+          }
+        };
       };
+      if (input.kind === 'daily' && input.day) {
+        tx.objectStore(S.meta).put(input.day, 'lastDailySnapshotDay');
+        // The first daily snapshot of a day wins: it holds the data from before
+        // that day's changes. A later one (another tab, or after Delete all)
+        // must never overwrite it with newer data.
+        const existing = os.getKey(rec.id);
+        existing.onsuccess = () => {
+          if (existing.result === undefined) os.put(rec);
+          prune();
+        };
+      } else {
+        os.put(rec);
+        prune();
+      }
       return () => undefined;
     },
     'relaxed',

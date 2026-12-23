@@ -72,7 +72,7 @@ export function testApp(opts: TestAppOptions) {
   const pending: (() => void)[] = [];
   const clock = opts.clock ?? movableClock('2026-12-23', Date.UTC(2026, 11, 23, 6, 0));
   const app = createApp({
-    openDb: () => openLekkaDb({ factory: opts.factory, now: () => clock.now(), ...opts.open }),
+    openDb: opts.openDb ?? (() => openLekkaDb({ factory: opts.factory, now: () => clock.now(), ...opts.open })),
     clock,
     ids: opts.ids ?? counterIds(),
     channel: opts.channel ?? null,

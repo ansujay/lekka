@@ -29,6 +29,8 @@ export function RestoreButton({
 }) {
   const app = useApp();
   const ready = useAppState((s) => s.status === 'ready');
+  // Nothing on this device: there is nothing to merge with, so no choice to make.
+  const emptyDevice = useAppState((s) => s.firstRun === true);
   const input = useRef<HTMLInputElement>(null);
   const [backup, setBackup] = useState<BackupFileV1 | null>(null);
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
@@ -92,41 +94,39 @@ export function RestoreButton({
               Backup from {formatDateTime(backup.exportedAt)}: {plural(counts.entries, 'entry', 'entries')},{' '}
               {plural(counts.series, 'repeating item', 'repeating items')} and {plural(counts.tags, 'tag', 'tags')}.
             </p>
-            <fieldset className="group">
-              <legend className="sr-only">How to restore</legend>
-              <label className="choice-row group__row">
-                <input
-                  type="radio"
-                  name={name}
-                  checked={mode === 'merge'}
-                  onChange={() => setMode('merge')}
-                />
-                <span className="row-text">
-                  <span>Merge</span>
-                  <span className="row-text__sub">
-                    Combine with the data on this device. The newer version of each record wins; nothing is
-                    duplicated. Settings stay as they are.
-                  </span>
-                </span>
-              </label>
-              <label className="choice-row group__row">
-                <input
-                  type="radio"
-                  name={name}
-                  checked={mode === 'replace'}
-                  onChange={() => setMode('replace')}
-                />
-                <span className="row-text">
-                  <span>Replace everything</span>
-                  <span className="row-text__sub">
-                    Use only the backup’s data and settings. What is on this device now is replaced.
-                  </span>
-                </span>
-              </label>
-            </fieldset>
-            <p className="sheet-text sheet-text--secondary">
-              A snapshot of the current data is taken first, so this can be undone from Settings.
-            </p>
+            {emptyDevice ? (
+              <p className="sheet-text sheet-text--secondary">
+                This device has no data yet, so the backup’s data and settings are restored as they are.
+              </p>
+            ) : (
+              <>
+                <fieldset className="group">
+                  <legend className="sr-only">How to restore</legend>
+                  <label className="choice-row group__row">
+                    <input type="radio" name={name} checked={mode === 'merge'} onChange={() => setMode('merge')} />
+                    <span className="row-text">
+                      <span>Merge</span>
+                      <span className="row-text__sub">
+                        Combine with the data on this device. The newer version of each record wins; nothing is
+                        duplicated. Settings stay as they are.
+                      </span>
+                    </span>
+                  </label>
+                  <label className="choice-row group__row">
+                    <input type="radio" name={name} checked={mode === 'replace'} onChange={() => setMode('replace')} />
+                    <span className="row-text">
+                      <span>Replace everything</span>
+                      <span className="row-text__sub">
+                        Use only the backup’s data and settings. What is on this device now is replaced.
+                      </span>
+                    </span>
+                  </label>
+                </fieldset>
+                <p className="sheet-text sheet-text--secondary">
+                  A snapshot of the current data is taken first, so this can be undone from Settings.
+                </p>
+              </>
+            )}
             {error && (
               <p className="sheet-error" role="alert">
                 {error}
@@ -134,7 +134,13 @@ export function RestoreButton({
             )}
             <div className="sheet-actions">
               <button type="button" className="btn btn--primary btn--large" disabled={busy} onClick={restore}>
-                {busy ? 'Restoring…' : mode === 'merge' ? 'Merge backup' : 'Replace everything'}
+                {busy
+                  ? 'Restoring…'
+                  : emptyDevice
+                    ? 'Restore backup'
+                    : mode === 'merge'
+                      ? 'Merge backup'
+                      : 'Replace everything'}
               </button>
             </div>
           </>

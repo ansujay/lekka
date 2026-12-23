@@ -26,7 +26,8 @@ function title(s: SnapshotSummary): string {
 /** Internal snapshots, newest first, each with Restore (BRIEF §7.6). */
 export function SnapshotList({ onDone }: { readonly onDone: (message: string) => void }) {
   const app = useApp();
-  const revision = useAppState((s) => s.revision);
+  // Re-read when the data is replaced and whenever a snapshot is written.
+  const revision = useAppState((s) => `${s.revision}/${s.snapshotRevision}`);
   const ready = useAppState((s) => s.status === 'ready');
   const [list, setList] = useState<SnapshotSummary[] | null>(null);
   const [confirm, setConfirm] = useState<SnapshotSummary | null>(null);

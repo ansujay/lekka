@@ -295,7 +295,7 @@ installed to the Home Screen (standalone). Current Safari is 26.x.
 - https://lists.w3.org/Archives/Public/public-webapps-github/2017Nov/0565.html
 
 **Implication for Lekka**
-- Name the database and caches distinctly: database `lekka`, caches
+- Name the database and caches distinctly: database `lekka-db`, caches
   `lekka-shell-v<n>`. Only delete caches with that prefix on service-worker
   activate. **Never call `caches.keys()` and delete everything**, because that
   would wipe other projects on the same origin.

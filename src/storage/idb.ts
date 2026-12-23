@@ -86,8 +86,20 @@ export function transact<T>(
     let read: () => T;
     try {
       tx = db.transaction(typeof stores === 'string' ? [stores] : [...stores], mode, { durability });
+    } catch (e) {
+      reject(e instanceof Error ? e : new Error(String(e)));
+      return;
+    }
+    try {
       read = body(tx);
     } catch (e) {
+      // Requests issued before the throw must not commit on their own: a write
+      // is all-or-nothing.
+      try {
+        tx.abort();
+      } catch {
+        // Already finished or aborted.
+      }
       reject(e instanceof Error ? e : new Error(String(e)));
       return;
     }
