@@ -220,6 +220,8 @@ test.describe('Insights', () => {
     const chart = spending.getByTestId('chart');
     const readout = chart.getByTestId('chart-readout');
     await expect(readout).toHaveText('Touch and drag across the bars');
+    // The card opens on a spring (docs/motion.md I1): measure once it has opened.
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
     const heightBefore = (await chart.boundingBox())?.height;
     const box = await chart.locator('svg').boundingBox();
     if (!box) throw new Error('no chart box');
