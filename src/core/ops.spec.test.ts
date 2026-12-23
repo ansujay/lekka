@@ -4,7 +4,6 @@ import {
   archiveTag, editEntry, editSeries, editTag, newEntry, newSeries, newTag, reorderTags, restoreDeleted, softDelete,
   splitSeries, unarchiveTag, upsert,
 } from './ops';
-import type { EntryInput } from './ops';
 import type { IdGen } from './clock';
 import { d, mkDataset, mkEntry, mkSeries, mkTag } from './__spec__/fixtures';
 
@@ -76,13 +75,11 @@ describe('edits bump updatedAt monotonically', () => {
   });
 
   it('a key present with value undefined removes the optional field', () => {
-    // The contract's patch type is Partial<Omit<EntryInput, 'kind'>>; under exactOptionalPropertyTypes an
-    // explicit undefined needs a cast (reported as a contract gap).
-    const patch = { memo: undefined } as unknown as Partial<Omit<EntryInput, 'kind'>>;
-    const out = editEntry(e, patch, 5000);
+    // Contract revision R3: the patch type is Patch<…>, so an explicit undefined needs no cast.
+    const out = editEntry(e, { memo: undefined }, 5000);
     expect('memo' in out).toBe(false);
     const s = mkSeries('s', 'expense', 't', 100, 'monthly', '2026-01-01', { endDate: '2026-06-30', updatedAt: 3 });
-    const open = editSeries(s, { endDate: undefined } as unknown as Parameters<typeof editSeries>[1], 9);
+    const open = editSeries(s, { endDate: undefined }, 9);
     expect('endDate' in open).toBe(false);
     expect(open.updatedAt).toBe(9);
   });

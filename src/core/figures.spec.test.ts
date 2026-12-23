@@ -182,8 +182,7 @@ describe('Fixture A figures (§16.4)', () => {
   });
 
   it('TagFigures.variable is "one-offs only" for an income tag too (E7 is a one-off income)', () => {
-    // NOTE contract §16.4's per-tag table shows salary variable 0; the TagFigures doc says
-    // "variable: One-offs only", which makes it 500000. Reported as a contract gap.
+    // Contract revision R2: §16.4's per-tag table now shows salary variable 500000.
     const f = figuresForPeriod(ix, periodFromKey('M:2026-12-01'));
     expect(tagFigures(f, 'salary', 'income').variable).toBe(500000);
   });

@@ -5,6 +5,10 @@ records how the Phase 2 implementation reads the places where the contract is
 silent, ambiguous or impossible to express exactly in TypeScript. Nothing here
 changes a signature in a way that breaks a caller written against the contract.
 
+The contract was revised once at the Phase 2 gate review (its "Revisions"
+table, R1–R12). Most readings below were adopted into it as written. Four
+changed, and the code was changed to match: notes 4, 6, 7 and 22 are marked.
+
 ## Implementation notes
 
 Every worked example in §16.1–§16.7 reproduces to the stated six decimals. No
@@ -39,19 +43,22 @@ contradiction between the contract, BRIEF.md and decisions.md was found.
 
 4. `fromYmd`, and therefore `addMonthsClamped` and `periodContaining`, throw
    `RangeError` for years outside 1900–2999, the same range `isLocalDate`
-   accepts, so every `LocalDate` core returns is valid. `fromEpochDay` /
-   `addDays` do not range-check (pure arithmetic).
+   accepts, so every `LocalDate` core returns is valid. *Revised (R1):*
+   `fromEpochDay` / `addDays` now range-check too, and `periodsBetween` no
+   longer computes the period after the last one it returns.
 5. `fixedClock` clamps `dayFraction` into `[0, 1)`. `momentOf` re-reads at most
    three times if `today()` keeps changing.
 
 ### Money
 
-6. `parseDecimalToPaise`: "more than 15 integer digits" is counted after
+6. *Revised (R4): the limit is now 13 integer digits, which always fit.*
+   `parseDecimalToPaise`: "more than 15 integer digits" is counted after
    leading zeros are removed (`'0000000000000001'` is ₹1). It also returns
    `null` when the paise value would exceed `Number.MAX_SAFE_INTEGER` (a
    15-digit rupee amount can, after × 100), so a returned value is always a safe
    integer. `multiplyDecimalToRupees` does the same.
 7. `rescaleAmount` is exact (BigInt over the rational `occurrencesPerYear`).
+   *Revised (R10):* an unchanged frequency returns the amount unrounded.
 
 ### Figures, averages, insights
 
@@ -110,8 +117,8 @@ contradiction between the contract, BRIEF.md and decisions.md was found.
     problem, up to 50.
 22. Lenient rules: `savingsPct` on an expense is dropped without being
     validated; a tag's `order` may be any safe integer (including negative);
-    `currencySymbol` is any string. Tag names and memos are trimmed only (not
-    whitespace-collapsed), as §13.3 says. A required field that is `null` is
+    `currencySymbol` is any string. *Revised (R10):* memos are trimmed only; tag
+    names are normalised with `normalizeTagName`, as in `ops.ts`. A required field that is `null` is
     `badType`.
 23. Settings are serialised with keys in the `Settings` interface order;
     records via `canonicalJson`.

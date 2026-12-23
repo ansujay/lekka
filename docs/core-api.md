@@ -1,6 +1,7 @@
 # Core module contract (`src/core/`)
 
-Status: **frozen for Phase 2**. This is the contract between the implementer
+Status: **frozen for Phase 2**, revised once at the Phase 2 gate review (see
+[Revisions](#revisions) at the end; each change is marked **R1**–**R12**). This is the contract between the implementer
 and the independent tester of the pure TypeScript core. It turns
 [BRIEF.md](../BRIEF.md) §5, §6, §7.4, §9 and §10 and
 [decisions.md](decisions.md) into exact types, signatures and numbers.
@@ -47,14 +48,22 @@ Rules for the whole module:
 | `history.ts` | History row model, filters, search, grouping |
 | `tags.ts` | Seed tags, emoji table, tag ordering and lookups |
 | `ops.ts` | Pure record constructors and edits (create, edit, delete, split series) |
-| `merge.ts` | Merge of two datasets (decisions #10) |
+| `merge.ts` | `canonicalJson` ([§13.1](#131-canonical-serialisation)) and merge of two datasets (decisions #10) |
 | `backup.ts` | Backup schema v1: serialise, parse, validate, replace |
 | `csv.ts` | CSV export |
 | `import/nudget.ts` | Nudget parse and series detection (§9). Built in Phase 7; the contract in [§14](#14-nudget-import-importnudgetts) is provisional |
 | `index.ts` | Re-exports |
 
-Tests live beside the code as `*.test.ts`. The tester writes tests from this
-contract and the brief only.
+Tests live beside the code as `*.test.ts`: `*.spec.test.ts` are the
+independent tester's (written from this contract and the brief only),
+`*.impl.test.ts` are the implementer's. Their shared builders live in
+`__spec__/` and `test-support/`; those two folders and all test files are
+outside `tsconfig.core.json` (they import vitest) and are type-checked by the
+app `tsconfig.json`.
+
+Property tests **must be awaited**: `await fc.assert(...)`. In fast-check 5
+`fc.assert` reports a failure by rejecting a promise, so a bare call passes
+whatever the property does. ESLint rejects the bare form (**R12**).
 
 ---
 
@@ -240,7 +249,23 @@ UTC so that no device time zone or DST rule can affect it. `new Date(y, m, d)`
 and every local-time `Date` getter are forbidden in this file (except through
 `Intl` in `localDateTimeInZone`).
 
+**Supported range (R1).** Core supports dates from `MIN_DATE` (1900-01-01) to
+`MAX_DATE` (2999-12-31) inclusive, the same range `isLocalDate` accepts. Every
+function that returns a `LocalDate` either returns one inside the range or
+throws `RangeError`; none returns a date outside it. That covers `fromYmd`,
+`fromEpochDay`, `addDays`, `addMonthsClamped`, `occurrenceDate` and all period
+functions. A **period** is supported only when it lies wholly inside the
+range, so `nextPeriod` of the last period of a type, `prevPeriod` of the
+first, and `periodContaining('W' | '2W', …)` for a week that straddles either
+bound throw. `periodsBetween` never steps past the period containing `to`, so
+a range that ends on `MAX_DATE` works. Generated test dates should stay well
+inside the range (the suites use 1901–2990 at the widest) unless the test is
+about the bounds.
+
 ```ts
+export const MIN_DATE: LocalDate; // '1900-01-01'
+export const MAX_DATE: LocalDate; // '2999-12-31'
+
 /** True for a syntactically exact `YYYY-MM-DD` that is a real calendar date, years 1900–2999. */
 export function isLocalDate(s: string): s is LocalDate;
 /** Validates and brands. Throws RangeError if not `isLocalDate`. */
@@ -251,6 +276,7 @@ export function ymd(d: LocalDate): { y: number; m: number; d: number }; // m is 
 export function fromYmd(y: number, m: number, d: number): LocalDate;
 
 export function epochDay(d: LocalDate): number;      // 2026-12-23 → 20810; 1970-01-01 → 0
+/** Throws RangeError for a non-integer or a day outside MIN_DATE … MAX_DATE. */
 export function fromEpochDay(n: number): LocalDate;
 export function addDays(d: LocalDate, n: number): LocalDate;   // n may be negative
 /** Whole days from `a` to `b`: positive when b is later. diffDays(d, d) = 0. */
@@ -575,7 +601,11 @@ export interface TagFigures {
   readonly kind: Kind;       // kind of the records summed, see below
   /** Series contributions + one-offs for this tag. */
   readonly total: Money;
-  /** One-offs only. */
+  /**
+   * One-offs only, for EITHER kind (R2): an income tag's `variable` is the sum
+   * of its one-off incomes in the period. Only expense tags' `variable` feeds
+   * `variableSpending` and projections.
+   */
   readonly variable: Money;
 }
 
@@ -626,6 +656,8 @@ Exact rules:
 - Identities that always hold (to `1e-6`): `underOver = budget − spending`;
   `savings = income − spending`; `Σ byTag(expense).total = spending`;
   `Σ byTag(income).total = income`; `Σ byTag(expense).variable = variableSpending`.
+- `tagFigures` / `tagAverage` with `kind` omitted return the first element
+  with that tag id; with valid data there is only one.
 
 The Transactions header shows
 `figuresForPeriod(ix, periodContaining('M', today)).underOver`, the same call
@@ -803,7 +835,10 @@ export interface ChartPoint {
 /**
  * Chart data: the last `maxBars` periods of `type` ending with the current
  * one, ascending, but never starting before the period containing
- * ix.earliestDate. Always at least the current period. The UI picks the
+ * ix.earliestDate. Always at least the current period: with no data, with
+ * `maxBars < 1`, or when the earliest data is later than the current period
+ * (a series that starts in the future), the result is the current period
+ * alone, with its (zero) figures and its projection (R9). The UI picks the
  * measure (or a tag's total via tagFigures) and draws the average line from
  * `averages`.
  */
@@ -911,7 +946,10 @@ export interface HistoryCardSummary {
   readonly income: Money;
   /** Σ amount of the kept expense rows. */
   readonly spending: Money;
-  /** Number of kept rows (a share row counts 1). Always >= 1. */
+  /**
+   * Number of kept rows (a share row counts 1). Always >= 1 in what
+   * `historySummaries` returns; may be 0 on a `historyCard` (R8).
+   */
   readonly rowCount: number;
 }
 
@@ -922,7 +960,9 @@ export interface HistoryCardSummary {
  *            periodContaining(type, ix.latestEntryDate)
  * back to
  *   oldest = periodContaining(type, ix.earliestDate).
- * Periods with no kept row are omitted. Empty array when there is no data.
+ * Periods with no kept row are omitted. Empty array when there is no data,
+ * and when `oldest` is later than `newest` (the only data is a series that
+ * starts after both today and the latest one-off; see §17 question 4) (R9).
  * Computed in one sweep; this is what the virtualised list is built from.
  */
 export function historySummaries(
@@ -971,7 +1011,12 @@ export interface HistoryTagCard extends HistoryCardSummary {
 
 export type HistoryCard = HistoryDateCard | HistoryTagCard;
 
-/** The full card for one period. Does not depend on today. rowCount may be 0. */
+/**
+ * The full card for one period, ANY period: it need not be one that
+ * `historySummaries` lists. Does not depend on today. When nothing is kept the
+ * card is empty: rowCount 0, income 0, spending 0, `repeating: null`,
+ * `days: []` (or `tags: []`) (R8).
+ */
 export function historyCard(ix: DatasetIndex, p: Period, q: HistoryQuery): HistoryCard;
 ```
 
@@ -1144,7 +1189,13 @@ export function rupeesToPaise(rupees: number): Paise;
  * Parses a non-negative decimal string of any length ("280", "41.5833789…",
  * "0.5", ".5", "12.") WITHOUT floating point (digit strings / BigInt) and
  * rounds half up to the paisa. Returns null for anything else (signs,
- * exponents, grouping commas, empty, > 15 integer digits).
+ * exponents, grouping commas, non-ASCII digits, empty, or more than 13
+ * integer digits after leading zeros are removed) (R4). Thirteen rupee digits
+ * times 100 is always a safe integer; fourteen need not be, so the limit is
+ * on digits, not on the value. `significantDecimals` and
+ * `multiplyDecimalToRupees` apply the same limit, and
+ * `multiplyDecimalToRupees` also returns null when its result would not be a
+ * safe integer number of paise.
  * '41.583378904109589041095890410958904109' → 4158; '0.005' → 1; '0.0049' → 0.
  */
 export function parseDecimalToPaise(text: string): Paise | null;
@@ -1167,6 +1218,10 @@ export function multiplyDecimalToRupees(text: string, factor: number): Paise | n
  * the yearly total: amount × occurrencesPerYear(from) / occurrencesPerYear(to),
  * rounded half up to the whole rupee, minimum ₹1.
  * rescaleAmount(36000, 'yearly', 'quarterly') = 9000.
+ * When `from === to` nothing was changed, so the amount is returned as is,
+ * NOT rounded: rescaleAmount(4158, 'monthly', 'monthly') = 4158 (R10).
+ * Rescaling is lossy; to try several frequencies, always rescale from the
+ * original amount and frequency, never from a previous result.
  */
 export function rescaleAmount(amountMinor: Paise, from: Frequency, to: Frequency): Paise;
 ```
@@ -1186,11 +1241,19 @@ still or steps back **(contract decision)**. New records get `updatedAt = now`.
 ```ts
 export interface EntryInput {
   kind: Kind; tagId: string; amountMinor: Paise; date: LocalDate;
-  memo?: string; savingsPct?: number;
+  memo?: string | undefined; savingsPct?: number | undefined;
 }
 export interface SeriesInput extends Omit<EntryInput, 'date'> {
-  frequency: Frequency; startDate: LocalDate; endDate?: LocalDate;
+  frequency: Frequency; startDate: LocalDate; endDate?: LocalDate | undefined;
 }
+
+/**
+ * A patch (R3). A key that is absent leaves the field alone. A key present
+ * with value `undefined` REMOVES an optional field (memo, savingsPct,
+ * endDate) and is IGNORED for a required one. The explicit `| undefined` is
+ * needed because the project compiles with exactOptionalPropertyTypes.
+ */
+export type Patch<T> = { [K in keyof T]?: T[K] | undefined };
 
 /** createdAt = updatedAt = now. Memo trimmed, dropped if empty. savingsPct dropped for expenses and when 0. */
 export function newEntry(input: EntryInput, now: EpochMs, idGen: IdGen): Entry;
@@ -1201,23 +1264,27 @@ export function newTag(
   now: EpochMs, idGen: IdGen,
 ): Tag;
 
-/** Applies a patch. A key present with value `undefined` REMOVES that optional field. id/kind/createdAt cannot change. */
-export function editEntry(e: Entry, patch: Partial<Omit<EntryInput, 'kind'>>, now: EpochMs): Entry;
-export function editSeries(s: Series, patch: Partial<Omit<SeriesInput, 'kind'>>, now: EpochMs): Series;
-export function editTag(t: Tag, patch: { name?: string; emoji?: string | undefined }, now: EpochMs): Tag;
+/** Applies a patch (see Patch). id/kind/createdAt cannot change. Always bumps updatedAt. */
+export function editEntry(e: Entry, patch: Patch<Omit<EntryInput, 'kind'>>, now: EpochMs): Entry;
+export function editSeries(s: Series, patch: Patch<Omit<SeriesInput, 'kind'>>, now: EpochMs): Series;
+/** `emoji: undefined` or `emoji: ''` removes the emoji. */
+export function editTag(t: Tag, patch: { name?: string | undefined; emoji?: string | undefined }, now: EpochMs): Tag;
 
 /** Sets deletedAt = updatedAt = the bumped time. No-op (same object) if already deleted. */
 export function softDelete<T extends Tag | Entry | Series>(r: T, now: EpochMs): T;
 /** Undo: removes deletedAt and bumps updatedAt. No-op if not deleted. */
 export function restoreDeleted<T extends Tag | Entry | Series>(r: T, now: EpochMs): T;
-export function archiveTag(t: Tag, now: EpochMs): Tag;   // archivedAt = bumped time
-export function unarchiveTag(t: Tag, now: EpochMs): Tag; // removes archivedAt
+export function archiveTag(t: Tag, now: EpochMs): Tag;   // archivedAt = bumped time; no-op (same object) if already archived
+export function unarchiveTag(t: Tag, now: EpochMs): Tag; // removes archivedAt; no-op (same object) if not archived
 
 /**
- * Reorders the tags of one kind. `orderedIds` lists tag ids in the new order;
- * tags of that kind not listed (archived ones) keep their relative order after
- * the listed ones. Assigns order 0..n−1 and returns ONLY the tags whose order
- * changed, each with a bumped updatedAt.
+ * Reorders the LIVE tags of one kind. `orderedIds` lists tag ids in the new
+ * order; live tags of that kind not listed (archived ones) follow the listed
+ * ones in their current tag order (`compareTags`). Assigns order 0..n−1 and
+ * returns ONLY the tags whose order changed, each with a bumped updatedAt.
+ * Soft-deleted tags take no part: they are not numbered, not returned, and
+ * keep their stored order. Ids in `orderedIds` that are unknown, of the other
+ * kind, soft-deleted or repeated are ignored (R10).
  */
 export function reorderTags(tags: readonly Tag[], kind: Kind, orderedIds: readonly string[], now: EpochMs): Tag[];
 
@@ -1245,11 +1312,29 @@ export function splitSeries(
 export function upsert(ds: Dataset, changes: Partial<{ tags: readonly Tag[]; entries: readonly Entry[]; series: readonly Series[] }>): Dataset;
 ```
 
+Text normalisation, the same in `ops.ts` and `parseBackup` (R10):
+
+- **Tag names** are stored as `normalizeTagName(name)`: trimmed, with every
+  internal whitespace run collapsed to one space. `newTag` and `editTag`
+  throw `RangeError` if the result is empty; `parseBackup` reports `badValue`.
+- **Memos** are trimmed only (internal spacing is the user's) and dropped
+  when empty.
+- **Emoji** is dropped when empty.
+
+`newEntry`, `newSeries`, the edit functions and `splitSeries` throw
+`RangeError` for an `amountMinor` that is not a safe integer >= 1 or a
+`savingsPct` that is not an integer 0–100. In `splitSeries` the
+`from <= startDate` case is checked before the `from > endDate` error, and
+`edited` carries a bumped `updatedAt`.
+
 ---
 
 ## 13. Merge (`merge.ts`), backup (`backup.ts`) and CSV (`csv.ts`)
 
 ### 13.1 Canonical serialisation
+
+`canonicalJson` lives in `merge.ts` (its tie-break is its main use; `backup.ts`
+imports it) and, like everything else, is re-exported from `index.ts`.
 
 ```ts
 /**
@@ -1262,10 +1347,20 @@ export function canonicalJson(record: Tag | Entry | Series): string;
 ### 13.2 Merge (decisions #10)
 
 ```ts
+/**
+ * What the merge did with the INCOMING records, relative to `local` (R6).
+ * Every distinct id in `incoming` is counted exactly once:
+ *   added     – the id is not in local;
+ *   updated   – the id is in local, the incoming record won, and it differs
+ *               from the local one (canonicalJson);
+ *   unchanged – the id is in local and the local record was kept, including
+ *               the case where the two are identical.
+ * So added + updated + unchanged = number of distinct incoming ids. Records
+ * that only local has are kept in the dataset and are in no count.
+ */
 export interface MergeCounts { added: number; updated: number; unchanged: number }
 export interface MergeResult {
   readonly dataset: Dataset;
-  /** Relative to `local`: ids new to local, ids where incoming won, ids where local was kept. */
   readonly counts: { tags: MergeCounts; entries: MergeCounts; series: MergeCounts };
 }
 
@@ -1288,7 +1383,10 @@ Each collection (tags, entries, series) is merged independently, by `id`:
    wins. Identical records are `unchanged`.
 
 Result arrays are sorted by `id` ascending. Settings are not an input:
-**Merge never touches settings**.
+**Merge never touches settings**. Where the local record is kept, the result
+holds the very same object. If one input holds an id twice (possible only in
+a hand-edited file) the copies are first reduced with `pickRecord`, so the
+properties below hold for any input.
 
 Properties the tests must assert, on generated datasets:
 
@@ -1407,10 +1505,31 @@ Validation rules:
 | An entry or series whose `tagId` is not in `tags` | `danglingTag` |
 
 Lenient normalisation instead of an error: `null` or `''` for an optional
-field is treated as absent; `savingsPct` on an expense is dropped;
-`savingsPct: 0` is dropped; memos and names are trimmed; `endDate <
-startDate` is accepted (the series simply has no effect). A record's `kind`
-differing from its tag's kind is accepted.
+field is treated as absent; `savingsPct` on an expense is dropped without
+being validated; `savingsPct: 0` is dropped; memos are trimmed and tag names
+normalised as in [§12.4](#124-edits-opsts); `endDate < startDate` is accepted
+(the series simply has no effect). A record's `kind` differing from its tag's
+kind is accepted. `order` may be any safe integer, negative included;
+`currencySymbol` may be any string.
+
+Error details (R7):
+
+- **File-level checks run first, in table order, and stop the parse.** The
+  result then holds exactly one error: `notJson` (path `''`; also for a
+  top-level array, string, number, boolean or `null`), `notLekka` (path
+  `app`), `newerVersion` or `badVersion` (path `schemaVersion`). A file from
+  another app is never examined further, whatever else is wrong with it.
+- `schemaVersion` must be a JSON **number**: `"1"`, `null`, `1.5`, `0` and a
+  missing key are all `badVersion`. `1.0` is the integer 1.
+- **All other problems are collected**, in file order, up to 50.
+- **Paths**: a top-level key is its name (`exportedAt`, `tags`, `settings`); a
+  record is `collection/index` (`entries/1`, used when the element is not an
+  object); a field is `collection/index/key` or `settings/key`. `duplicateId`
+  is reported at the **later** record's `…/id`; `danglingTag` at the record's
+  `…/tagId`. A dangling check is made only for a `tagId` that is itself valid.
+- A required key whose value is `null` is `badType`, not `missingField`.
+- `message` is English text for logs; the UI words its own messages from
+  `code`.
 
 ### 13.4 CSV export
 
@@ -1431,11 +1550,20 @@ Format, both files: comma separator, `\r\n` after every line including the
 last, a header line, UTF-8. Core returns text without a byte-order mark; the
 code that builds the file prepends U+FEFF so Excel reads the emoji.
 
-Quoting: a field is wrapped in double quotes when it contains `,`, `"`, `\r`
-or `\n`, or starts or ends with a space; inner `"` is doubled. Other fields
-are written bare. In addition, a **memo or tag name** that begins with `=`,
-`+`, `-`, `@`, tab or carriage return is prefixed with a single `'` so that a
-spreadsheet does not run it as a formula.
+`csvField` does two things, in this order (R5):
+
+1. **Formula guard.** A value that begins with `=`, `+`, `-`, `@`, tab or
+   carriage return is prefixed with a single `'` so that a spreadsheet does
+   not run it as a formula. This applies to **every** value given to
+   `csvField`, not only memos and tag names.
+2. **Quoting.** The (possibly prefixed) value is wrapped in double quotes
+   when it contains `,`, `"`, `\r` or `\n`, or starts or ends with a space;
+   inner `"` is doubled. Other values are written bare.
+
+Every free-text column (`tag`, `memo`, `name`, `emoji`) is written through
+`csvField`. Columns that core generates (`date`, `kind`, `amount`,
+`repeating`, `frequency`, `order`, `archived`) are written directly and never
+get the prefix, so a negative stored `order` stays a number.
 
 `transactions.csv`, header `date,kind,amount,tag,memo,repeating,frequency`:
 
@@ -1616,7 +1744,8 @@ How:
   reused until the index or the current period key changes.
 - Include a benchmark test that builds a synthetic 6,000-entry, 200-series
   dataset from a seeded generator and asserts the budgets above with a 5×
-  safety factor (CI machines vary).
+  safety factor (CI machines vary). It is `perf.impl.test.ts`: one benchmark
+  is enough, and the independent suite does not repeat it (R11).
 
 ---
 
@@ -1794,7 +1923,7 @@ In 3M and Y, `count` is 0, so projections equal actuals, every `average` is
 | food | 107000 | 77000 | 89000 | 89000 | 131403.225806 |
 | fun | 124158.333333 | 120000 | 41108.888889 | 40000 | 135126.075269 |
 | home | 2000000 | 0 | 2000000 | 0 | 2000000 |
-| salary (income) | 6500000 | 0 | 6000000 | 0 | 6500000 |
+| salary (income) | 6500000 | 500000 (E7) | 6000000 | 0 | 6500000 |
 
 **Insights, M view:** summary directions: budget `up` (30,335 vs 26,699),
 spending `up` (22,665 vs 21,301), income `up`, savings `up`. `mostSpendy` =
@@ -1880,7 +2009,7 @@ Phone → laptop → phone: `merge(P, merge(L, P))` has the same records as
   the file's `exportedAt`.
 - `csvField`: `Lunch` → `Lunch`; `Flowers, card` → `"Flowers, card"`;
   `He said "hi"` → `"He said ""hi"""`; a two-line memo is quoted with the
-  newline kept; `=SUM(A1)` as a memo → `'=SUM(A1)`.
+  newline kept; `=SUM(A1)` → `'=SUM(A1)`; `=1,2` → `"'=1,2"`.
 - Fixture A `transactionsCsv` at 2026-12-23: header plus 17 rows (E1–E7,
   including future-dated E6; S1 ×3, S2 ×3, S3 ×1, S4 ×3; the 12-30 row is the
   one-off E6 only). First data row: `2026-10-01,income,60000.00,Salary,,true,monthly`.
@@ -1930,3 +2059,28 @@ default unless the owner says otherwise.
 7. **Savings split precision.** Default: whole percentages only (0–100). The
    "Spending Money / Savings" boxes then show amounts derived from the
    percentage rather than accepting an arbitrary amount.
+
+---
+
+## Revisions
+
+Changes made at the Phase 2 gate review (2026-12-23), after the implementer
+and the independent tester had both worked from the frozen text. Each removes
+an ambiguity or a contradiction; none changes a rule of the brief or of
+[decisions.md](decisions.md). [core-api-notes.md](core-api-notes.md) keeps the
+implementer's original readings; where the two differ, this file wins.
+
+| # | Section | Ruling |
+| --- | --- | --- |
+| R1 | §3, §4.2 | Supported dates are 1900-01-01 … 2999-12-31 (`MIN_DATE`, `MAX_DATE`). Anything that would return a date outside the range throws `RangeError`, `fromEpochDay` and `addDays` included (they used to return an invalid date). A period must lie wholly inside the range. `periodsBetween` no longer steps past the period containing `to`. |
+| R2 | §7, §16.4 | `TagFigures.variable` is the one-offs of either kind. The §16.4 table said 0 for Salary; it is 500000 (E7). |
+| R3 | §12.4 | `editEntry` / `editSeries` take `Patch<…>`, and the input types allow an explicit `undefined`, so an optional field can be removed under `exactOptionalPropertyTypes`. `undefined` for a required field is ignored. |
+| R4 | §12.3 | Decimal parsing accepts at most 13 integer digits (was 15, which can exceed the safe integer range once multiplied by 100). |
+| R5 | §13.4, §16.7 | `csvField` applies the formula guard to every value, before quoting. Generated columns are not passed through it. |
+| R6 | §13.2 | `MergeCounts` count each distinct incoming id once; local-only ids are not counted; an identical record is `unchanged`. |
+| R7 | §13.3 | Backup errors: file-level problems stop the parse with a single error; `schemaVersion` must be a number; paths and the 50-error limit are spelled out. |
+| R8 | §11.2 | `rowCount` is >= 1 only in `historySummaries`; `historyCard` may return an empty card. |
+| R9 | §10, §11.2 | Data that starts in the future: `chartPoints` is the current period alone; `historySummaries` is empty. |
+| R10 | §12.3, §12.4 | `rescaleAmount` with `from === to` returns the amount unchanged. `reorderTags` ignores soft-deleted tags. Tag names are whitespace-normalised and memos trimmed, identically in `ops.ts` and `parseBackup`. |
+| R11 | §15 | The benchmark is the implementer's `perf.impl.test.ts`; the independent suite does not repeat it. |
+| R12 | §1 | `canonicalJson` lives in `merge.ts`. Test fixtures are outside `tsconfig.core.json`. `fc.assert` must be awaited; ESLint enforces it. |
