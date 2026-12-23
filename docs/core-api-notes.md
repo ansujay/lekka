@@ -36,8 +36,14 @@ contradiction between the contract, BRIEF.md and decisions.md was found.
    `indexCalc` / `seriesCalcs` (a per-index cache held in a `WeakMap`; the
    `DatasetIndex` shape itself is exactly the contract's), and `Patch`. UI code
    should not depend on them.
-3. **Nudget import (§14) is not built.** The contract marks it provisional and
-   Phase 7, so `import/nudget.ts` does not exist yet; no stub is exported.
+3. **Nudget import (§14)** was built in Phase 7 under `src/core/import/` and
+   its contract finalised in core-api.md §14 (R13). Readings taken there:
+   a lone midnight-1st row before the newest month is a plain one-off (the
+   brief's "midnight row that does not repeat"), not flagged; rows with an
+   empty tag are kept under "Untagged" rather than dropped, so totals still
+   match the old app; the review's monthly totals cover the import alone,
+   not data already in the app; tags are matched by name when the review is
+   planned, not again at commit.
 
 ### Dates and clock
 
