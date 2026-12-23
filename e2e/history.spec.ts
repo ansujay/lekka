@@ -311,7 +311,8 @@ test.describe('Edit Transaction', () => {
     await expect(list.getByRole('button', { name: /^Home, repeating monthly, ₹20,000, 5 Nov, note: Rent$/ })).toBeVisible();
     await period(page, 'Year').click();
     await expect(list.getByRole('heading', { level: 2, name: '2026' })).toBeVisible();
-    expect(await collectRows(page, /^Home, repeating monthly, ₹20,000, /)).toHaveLength(6);
+    // The period switch animates in: read once the list has settled.
+    await expect.poll(async () => (await collectRows(page, /^Home, repeating monthly, ₹20,000, /)).length).toBe(6);
     expect(await collectRows(page, /^Home, repeating monthly, ₹22,000, /)).toEqual(['Home, repeating monthly, ₹22,000, 1 Dec, note: Rent']);
   });
 
