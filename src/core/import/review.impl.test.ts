@@ -3,9 +3,10 @@ import { mergeDatasets } from '../merge';
 import { softDelete } from '../ops';
 import { seedTags } from '../tags';
 import { expensesCsv, incomesCsv, istFirst, nudgetFile } from '../test-support/nudget';
-import type { Dataset, Series, Tag } from '../types';
+import type { Dataset, LocalDate, Series, Tag } from '../types';
 import { EMPTY_DATASET } from '../types';
-import { importAdditions } from './commit';
+import { importAdditions, priorImportCount } from './commit';
+import { isImportId, stableId } from './hash';
 import type { ImportReview } from './review';
 import { editImportSeries, editImportTag, importDataset, importMonthlyTotals, planNudgetImport } from './review';
 
@@ -328,24 +329,125 @@ describe('commit plan (importAdditions)', () => {
     }
   });
 
-  it('a soft-deleted imported record is not brought back by a re-import', () => {
+  it('a repeat is refused: any imported entry or series already in the app, live or deleted', () => {
     const p = fixturePlan();
     const ds = importAdditions(p, EMPTY_DATASET, NOW).additions;
-    const victim = ds.entries[0];
-    if (!victim) throw new Error('no entry');
-    const edited: Dataset = { ...ds, entries: ds.entries.map((e) => (e.id === victim.id ? softDelete(e, NOW + 5) : e)) };
-    const p2 = fixturePlan(edited.tags);
-    const { additions } = importAdditions(p2, edited, NOW + 10);
-    expect(additions.entries).toEqual([]);
+    expect(priorImportCount(EMPTY_DATASET)).toBe(0);
+    expect(priorImportCount(ds)).toBe(28);
+    const again = importAdditions(fixturePlan(ds.tags), ds, NOW + 10);
+    expect(again).toEqual({ additions: { tags: [], entries: [], series: [] }, alreadyPresent: 28, priorImport: 28, refused: true });
+
+    // Even when everything imported was since deleted.
+    const wiped: Dataset = {
+      tags: ds.tags,
+      entries: ds.entries.map((e) => softDelete(e, NOW + 5)),
+      series: ds.series.map((x) => softDelete(x, NOW + 5)),
+    };
+    expect(importAdditions(fixturePlan(wiped.tags), wiped, NOW + 10).refused).toBe(true);
   });
 
-  it('review edits do not change ids, so an edited import is still recognised', () => {
+  it("the user's own records (random ids) never count as a prior import", () => {
+    const own: Dataset = {
+      tags: seedTags(),
+      entries: [
+        { id: '3f2b8c1e-7a4d-4e9b-9c1a-5d6e7f8a9b0c', kind: 'expense', tagId: 't', amountMinor: 100, date: '2026-01-02' as LocalDate, createdAt: 1, updatedAt: 1 },
+        { id: 'e1', kind: 'expense', tagId: 't', amountMinor: 100, date: '2026-01-02' as LocalDate, createdAt: 1, updatedAt: 1 },
+      ],
+      series: [],
+    };
+    expect(isImportId('3f2b8c1e-7a4d-4e9b-9c1a-5d6e7f8a9b0c')).toBe(false);
+    expect(isImportId(stableId('entry', ['x']))).toBe(true);
+    expect(priorImportCount(own)).toBe(0);
+    const r = importAdditions(fixturePlan(own.tags), own, NOW);
+    expect(r.refused).toBe(false);
+    expect(r.additions.entries).toHaveLength(17);
+  });
+
+  it('importing again in a different time zone is refused, not doubled (the same rows become different records)', () => {
+    const wrong = planNudgetImport([expensesCsv, incomesCsv], { tz: 'UTC', existingTags: [] });
+    expect(wrong.counts.series).toBe(0);
+    const ds = importAdditions(wrong, EMPTY_DATASET, NOW).additions;
+    const right = fixturePlan(ds.tags);
+    expect(right.counts.series).toBe(11);
+    const r = importAdditions(right, ds, NOW + 1);
+    expect(r.refused).toBe(true);
+    expect(r.additions.series).toEqual([]);
+  });
+
+  it('a later export (old rows plus new months) is refused, so a series that went on is not doubled or cut short', () => {
+    const jan = [istFirst(2026, 1), '500', 'Home ', 'Rent'] as const;
+    const feb = [istFirst(2026, 2), '500', 'Home ', 'Rent'] as const;
+    const mar = [istFirst(2026, 3), '500', 'Home ', 'Rent'] as const;
+    const first = planNudgetImport([nudgetFile('expense', [jan])], { tz: IST, existingTags: [] });
+    expect(first.flagged.map((f) => f.reason)).toEqual(['singleInNewestMonth']);
+    const ds = importAdditions(first, EMPTY_DATASET, NOW).additions;
+    const later = planNudgetImport([nudgetFile('expense', [jan, feb, mar])], { tz: IST, existingTags: ds.tags });
+    expect(later.counts.series).toBe(1);
+    expect(importAdditions(later, ds, NOW + 1)).toMatchObject({ refused: true, priorImport: 1 });
+  });
+
+  it('a new tag whose id belongs to a soft-deleted tag is written again, so no record points at a deleted tag', () => {
+    const p = fixturePlan();
+    const made = importAdditions(p, EMPTY_DATASET, NOW).additions;
+    const deletedTags: Dataset = { tags: made.tags.map((t) => softDelete(t, NOW + 1)), entries: [], series: [] };
+    const p2 = fixturePlan(deletedTags.tags);
+    expect(p2.counts.newTags).toBe(p.counts.newTags);
+    const r = importAdditions(p2, deletedTags, NOW + 2);
+    expect(r.refused).toBe(false);
+    expect(r.additions.tags.map((t) => t.id).sort()).toEqual(made.tags.map((t) => t.id).sort());
+    const merged = mergeDatasets(deletedTags, r.additions).dataset;
+    expect(merged.tags.every((t) => t.deletedAt === undefined)).toBe(true);
+  });
+
+  it('review edits do not change ids', () => {
     const p = fixturePlan();
     const s = seriesBy(p, 'Streaming');
     const edited = ok(editImportSeries(p, s.id, { frequency: 'quarterly', startDate: '2026-01-20' }));
-    const ds = importAdditions(edited, EMPTY_DATASET, NOW).additions;
-    const p2 = fixturePlan(ds.tags);
-    expect(importAdditions(p2, ds, NOW).additions.series).toEqual([]);
+    expect(edited.series.map((x) => x.id)).toEqual(p.series.map((x) => x.id));
+    expect(importAdditions(edited, EMPTY_DATASET, NOW).additions.series.find((x) => x.id === s.id)).toMatchObject({
+      frequency: 'quarterly',
+      startDate: '2026-01-20',
+    });
+  });
+
+  it('ids come from parsed values: 950 or 950.00, +0000 or Z, give the same records (two devices can import and merge)', () => {
+    const a = planNudgetImport(
+      [nudgetFile('expense', [['2026-03-14 08:21:35 +0000', '950', 'Food ', 'Lunch'], [istFirst(2026, 1), '41.5833789', 'Fun ', 'Tv'], [istFirst(2026, 2), '41.5833789', 'Fun ', 'Tv']])],
+      { tz: IST, existingTags: [] },
+    );
+    const b = planNudgetImport(
+      [nudgetFile('expense', [['2026-03-14 08:21:35Z', '950.00', 'food\uFE0F ', 'Lunch'], [istFirst(2026, 1), '41.58337', 'Fun ', 'Tv'], [istFirst(2026, 2), '41.583378904', 'Fun ', 'Tv']])],
+      { tz: IST, existingTags: [] },
+    );
+    expect(b.entries.map((e) => e.id)).toEqual(a.entries.map((e) => e.id));
+    expect(b.series.map((x) => x.id)).toEqual(a.series.map((x) => x.id));
+    expect(b.tags.map((t) => t.id).sort()).toEqual(a.tags.map((t) => t.id).sort());
+  });
+});
+
+describe('review checks on the chosen zone and on what "active" means', () => {
+  it('the right zone is not suspect; a wrong one is, and names the offset that fits', () => {
+    expect(fixturePlan().tzCheck).toMatchObject({ suspect: false, bestOffsetMinutes: 330 });
+    const wrong = planNudgetImport([expensesCsv, incomesCsv], { tz: 'America/New_York', existingTags: [] });
+    expect(wrong.tzCheck.suspect).toBe(true);
+    expect(wrong.tzCheck.bestOffsetMinutes).toBe(330);
+    expect(wrong.tzCheck.bestOffsetRows).toBeGreaterThan(wrong.tzCheck.midnightFirstRows);
+  });
+
+  it('today caps the reference month; the review exposes both months', () => {
+    const files = [
+      nudgetFile('expense', [
+        [istFirst(2026, 2), '500', 'Home ', 'Rent'],
+        [istFirst(2026, 3), '500', 'Home ', 'Rent'],
+        ['2026-06-02 06:00:00 +0000', '9000', 'Travel ', 'Booked ahead'],
+      ]),
+    ];
+    const capped = planNudgetImport(files, { tz: IST, existingTags: [], today: '2026-03-20' as LocalDate });
+    expect(capped).toMatchObject({ newestMonth: '2026-06-01', referenceMonth: '2026-03-01', newestSeriesMonth: '2026-03-01' });
+    expect(capped.counts.activeSeries).toBe(1);
+    const uncapped = planNudgetImport(files, { tz: IST, existingTags: [] });
+    expect(uncapped.referenceMonth).toBe('2026-06-01');
+    expect(uncapped.counts.activeSeries).toBe(0);
   });
 });
 
@@ -354,7 +456,7 @@ describe('src/core/index.ts re-exports the import API', () => {
     'parseNudgetFile', 'parseNudgetTimestamp', 'normalizeImportTagName', 'tagKey', 'UNTAGGED_NAME',
     'detectSeries', 'zoneReader', 'localizeRows', 'groupKey',
     'planNudgetImport', 'editImportSeries', 'editImportTag', 'importDataset', 'importMonthlyTotals',
-    'importAdditions', 'stableId', 'sha256', 'sha256Hex', 'utf8Bytes',
+    'importAdditions', 'priorImportCount', 'isImportId', 'bestMidnightOffset', 'stableId', 'sha256', 'sha256Hex', 'utf8Bytes',
   ])('%s', async (name) => {
     const core = (await import('../index')) as Record<string, unknown>;
     expect(core[name]).toBeDefined();

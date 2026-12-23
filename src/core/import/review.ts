@@ -9,7 +9,7 @@ import { emojiForName, findTagByName } from '../tags';
 import type { Dataset, Entry, EpochMs, Frequency, Kind, LocalDate, Money, Paise, Result, Series, Tag } from '../types';
 import { FREQUENCIES } from '../types';
 import type { ImportFlag } from './detect';
-import { detectSeries } from './detect';
+import { bestMidnightOffset, detectSeries } from './detect';
 import { stableId } from './hash';
 import type { ImportIssue, NudgetRow } from './parse';
 import { parseNudgetFile, tagKey } from './parse';
@@ -84,6 +84,22 @@ export interface ImportMonthTotals {
   readonly fileSpending: Paise;
 }
 
+/**
+ * A check on the chosen time zone. The old app stamps repeating rows at local
+ * midnight on the 1st; in the wrong zone few or none land there, no series
+ * are found and those rows fall in the wrong month. `suspect` is true when a
+ * fixed UTC offset puts more rows at midnight on the 1st than `tz` does; the
+ * UI then warns and names the offset.
+ */
+export interface ImportTzCheck {
+  /** Rows at local midnight on the 1st in the chosen zone. */
+  readonly midnightFirstRows: number;
+  /** The fixed UTC offset (minutes east) that puts the most rows there, and how many. */
+  readonly bestOffsetMinutes: number;
+  readonly bestOffsetRows: number;
+  readonly suspect: boolean;
+}
+
 export interface ImportCounts {
   /** Valid data rows read. */
   readonly rows: number;
@@ -106,6 +122,18 @@ export interface ImportReview {
   readonly counts: ImportCounts;
   readonly firstDate: LocalDate | null;
   readonly lastDate: LocalDate | null;
+  /** 1st of the newest month of any row. */
+  readonly newestMonth: LocalDate | null;
+  /** The month a series must reach to be active: `newestMonth`, capped at the month of `today`. */
+  readonly referenceMonth: LocalDate | null;
+  /**
+   * 1st of the newest month with repeating (midnight-on-the-1st) rows. When
+   * it is before `referenceMonth`, every series was detected as ended and the
+   * UI says so (the user clears the end date of those still running).
+   */
+  readonly newestSeriesMonth: LocalDate | null;
+  /** A check on `tz`; see ImportTzCheck. */
+  readonly tzCheck: ImportTzCheck;
   /** Every tag used, most used first, then kind (expense first), then name. */
   readonly tags: readonly ImportTag[];
   /** Detected series: active first, then start date descending, then id. */
@@ -127,6 +155,12 @@ export interface PlanOptions {
   readonly tz: string;
   /** Tags already in the app (e.g. seed tags from Start fresh): matched by name, not duplicated. */
   readonly existingTags: readonly Tag[];
+  /**
+   * The device's local date. Rows dated after its month (future-dated
+   * entries) are then ignored when deciding which series are still active.
+   * The UI always passes it; omitted = no cap.
+   */
+  readonly today?: LocalDate;
   /** Months of totals to show (default 6). */
   readonly months?: number;
 }
@@ -158,7 +192,8 @@ export function planNudgetImport(files: readonly string[], opts: PlanOptions): I
     rows.push(...parsed.rows);
   });
 
-  const det = detectSeries(rows, opts.tz);
+  const det = detectSeries(rows, opts.tz, opts.today);
+  const best = bestMidnightOffset(rows);
 
   // Tags: usage counts and first-seen casing per (kind, key).
   const tagInfo = new Map<string, { kind: Kind; name: string; uses: number; first: number }>();
@@ -213,7 +248,8 @@ export function planNudgetImport(files: readonly string[], opts: PlanOptions): I
   const ordinals = new Map<string, number>();
   const entryIdOf = new Map<NudgetRow, string>();
   for (const r of rows) {
-    const content = [r.kind, r.timestampText, r.amountText, tagKey(r.tagName), r.memo ?? ''];
+    // Parsed values, not the exported text: '950' and '950.00', or '+0000' and 'Z', are the same row.
+    const content = [r.kind, r.instant, r.amountMinor, tagKey(r.tagName), r.memo ?? ''];
     const ck = content.join('\u0000');
     const n = ordinals.get(ck) ?? 0;
     ordinals.set(ck, n + 1);
@@ -303,6 +339,15 @@ export function planNudgetImport(files: readonly string[], opts: PlanOptions): I
     },
     firstDate: det.firstDate,
     lastDate: det.lastDate,
+    newestMonth: det.newestMonth,
+    referenceMonth: det.referenceMonth,
+    newestSeriesMonth: det.newestSeriesMonth,
+    tzCheck: {
+      midnightFirstRows: det.candidateRows,
+      bestOffsetMinutes: best.offsetMinutes,
+      bestOffsetRows: best.rows,
+      suspect: best.rows > det.candidateRows,
+    },
     tags,
     series,
     entries,

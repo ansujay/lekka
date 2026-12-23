@@ -2,10 +2,8 @@
 import expensesCsv from '../../../tests/fixtures/nudget/expenses.csv?raw';
 import incomesCsv from '../../../tests/fixtures/nudget/incomes.csv?raw';
 import londonCsv from '../../../tests/fixtures/nudget/expenses-london.csv?raw';
-import { localDateTimeInZone } from '../dates';
 import { figuresForRange } from '../figures';
 import { buildIndex } from '../index-data';
-import { parseNudgetFile } from '../import/parse';
 import type { Dataset, LocalDate } from '../types';
 
 export { expensesCsv, incomesCsv, londonCsv };
@@ -25,19 +23,33 @@ export interface MonthTotals {
 
 /**
  * What the old app showed: the EXACT sum of each local month's exported
- * amounts (no rounding until the end), in paise as a float. Months are found
- * independently of the importer's detection.
+ * amounts (no rounding until the end), in paise as a float.
+ *
+ * An independent oracle: it shares NO code with the importer. Lines are split
+ * here, the header decides the kind here, the local month comes straight
+ * from Intl, and amounts are summed as exact big integers. Lines the old app
+ * could not have written (no timestamp, no plain positive amount) are left
+ * out, as the importer reports them as skipped.
  */
 export function oldAppMonthlyTotals(files: readonly string[], tz: string): Map<string, MonthTotals> {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit' });
   const sums = new Map<string, { income: bigint; spending: bigint }>();
   for (const text of files) {
-    const p = parseNudgetFile(text);
-    for (const r of p.rows) {
-      const month = localDateTimeInZone(r.instant, tz).date.slice(0, 7);
+    const lines = text.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/).filter((l) => l.trim() !== '');
+    const header = (lines.shift() ?? '').toUpperCase();
+    const income = header.startsWith('START DATE');
+    if (!income && !header.startsWith('DATE')) continue;
+    for (const line of lines) {
+      const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) \+0000,(\d+(?:\.\d+)?),[^,]*,/.exec(line);
+      if (!m) continue;
+      const u = exactUnits(m[3] as string);
+      if (u < UNITS_PER_PAISA / 2n) continue; // rounds to nothing
+      const parts = fmt.formatToParts(new Date(`${m[1]}T${m[2]}Z`));
+      const part = (t: string): string => parts.find((p) => p.type === t)?.value ?? '';
+      const month = `${part('year')}-${part('month')}`;
       let s = sums.get(month);
       if (!s) sums.set(month, (s = { income: 0n, spending: 0n }));
-      const u = exactUnits(r.amountText);
-      if (r.kind === 'income') s.income += u;
+      if (income) s.income += u;
       else s.spending += u;
     }
   }

@@ -98,13 +98,25 @@ describe('parseNudgetFile: fields', () => {
     );
     expect(p.rows).toEqual([]);
     expect(p.issues.map((i) => [i.line, i.code, i.skipped])).toEqual([
-      [2, 'badAmount', true],
+      [2, 'negativeAmount', true],
       [3, 'badAmount', true],
       [4, 'badAmount', true],
       [5, 'zeroAmount', true],
       [6, 'zeroAmount', true],
       [7, 'badAmount', true],
     ]);
+  });
+
+  it('a negative amount (a refund?) is skipped under its own code, so the review can say so', () => {
+    const p = parseNudgetFile(
+      `${EXP}\n` +
+        '2026-01-01 10:00:00 +0000,-120.50,Fun ,Refund\n' +
+        '2026-01-01 10:00:00 +0000,\u2212 7,Fun ,\n' +
+        '2026-01-01 10:00:00 +0000,-,Fun ,\n' +
+        '2026-01-01 10:00:00 +0000,--5,Fun ,\n',
+    );
+    expect(p.rows).toEqual([]);
+    expect(p.issues.map((i) => i.code)).toEqual(['negativeAmount', 'negativeAmount', 'badAmount', 'badAmount']);
   });
 
   it('too few fields and bad timestamps are reported and skipped; parsing continues', () => {

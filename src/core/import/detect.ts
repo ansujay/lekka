@@ -11,7 +11,7 @@ import { tagKey } from './parse';
 export type ImportFlag =
   /** At local midnight but not on the 1st: may be a repeating item Nudget stamped oddly. */
   | 'midnightNotFirst'
-  /** A lone midnight-on-the-1st row in the newest month: may be a series that has just begun. */
+  /** A lone midnight-on-the-1st row in the reference month: may be a series that has just begun. */
   | 'singleInNewestMonth'
   /** The exported amount has more than two decimals (a share of a non-monthly item?); rounded to the paisa. */
   | 'fractionalAmount';
@@ -41,7 +41,7 @@ export interface DetectedSeries {
   readonly startDate: LocalDate;
   /** 1st of the last month. */
   readonly lastMonth: LocalDate;
-  /** Absent when the run reaches the newest month in the files; otherwise the last day of its last month. */
+  /** Absent when the run reaches `referenceMonth`; otherwise the last day of its last month. */
   readonly endDate?: LocalDate;
   /** Parallel-series index within the group (identical items in the same months). */
   readonly lane: number;
@@ -60,6 +60,19 @@ export interface Detection {
   readonly series: readonly DetectedSeries[];
   /** 1st of the newest local month of any row, or null when there are no rows. */
   readonly newestMonth: LocalDate | null;
+  /**
+   * The month a series must reach to be open-ended: `newestMonth`, or the
+   * month of `today` when that is earlier (rows dated after today, such as a
+   * future-dated one-off, say nothing about which series have ended).
+   */
+  readonly referenceMonth: LocalDate | null;
+  /**
+   * 1st of the newest month that holds a candidate (midnight-on-the-1st)
+   * row, or null. When it is before `referenceMonth`, no series is open-ended.
+   */
+  readonly newestSeriesMonth: LocalDate | null;
+  /** Rows at local midnight on the 1st in `tz`. */
+  readonly candidateRows: number;
   readonly firstDate: LocalDate | null;
   readonly lastDate: LocalDate | null;
 }
@@ -94,6 +107,35 @@ export function zoneReader(tz: string): (instant: EpochMs) => { date: LocalDate;
     const day = Math.floor(local / DAY_MS);
     return { date: fromEpochDay(day), midnight: local - day * DAY_MS === 0 };
   };
+}
+
+/**
+ * A check on the chosen time zone that does not use it. For every fixed UTC
+ * offset (−12:00…+14:00, whole minutes) it counts the rows that would fall at
+ * 00:00:00 on the 1st of a month, and returns the offset with the most (ties:
+ * the one nearest UTC). `rows` is 0 when no row can be a midnight-on-the-1st
+ * row at any offset. The review compares this with the count in the chosen
+ * zone: when a fixed offset explains more rows, the zone is probably wrong.
+ */
+export function bestMidnightOffset(rows: readonly NudgetRow[]): { offsetMinutes: number; rows: number } {
+  const tally = new Map<number, number>();
+  for (const r of rows) {
+    const secs = Math.floor(r.instant / 1000);
+    if (secs % 60 !== 0) continue;
+    const min = secs / 60;
+    const tod = ((min % 1440) + 1440) % 1440;
+    // Offsets that bring this instant to a local midnight.
+    for (const off of [-tod, 1440 - tod]) {
+      if (off < -720 || off > 840) continue;
+      const day = fromEpochDay((min + off) / 1440);
+      if (day.endsWith('-01')) tally.set(off, (tally.get(off) ?? 0) + 1);
+    }
+  }
+  let best = { offsetMinutes: 0, rows: 0 };
+  for (const [off, n] of tally) {
+    if (n > best.rows || (n === best.rows && Math.abs(off) < Math.abs(best.offsetMinutes))) best = { offsetMinutes: off, rows: n };
+  }
+  return best;
 }
 
 /** Local wall-clock readings of every row in `tz`. */
@@ -135,12 +177,14 @@ export function groupKey(kind: Kind, tag: string, memo: string | undefined, amou
  *    identical items in the same months form parallel series. Each lane is
  *    split into maximal runs of consecutive months (a gap splits a series).
  * 4. A run of two or more months is a monthly series from the 1st of its
- *    first month; open-ended if it reaches the newest month in the files,
- *    else ending on the last day of its last month. A run of one month is a
- *    one-off on the 1st (flagged `singleInNewestMonth` in the newest month).
+ *    first month; open-ended if it reaches the reference month (the newest
+ *    month in the files, or the month of `today` if that is earlier), else
+ *    ending on the last day of its last month. A run of one month is a
+ *    one-off on the 1st (flagged `singleInNewestMonth` when it reaches the
+ *    reference month).
  * 5. A series with any row of more than two decimals is `spread`.
  */
-export function detectSeries(rows: readonly NudgetRow[], tz: string): Detection {
+export function detectSeries(rows: readonly NudgetRow[], tz: string, today?: LocalDate): Detection {
   const local = localizeRows(rows, tz);
   let newest = -Infinity;
   let firstDate: LocalDate | null = null;
@@ -152,11 +196,18 @@ export function detectSeries(rows: readonly NudgetRow[], tz: string): Detection 
     if (lastDate === null || l.date > lastDate) lastDate = l.date;
   }
 
+  const reference = today === undefined ? newest : Math.min(newest, monthIndex(today));
+
   const oneOffs: DetectedOneOff[] = [];
   const groups = new Map<string, LocalRow[]>();
+  let candidateRows = 0;
+  let newestSeries = -Infinity;
   for (const l of local) {
     const isFirst = l.date.endsWith('-01');
     if (l.midnight && isFirst) {
+      candidateRows++;
+      const cm = monthIndex(l.date);
+      if (cm > newestSeries) newestSeries = cm;
       const k = groupKey(l.row.kind, l.row.tagName, l.row.memo, l.row.amountMinor);
       const g = groups.get(k);
       if (g) g.push(l);
@@ -190,10 +241,10 @@ export function detectSeries(rows: readonly NudgetRow[], tz: string): Detection 
         const runRows = run.map((m) => (byMonth.get(m) as LocalRow[])[lane] as LocalRow);
         if (runRows.length === 1) {
           const only = runRows[0] as LocalRow;
-          const single = run[0] === newest;
+          const single = (run[0] as number) >= reference;
           oneOffs.push(single ? { row: only.row, date: only.date, flag: 'singleInNewestMonth' } : plainOneOff(only));
         } else {
-          series.push(makeSeries(runRows, run, lane, newest));
+          series.push(makeSeries(runRows, run, lane, reference));
         }
       }
     }
@@ -204,6 +255,9 @@ export function detectSeries(rows: readonly NudgetRow[], tz: string): Detection 
     oneOffs,
     series,
     newestMonth: Number.isFinite(newest) ? monthStart(newest) : null,
+    referenceMonth: Number.isFinite(reference) ? monthStart(reference) : null,
+    newestSeriesMonth: Number.isFinite(newestSeries) ? monthStart(newestSeries) : null,
+    candidateRows,
     firstDate,
     lastDate,
   };
@@ -214,7 +268,7 @@ function plainOneOff(l: LocalRow): DetectedOneOff {
   return dec > 2 ? { row: l.row, date: l.date, flag: 'fractionalAmount' } : { row: l.row, date: l.date };
 }
 
-function makeSeries(runRows: readonly LocalRow[], run: readonly number[], lane: number, newest: number): DetectedSeries {
+function makeSeries(runRows: readonly LocalRow[], run: readonly number[], lane: number, reference: number): DetectedSeries {
   const first = (runRows[0] as LocalRow).row;
   const firstMonth = run[0] as number;
   const lastMonth = run[run.length - 1] as number;
@@ -234,7 +288,7 @@ function makeSeries(runRows: readonly LocalRow[], run: readonly number[], lane: 
     monthlyAmountMinor: first.amountMinor,
     startDate: monthStart(firstMonth),
     lastMonth: monthStart(lastMonth),
-    ...(lastMonth === newest ? {} : { endDate: monthEnd(lastMonth) }),
+    ...(lastMonth >= reference ? {} : { endDate: monthEnd(lastMonth) }),
     lane,
     spread: spreadText !== undefined,
     ...(spreadText !== undefined ? { spreadAmountText: spreadText } : {}),

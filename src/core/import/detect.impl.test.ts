@@ -1,8 +1,9 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { localDateTimeInZone } from '../dates';
+import type { LocalDate } from '../types';
 import { istFirst, londonCsv, nudgetFile } from '../test-support/nudget';
-import { detectSeries, zoneReader } from './detect';
+import { bestMidnightOffset, detectSeries, zoneReader } from './detect';
 import { parseNudgetFile } from './parse';
 import { planNudgetImport } from './review';
 
@@ -180,7 +181,17 @@ describe('detectSeries: other rules', () => {
   });
 
   it('no rows', () => {
-    expect(detectSeries([], IST)).toEqual({ local: [], oneOffs: [], series: [], newestMonth: null, firstDate: null, lastDate: null });
+    expect(detectSeries([], IST)).toEqual({
+      local: [],
+      oneOffs: [],
+      series: [],
+      newestMonth: null,
+      referenceMonth: null,
+      newestSeriesMonth: null,
+      candidateRows: 0,
+      firstDate: null,
+      lastDate: null,
+    });
   });
 
   it('throws RangeError for an unknown time zone (a caller bug)', () => {
@@ -261,5 +272,60 @@ describe('zoneReader (cached local conversion) agrees with localDateTimeInZone',
         });
       }
     }
+  });
+});
+
+describe('detectSeries: the reference month for "still active"', () => {
+  const rows = [broadband(2026, 1), broadband(2026, 2), broadband(2026, 3), newestMarch] as const;
+  const future = ['2026-05-20 06:00:00 +0000', '9000', 'Travel ', 'Flights, booked ahead'] as const;
+
+  it('a future-dated one-off makes every series look ended unless today is given', () => {
+    const d = detect('expense', [...rows, future]);
+    expect(d.newestMonth).toBe('2026-05-01');
+    expect(d.referenceMonth).toBe('2026-05-01');
+    expect(d.newestSeriesMonth).toBe('2026-03-01');
+    expect(d.series[0]?.endDate).toBe('2026-03-31');
+  });
+
+  it('with today, rows after its month are ignored for the end-date rule', () => {
+    const d = detectSeries(parseNudgetFile(nudgetFile('expense', [...rows, future])).rows, IST, '2026-03-18' as LocalDate);
+    expect(d.newestMonth).toBe('2026-05-01');
+    expect(d.referenceMonth).toBe('2026-03-01');
+    expect(d.series[0]?.endDate).toBeUndefined();
+    expect(d.candidateRows).toBe(3);
+  });
+
+  it('today later than the file changes nothing (an old export): the brief rule holds', () => {
+    const d = detectSeries(parseNudgetFile(nudgetFile('expense', [broadband(2026, 1), broadband(2026, 2), newestApril])).rows, IST, '2026-09-01' as LocalDate);
+    expect(d.referenceMonth).toBe('2026-04-01');
+    expect(d.series[0]?.endDate).toBe('2026-02-28');
+  });
+
+  it('a lone candidate at or after the reference month is flagged', () => {
+    const d = detectSeries(parseNudgetFile(nudgetFile('expense', [broadband(2026, 3), future])).rows, IST, '2026-03-18' as LocalDate);
+    expect(d.oneOffs.find((o) => o.row.memo === 'Broadband')?.flag).toBe('singleInNewestMonth');
+  });
+});
+
+describe('bestMidnightOffset: a check on the chosen zone', () => {
+  it('finds +05:30 for rows stamped 18:30:00 +0000 on the last day of the month', () => {
+    const p = parseNudgetFile(nudgetFile('expense', [broadband(2026, 1), broadband(2026, 2), broadband(2026, 3), newestMarch]));
+    expect(bestMidnightOffset(p.rows)).toEqual({ offsetMinutes: 330, rows: 3 });
+    // In the right zone the counts agree; in the wrong zone nothing is a candidate.
+    expect(detectSeries(p.rows, IST).candidateRows).toBe(3);
+    expect(detectSeries(p.rows, 'Europe/London').candidateRows).toBe(0);
+  });
+
+  it('a DST zone is not suspect: its rows split over two offsets, each fewer than the zone finds', () => {
+    const p = parseNudgetFile(londonCsv);
+    const best = bestMidnightOffset(p.rows);
+    expect(best.rows).toBeLessThan(detectSeries(p.rows, 'Europe/London').candidateRows);
+  });
+
+  it('negative offsets, and nothing when no row can be a midnight on the 1st', () => {
+    const west = parseNudgetFile(nudgetFile('expense', [['2026-02-01 05:00:00 +0000', '10', 'Home ', 'Rent']]));
+    expect(bestMidnightOffset(west.rows)).toEqual({ offsetMinutes: -300, rows: 1 });
+    const none = parseNudgetFile(nudgetFile('expense', [['2026-02-14 05:00:07 +0000', '10', 'Home ', 'Rent'], newestApril]));
+    expect(bestMidnightOffset(none.rows)).toEqual({ offsetMinutes: 0, rows: 0 });
   });
 });

@@ -10,7 +10,8 @@ export type ImportIssueCode =
   | 'duplicateFile' //    a second file of a kind already given; the file is ignored
   | 'tooFewFields' //     a row with fewer than four fields; skipped
   | 'badTimestamp' //     not `YYYY-MM-DD HH:MM:SS ±HHMM`, or not a real date/time; skipped
-  | 'badAmount' //        not a non-negative decimal; skipped
+  | 'badAmount' //        not a decimal; skipped
+  | 'negativeAmount' //   a negative decimal (a refund?); skipped: Lekka amounts are positive
   | 'zeroAmount' //       rounds to 0 paise; skipped
   | 'emptyTag' //         tag is empty after normalisation; KEPT under the tag "Untagged"
   | 'continuationLine'; // a line that does not start with a date; KEPT, appended to the previous memo
@@ -184,7 +185,8 @@ export function parseNudgetFile(text: string, file = 0): ParsedNudgetFile {
     }
     const amountMinor = parseDecimalToPaise(amountText);
     if (amountMinor === null) {
-      issue(lineNo, 'badAmount', true, raw);
+      const negative = /^[-\u2212]/.test(amountText) && parseDecimalToPaise(amountText.slice(1).trim()) !== null;
+      issue(lineNo, negative ? 'negativeAmount' : 'badAmount', true, raw);
       continue;
     }
     if (amountMinor === 0) {

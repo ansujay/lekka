@@ -38,6 +38,47 @@ function spreadAs(review: ImportReview, f: Frequency): ImportReview {
   return r;
 }
 
+describe('the oracle is independent of the importer and anchored to sums worked by hand', () => {
+  // IST. January: 2000 + 41.5833789… + 180 (09 Jan). February: 2000 + 41.5833789… + 650.
+  // The 13 Feb 18:30 UTC row is 14 Feb 00:00 IST; the 31 Jan 18:30 UTC rows are 1 Feb IST.
+  const file =
+    'DATE, COST, TAG, MEMO\n' +
+    '2026-02-13 18:30:00 +0000,650,Food ,Dinner\n' +
+    '2026-01-31 18:30:00 +0000,2000,Home  ,Broadband\n' +
+    '2026-01-31 18:30:00 +0000,41.583378904109589041095890410958904109,Fun ,Streaming\n' +
+    '2026-01-09 09:15:00 +0000,180,food ,Snacks, tea, biscuits\n' +
+    '2025-12-31 18:30:00 +0000,2000,Home  ,Broadband\n' +
+    '2025-12-31 18:30:00 +0000,41.583378904109589041095890410958904109,Fun ,Streaming\n' +
+    '2026-01-06 10:00:00 +0000,abc,Food ,Not an amount\n' +
+    '2026-01-05 10:00:00 +0000,-75,Food ,Refund\n';
+  const incomes = 'START DATE, AMOUNT, TAG, MEMO\n2026-01-31 18:30:00 +0000,60000,Salary ,Pay\n2025-12-31 18:30:00 +0000,60000,Salary ,Pay\n';
+
+  it('oracle totals equal the hand sums', () => {
+    const old = oldAppMonthlyTotals([file, incomes], IST);
+    expect([...old.keys()].sort()).toEqual(['2026-01', '2026-02']);
+    expect(old.get('2026-01')?.spending).toBeCloseTo(222158.3378904, 6);
+    expect(old.get('2026-02')?.spending).toBeCloseTo(269158.3378904, 6);
+    expect(old.get('2026-01')?.income).toBe(6000000);
+    expect(old.get('2026-02')?.income).toBe(6000000);
+  });
+
+  it('the import reproduces the hand sums: Streaming becomes yearly ₹499 (₹41.58⅓ a month)', () => {
+    const review = planNudgetImport([file, incomes], { tz: IST, existingTags: [] });
+    expect(review.series.map((s) => [s.memo, s.frequency, s.amountMinor]).sort()).toEqual([
+      ['Broadband', 'monthly', 200000],
+      ['Pay', 'monthly', 6000000],
+      ['Streaming', 'yearly', 49900],
+    ]);
+    const lekka = lekkaMonthlyTotals(importDataset(review, NOW), ['2026-01', '2026-02']);
+    expect(lekka.get('2026-01')?.spending).toBeCloseTo(200000 + 49900 / 12 + 18000, 6);
+    expect(lekka.get('2026-02')?.spending).toBeCloseTo(200000 + 49900 / 12 + 65000, 6);
+    expect(lekka.get('2026-02')?.income).toBe(6000000);
+    // The skipped refund is reported, with its own code, not silently dropped.
+    expect(review.issues.filter((i) => i.skipped).map((i) => i.code).sort()).toEqual(['badAmount', 'negativeAmount']);
+    expect(review.counts.skippedLines).toBe(2);
+  });
+});
+
 describe('acceptance: monthly totals match the old app within ±₹1', () => {
   const cases: [string, string[], string][] = [
     ['hand-written IST pair', [expensesCsv, incomesCsv], IST],

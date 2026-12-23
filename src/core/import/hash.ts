@@ -172,3 +172,14 @@ export function stableId(namespace: string, parts: readonly (string | number)[])
   d[8] = ((d[8] as number) & 0x3f) | 0x80;
   return `${hex(d, 0, 4)}-${hex(d, 4, 6)}-${hex(d, 6, 8)}-${hex(d, 8, 10)}-${hex(d, 10, 16)}`;
 }
+
+const IMPORT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/**
+ * True for an id made by stableId (a version-8 UUID). Ids made in the app
+ * come from crypto.randomUUID() (version 4), so this tells imported records
+ * from the user's own.
+ */
+export function isImportId(id: string): boolean {
+  return IMPORT_ID_RE.test(id);
+}

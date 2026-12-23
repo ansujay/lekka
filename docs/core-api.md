@@ -1,7 +1,7 @@
 # Core module contract (`src/core/`)
 
 Status: **frozen for Phase 2**, revised once at the Phase 2 gate review (see
-[Revisions](#revisions) at the end; each change is marked **R1**–**R12**; **R13** finalised the import contract in Phase 7). This is the contract between the implementer
+[Revisions](#revisions) at the end; each change is marked **R1**–**R12**; **R13** finalised the import contract in Phase 7 and **R14** is its architect review). This is the contract between the implementer
 and the independent tester of the pure TypeScript core. It turns
 [BRIEF.md](../BRIEF.md) §5, §6, §7.4, §9 and §10 and
 [decisions.md](decisions.md) into exact types, signatures and numbers.
@@ -51,7 +51,7 @@ Rules for the whole module:
 | `merge.ts` | `canonicalJson` ([§13.1](#131-canonical-serialisation)) and merge of two datasets (decisions #10) |
 | `backup.ts` | Backup schema v1: serialise, parse, validate, replace |
 | `csv.ts` | CSV export |
-| `import/` | Nudget import (§9): parse, series detection, review model, commit plan, stable ids. Contract in [§14](#14-nudget-import-import) (final, R13) |
+| `import/` | Nudget import (§9): parse, series detection, review model, commit plan, stable ids. Contract in [§14](#14-nudget-import-import) (final, R13, R14) |
 | `index.ts` | Re-exports |
 
 Tests live beside the code as `*.test.ts`: `*.spec.test.ts` are the
@@ -1591,21 +1591,21 @@ absent. `order` is the stored integer. `archived` is `true` or `false`.
 
 ## 14. Nudget import (`import/`)
 
-Final as of Phase 7 (**R13**; it replaces the provisional text). The rules
+Final as of Phase 7 (**R13**, reviewed in **R14**; it replaces the provisional text). The rules
 come from the brief (§9) and decisions #7–#9. Nothing here is keyed to
 particular memos, tags or amounts. All of it is pure and synchronous. The UI
 reads the files as text, calls `planNudgetImport`, shows the review, applies
 edits with `editImportSeries` / `editImportTag`, then writes
 `importAdditions(...).additions` in one transaction after a pre-import
-snapshot.
+snapshot. The import is one-time: a repeat is refused (§14.4).
 
 | File | Contents |
 | --- | --- |
 | `import/parse.ts` | `parseNudgetFile`, `parseNudgetTimestamp`, `normalizeImportTagName`, `tagKey`, issue types |
-| `import/detect.ts` | `detectSeries`, `zoneReader`, `localizeRows`, `groupKey`, flags |
+| `import/detect.ts` | `detectSeries`, `zoneReader`, `localizeRows`, `groupKey`, `bestMidnightOffset`, flags |
 | `import/review.ts` | `planNudgetImport`, review types, `editImportSeries`, `editImportTag`, `importDataset`, `importMonthlyTotals` |
-| `import/commit.ts` | `importAdditions` |
-| `import/hash.ts` | `sha256`, `sha256Hex`, `utf8Bytes`, `stableId` |
+| `import/commit.ts` | `importAdditions`, `priorImportCount` |
+| `import/hash.ts` | `sha256`, `sha256Hex`, `utf8Bytes`, `stableId`, `isImportId` |
 | `import/index.ts` | Re-exports (re-exported again by `src/core/index.ts`) |
 
 ### 14.1 Parsing
@@ -1616,7 +1616,8 @@ export type ImportIssueCode =
   | 'duplicateFile'    // a second file of a kind already given: ignored (planNudgetImport only)
   | 'tooFewFields'     // fewer than four fields: line skipped
   | 'badTimestamp'     // not `YYYY-MM-DD HH:MM:SS ±HHMM`, or not a real date/time: skipped
-  | 'badAmount'        // not a non-negative decimal (parseDecimalToPaise null): skipped
+  | 'badAmount'        // not a decimal (parseDecimalToPaise null): skipped
+  | 'negativeAmount'   // `-` or U+2212, then a valid decimal (a refund?): skipped (R14)
   | 'zeroAmount'       // rounds to 0 paise: skipped
   | 'emptyTag'         // tag empty after normalisation: KEPT under the tag "Untagged"
   | 'continuationLine';// does not start with a date: KEPT, appended to the previous row's memo
@@ -1665,6 +1666,13 @@ export function tagKey(name: string): string;
   `MIN_DATE`…`MAX_DATE` in any zone. Converted with `Date.UTC` only.
 - Amount: `parseDecimalToPaise` (exact, half up to the paisa, which for
   non-negative values is half away from zero).
+- **Negative amounts (R14).** Lekka stores positive amounts only, and
+  turning a negative expense into an income would change both totals, so the
+  row is skipped under its own code. A skipped row is missing from `monthly`
+  AND `fileMonthly`, so the two still agree with each other while both
+  differ from the old app. The review screen must therefore show skipped
+  lines (`issues` with `skipped`) prominently, above the totals, and name
+  `negativeAmount` rows with their amounts so the user can re-enter them.
 - Tag: remove U+00AD, U+034F, U+180E, U+200B–U+200F, U+202A–U+202E,
   U+2060–U+2064, U+2066–U+2069, U+FE00–U+FE0F, U+FEFF and U+E0000–U+E01EF,
   then `normalizeTagName` (trim, collapse whitespace runs, which includes
@@ -1692,17 +1700,23 @@ export interface DetectedSeries {
   readonly rows: readonly NudgetRow[];  // one per month, in month order
 }
 
-export function detectSeries(rows: readonly NudgetRow[], tz: string): {
+export function detectSeries(rows: readonly NudgetRow[], tz: string, today?: LocalDate): {
   local: readonly { row: NudgetRow; date: LocalDate; midnight: boolean }[];
   oneOffs: readonly { row: NudgetRow; date: LocalDate; flag?: ImportFlag }[];
   series: readonly DetectedSeries[];
-  newestMonth: LocalDate | null;   // 1st of the newest local month of any row
+  newestMonth: LocalDate | null;        // 1st of the newest local month of any row
+  referenceMonth: LocalDate | null;     // newestMonth, capped at the month of `today` (rule 4)
+  newestSeriesMonth: LocalDate | null;  // newest month holding a candidate row
+  candidateRows: number;                // rows at local midnight on the 1st
   firstDate: LocalDate | null;
   lastDate: LocalDate | null;
 };
 
 /** Cached UTC → local conversion; equals localDateTimeInZone (tested on DST days). */
 export function zoneReader(tz: string): (instant: EpochMs) => { date: LocalDate; midnight: boolean };
+
+/** The fixed UTC offset (−12:00…+14:00) that puts the most rows at 00:00:00 on a 1st. Does not use `tz`. */
+export function bestMidnightOffset(rows: readonly NudgetRow[]): { offsetMinutes: number; rows: number };
 ```
 
 1. Each row's local date and time come from `tz` (an IANA zone; an unknown
@@ -1712,7 +1726,11 @@ export function zoneReader(tz: string): (instant: EpochMs) => { date: LocalDate;
    transition is converted row by row.
 2. **Candidate** = local time exactly `00:00:00` **and** day of month 1.
    Midnight on another day is a one-off flagged `midnightNotFirst`. Every
-   other row is a one-off on its local date.
+   other row is a one-off on its local date. (Ruling, R14: the brief's
+   "candidate = exactly local midnight" is read together with "stamped at
+   local midnight on the 1st". A one-off keeps its month's total exact
+   whatever it really was; a series invented from midnight rows on other
+   days would move them to the 1st.)
 3. **Group** candidates by `(kind, tagKey, memo ?? '', amountMinor)`: the
    amount rounded to the paisa (decisions #7), so `41.5833789…` and
    `41.58337890410958904` group together.
@@ -1721,11 +1739,18 @@ export function zoneReader(tz: string): (instant: EpochMs) => { date: LocalDate;
    split into maximal runs of consecutive months; a gap splits a series and a
    different amount is a different group. A run of **two or more** months is
    a monthly series from the 1st of its first month, open-ended if the run
-   reaches `newestMonth` (newest across all files), otherwise ending on the
-   last day of its last month. A run of **one** month is a one-off on the
-   1st, flagged `singleInNewestMonth` when that month is `newestMonth` (§17
-   question 5), unflagged otherwise (the brief's "midnight row that does not
-   repeat").
+   reaches `referenceMonth`, otherwise ending on the last day of its last
+   month. A run of **one** month is a one-off on the 1st, flagged
+   `singleInNewestMonth` when it reaches `referenceMonth` (§17 question 5),
+   unflagged otherwise (the brief's "midnight row that does not repeat").
+   **`referenceMonth` (R14)** = `newestMonth` (newest across all files), or
+   the month of `today` when that is earlier: a row dated after today (a
+   future-dated one-off) says nothing about which series ended, and without
+   the cap it would end every series. Months up to today are never
+   overridden: a series with no row in a month the file covers stays ended
+   there, which is what keeps monthly totals equal to the old app's. When
+   `newestSeriesMonth < referenceMonth`, no series is open-ended; the review
+   says so.
 5. **Spread**: a series with any row of more than two significant decimals.
    The review pre-fills it as yearly (§14.3).
 6. A one-off (not from a run) whose amount has more than two significant
@@ -1738,6 +1763,7 @@ export function zoneReader(tz: string): (instant: EpochMs) => { date: LocalDate;
 export interface PlanOptions {
   readonly tz: string;
   readonly existingTags: readonly Tag[];  // matched by name, not duplicated
+  readonly today?: LocalDate;             // device's local date; caps referenceMonth (§14.2 rule 4). The UI always passes it
   readonly months?: number;               // months of totals to show; default 6
 }
 
@@ -1753,6 +1779,14 @@ export interface ImportReview {
   };
   readonly firstDate: LocalDate | null;
   readonly lastDate: LocalDate | null;
+  readonly newestMonth: LocalDate | null;
+  readonly referenceMonth: LocalDate | null;      // a series reaching it is active
+  readonly newestSeriesMonth: LocalDate | null;   // before referenceMonth: every series is ended; the UI warns
+  readonly tzCheck: {                             // R14
+    midnightFirstRows: number;                    // candidates in the chosen zone
+    bestOffsetMinutes: number; bestOffsetRows: number;  // bestMidnightOffset(rows)
+    suspect: boolean;                             // bestOffsetRows > midnightFirstRows
+  };
   readonly tags: readonly ImportTag[];            // see below
   readonly series: readonly ImportSeries[];       // active first, then startDate desc, then id
   readonly entries: readonly ImportEntry[];       // = Omit<Entry, 'updatedAt'>, file order
@@ -1826,6 +1860,12 @@ export function importMonthlyTotals(review: Pick<ImportReview, 'tags' | 'entries
   error and no review. Every successful series edit recomputes `monthly`.
   `editImportTag` changes the emoji of a NEW tag; `''` or `undefined` removes
   it.
+- **Zone check (R14).** In the wrong zone the repeating rows are not at
+  midnight on the 1st: no series are found and those rows land in the wrong
+  month, so every monthly total is wrong. `tzCheck.suspect` is true when some
+  fixed UTC offset puts more rows at midnight on the 1st than the chosen
+  zone does; the UI then warns, naming `bestOffsetMinutes`, before the user
+  can confirm. A DST zone is not suspect: its rows split over two offsets.
 - `monthly` compares Lekka's figures for the import alone (not mixed with
   data already in the app) with the file's own monthly sums, so the user can
   check against the old app before committing (decisions #9: ±₹1).
@@ -1834,16 +1874,35 @@ export function importMonthlyTotals(review: Pick<ImportReview, 'tags' | 'entries
 
 ```ts
 export function importAdditions(review: ImportReview, existing: Dataset, now: EpochMs): {
-  additions: Dataset;      // the import's records whose id is not in `existing` (live or deleted)
-  alreadyPresent: number;  // records left alone because their id exists
+  additions: Dataset;      // the records to write; empty when refused
+  alreadyPresent: number;  // records of this import whose id is already present
+  priorImport: number;     // priorImportCount(existing)
+  refused: boolean;        // priorImport > 0
 };
+/** Entries and series (live or deleted) whose id is an import id. */
+export function priorImportCount(ds: Pick<Dataset, 'entries' | 'series'>): number;
+/** True for a stableId (version-8 UUID); app ids are crypto.randomUUID() (version 4). */
+export function isImportId(id: string): boolean;
 ```
 
-Running the same import again therefore adds nothing, never overwrites later
-edits and never brings back a soft-deleted record. Entries get
-`createdAt = instant` of their row; all new records get `updatedAt = now`.
-Plan with the app's current tags immediately before review: tags are matched
-by name at plan time, not at commit.
+**A repeat is refused (R14; brief §9.3 "or detect and refuse a repeat").**
+If `existing` holds any imported entry or series, live or soft-deleted,
+`refused` is true and `additions` is empty. The UI calls `priorImportCount`
+before offering the import and explains: to import again, restore the
+pre-import snapshot first. Reasons: stable ids alone only cover the same
+files in the same zone. The same rows in another zone become different
+records (entries where there were series), and a later export changes what
+old rows mean (a lone row becomes the start of a series; an open series
+ends or goes on), so a top-up would double or cut history without saying so.
+
+Otherwise `additions` is every record of the reviewed import whose id is not
+present. A new tag whose id belongs to a soft-deleted tag is written again
+(reviving it). Entries get `createdAt = instant` of their row; all records
+get `updatedAt = now`. Plan with the app's current tags immediately before
+review: tags are matched by name at plan time, not at commit.
+
+Stable ids still matter: two devices that each import the same export in the
+same zone produce the same ids, so a later backup merge does not duplicate.
 
 ### 14.5 Stable ids
 
@@ -1857,7 +1916,7 @@ buffers are module-level but it is synchronous and referentially transparent.
 
 | Record | Parts |
 | --- | --- |
-| Entry | `'entry'`: kind, timestampText, amountText, tagKey, memo ?? '', ordinal among rows with those same five values (file order) |
+| Entry | `'entry'`: kind, instant, amountMinor, tagKey, memo ?? '', ordinal among rows with those same five values (file order). Parsed values, not the exported text (R14): `950` and `950.00`, or `+0000` and `Z`, are the same row |
 | Series | `'series'`: kind, tagKey, memo ?? '', monthlyAmountMinor, startDate (detected), lane |
 | New tag | `'tag'`: kind, tagKey |
 
@@ -1871,7 +1930,11 @@ id. Tests assert determinism and distinctness, not literal values.
 For every month of a synthetic export, `figuresForRange(buildIndex(
 importDataset(review)), 'M', …)` income and spending equal the EXACT sum of
 that month's exported amounts to within ₹1, whether spread items are kept
-yearly or changed to monthly or quarterly in review (decisions #9). Tested on
+yearly or changed to monthly or quarterly in review (decisions #9). The
+expected sums come from an oracle in `test-support/nudget.ts` that shares no
+code with the importer (its own line split, `Intl` for the local month,
+exact big-integer sums) and is itself checked against sums worked by hand
+(R14). Tested on
 the hand-written fixture pair (`tests/fixtures/nudget/`), a Europe/London DST
 file, and a 5,500-row file from `scripts/gen-nudget-fixture.mjs`. A property
 test checks the general bound: ≤ 1 paisa per row plus, per active spread
@@ -2198,11 +2261,15 @@ With `tz: 'Asia/Kolkata'`:
 | `2026-03-14 19:00:00 +0000,90,Food ,` | one-off dated **2026-03-15** (00:30 IST) |
 | `…,2000,Home  ,Broadband` at 2025-12-31, 2026-01-31, 2026-02-28 18:30:00 +0000 (newest month in file: March) | one monthly series, 200000, from 2026-01-01, no endDate |
 | the same three rows when the file's newest month is April | endDate 2026-03-31 |
+| Jan–Mar rows plus a one-off dated in May, `today` = 2026-03-18 | `referenceMonth` 2026-03-01: no endDate. Without `today`: endDate 2026-03-31 |
+| the fixture pair planned with `tz: 'America/New_York'` | `tzCheck.suspect`, `bestOffsetMinutes` 330 |
+| `…,-120.50,Fun ,Refund` | skipped, `negativeAmount` |
+| a second `importAdditions` after the first was written (same files, another zone, or a later export) | `refused`, empty `additions` |
 | `…,41.583378904109589041095890410958904109,Fun ,Streaming` for Jan–Mar, and `41.58337890410958904` in one of them | one series (grouped at 4158 paise), `spread: true`, yearly, 49900 |
 | Jan, Feb, Apr midnight-1st rows of one group (newest month Apr) | series Jan–Feb ending 2026-02-28, plus a one-off on 2026-04-01 flagged `singleInNewestMonth` |
 | two identical midnight-1st rows in each of Jan and Feb | two series (lanes 0 and 1) |
 | a tag `Fun \uFE0F` and a tag `Fun` | the same tag "Fun" |
-| running `planNudgetImport` twice (the second with the tags the first created) | identical ids; `importAdditions` against the first result is empty |
+| running `planNudgetImport` twice (the second with the tags the first created) | identical ids; `importAdditions` against the first result is refused and empty |
 | a spread item exported as ₹30.0000000000001 a month | yearly 36000; quarterly → 9000; monthly → 3000; yearly → 36000 |
 | `Europe/London`: rent rows at 23:00 UTC (BST months) and 00:00 UTC (GMT months), Sep–Apr | one open-ended series from 2025-09-01 |
 
@@ -2260,3 +2327,4 @@ implementer's original readings; where the two differ, this file wins.
 | R11 | §15 | The benchmark is the implementer's `perf.impl.test.ts`; the independent suite does not repeat it. |
 | R12 | §1 | `canonicalJson` lives in `merge.ts`. Test fixtures are outside `tsconfig.core.json`. `fc.assert` must be awaited; ESLint enforces it. |
 | R13 | §1, §14, §16.8 | Phase 7 finalised the import contract. Module is `import/` (parse, detect, review, commit, hash), not `import/nudget.ts`. `planNudgetImport` takes a list of files in any order and returns an `ImportReview` (counts, series with detected/typed amounts, tags with use counts, flagged entries, monthly totals next to the file's own) without `now`; `now` moves to `importDataset` / `importAdditions`, which returns `{ additions, alreadyPresent }`. Review edits are `editImportSeries` / `editImportTag` returning `Result`. Issues gain `file`, `skipped` and the codes `duplicateFile` and `emptyTag`; flags gain `fractionalAmount`. `stableId` is UUID-shaped (SHA-256, version 8) instead of prefix + hex. Tag case policy, rescale base and the cached zone conversion are spelled out. |
+| R14 | §14, §16.8 | Architect review of the import core. **A repeat import is refused**: `importAdditions` returns `{ additions, alreadyPresent, priorImport, refused }`; new `priorImportCount` and `isImportId`. Entry ids use the parsed instant and paise, not the exported text. The end-date rule uses `referenceMonth` (`newestMonth` capped at the month of the new optional `today`); `detectSeries` and the review expose `referenceMonth`, `newestSeriesMonth`. New `tzCheck` / `bestMidnightOffset` warn about a wrong zone. Negative amounts are skipped as `negativeAmount` and must be shown prominently. A soft-deleted tag with a new tag's id is revived. The acceptance oracle no longer shares the parser. Rulings kept: candidates are midnight on the 1st only; `fractionalAmount`; "Untagged"; totals of imported data only; rescale from the exported monthly paise. |
