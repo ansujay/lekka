@@ -9,6 +9,10 @@ There is one user. The bar is taste, usability and speed, not feature count.
 
 ## 1. Ground rules
 
+- **Entering an expense is the most frequent operation and must be the
+  fastest thing in the app.** Typical use is: open the app, type an amount,
+  tap a tag, close the app, several times a day. Every design and engineering
+  trade-off defers to this. Section 7.1 sets the concrete requirements.
 - **Match the functionality, not the look.** Lekka has its own name, visual
   design and wording. Do not copy Nudget's branding, artwork or colours.
 - **This repository is public** (GitHub Pages on a free account). Never commit
@@ -203,8 +207,30 @@ a minute while visible.
 
 ### 7.1 Transactions (entry)
 
-The default tab, and the app always opens here in expense mode. Entry must be
-possible within a second of launch.
+The default tab, and the app always opens here in expense mode.
+
+Speed of entry is the top requirement of the whole app:
+
+- **An expense takes the amount digits plus one tap on a tag.** No extra
+  taps, confirmations, focus steps or screens in between.
+- **The keypad and tags are usable as soon as the screen paints**, within a
+  second of launch. Do not wait for the full dataset, Insights figures or the
+  service worker; only tags and settings are needed. If the header figure is
+  not ready, show a placeholder of the same size and fill it in.
+- **Nothing on this screen moves after first paint.** No layout shift, no
+  late-arriving banners pushing the keypad, no prompts on launch. Backup
+  reminders and similar notices appear elsewhere or wait until after a save.
+- **Key presses register instantly and are never dropped**, including rapid
+  typing and a tag tap immediately after the last digit.
+- **The save is written durably before the tile resets**, but the write must
+  not delay the next key press.
+- **The app is ready for the next entry straight after a save**, so several
+  expenses can be entered back to back.
+- **The keypad and the first row of tags are within thumb reach** on a phone
+  held in one hand.
+
+Measure this in the Playwright suite (time from navigation to a saved entry)
+and treat a regression as a bug.
 
 - **Header**: "₹X under budget this month" or "₹X over budget this month",
   with a ⋯ button.
