@@ -33,7 +33,7 @@ export function SettingsScreen() {
       <ul className="group">
         <li className="group__row">
           <span>Version</span>
-          <span className="group__value">0.1.0</span>
+          <span className="group__value">{__APP_VERSION__}</span>
         </li>
       </ul>
       <p className="note">Data, backup and entry settings arrive in later phases.</p>

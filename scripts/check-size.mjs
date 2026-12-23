@@ -20,7 +20,7 @@ function visit(file) {
   seen.add(file);
   const src = readFileSync(join(dist, file), 'utf8');
   // Static imports only: import ... from "./x.js" and import "./x.js" (not import(...)).
-  const re = /(?:^|[;}\s])(?:import|export)\s*(?:[^'"()]*?\sfrom\s*)?["']\.\/([^"']+\.js)["']/g;
+  const re = /(?:^|[;}\s])(?:import|export)\s*(?:[^'"()]*?\s*from\s*)?["']\.\/([^"']+\.js)["']/g;
   for (const m of src.matchAll(re)) visit(posix.join(posix.dirname(file), m[1]));
 }
 for (const e of [...entries, ...preloads]) visit(e);

@@ -9,6 +9,10 @@ const dangerousSyntax = [
     message: 'innerHTML/outerHTML are banned. Build DOM with textContent or React.',
   },
   {
+    selector: "AssignmentExpression[left.property.value=/^(innerHTML|outerHTML)$/]",
+    message: 'innerHTML/outerHTML are banned. Build DOM with textContent or React.',
+  },
+  {
     selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
     message: 'dangerouslySetInnerHTML is banned.',
   },
@@ -17,8 +21,12 @@ const dangerousSyntax = [
     message: 'dangerouslySetInnerHTML is banned.',
   },
   {
-    selector: "CallExpression[callee.property.name=/^(insertAdjacentHTML|writeln)$/]",
-    message: 'insertAdjacentHTML/document.write are banned.',
+    selector: "CallExpression[callee.property.name=/^(insertAdjacentHTML|setHTMLUnsafe|createContextualFragment)$/]",
+    message: 'Parsing strings as HTML is banned. Build DOM with textContent or React.',
+  },
+  {
+    selector: "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]",
+    message: 'document.write is banned.',
   },
   { selector: "CallExpression[callee.name='eval']", message: 'eval is banned.' },
   { selector: "NewExpression[callee.name='Function']", message: 'new Function is banned.' },
@@ -60,9 +68,29 @@ export default tseslint.config(
     },
   },
   {
+    // Catches eval reached through window/globalThis and string timers too.
+    files: ['**/*.{ts,tsx,js,mjs}'],
+    rules: { 'no-eval': ['error', { allowIndirect: false }], 'no-implied-eval': 'error', 'no-new-func': 'error' },
+  },
+  {
     files: ['src/core/**/*.ts'],
     languageOptions: { globals: { ...globals.es2021 } },
-    rules: { 'no-restricted-syntax': ['error', ...dangerousSyntax, ...coreOnlySyntax] },
+    rules: {
+      'no-restricted-syntax': ['error', ...dangerousSyntax, ...coreOnlySyntax],
+      // The core is pure: no UI, storage or app-state imports (tsconfig.core.json bans DOM types).
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '^(react|react-dom)(/|$)', message: 'src/core must not import React.' },
+            {
+              regex: '(^|/)(ui|state|features|storage|diag)(/|$)',
+              message: 'src/core must not import app, UI or storage modules.',
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     files: ['src/core/**/*.test.ts'],
