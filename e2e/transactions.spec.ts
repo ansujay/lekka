@@ -265,6 +265,91 @@ test.describe('Transactions entry', () => {
     await expect(amount(page)).toHaveText('₹0');
   });
 
+  test('a key held down for a long time still counts once', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const box = await page.getByTestId('key-5').boundingBox();
+    if (!box) throw new Error('no key');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(1700);
+    await page.mouse.up();
+    await expect(amount(page)).toHaveText('₹5');
+    // Keyboard activation (a click with no pointer press) still types.
+    await page.getByTestId('key-5').focus();
+    await page.keyboard.press('Space');
+    await expect(amount(page)).toHaveText('₹55');
+  });
+
+  test('a save made while the previous one commits does not inherit its note or repeat', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await typeKeys(page, '999');
+    await page.getByTestId('memo').fill('rent share');
+    await page.getByTestId('options-button').click();
+    const sheet = page.getByTestId('options-sheet');
+    await sheet.getByLabel('Repeat').selectOption('monthly');
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await expect(sheet).toBeHidden();
+    // One task: save the repeating item, type 7, save again before the first commit is durable.
+    await page.evaluate(() => {
+      const tap = (id: string): void =>
+        (document.querySelector(`[data-tag-id="${id}"]`) as HTMLButtonElement).click();
+      tap('seed-expense-home');
+      document
+        .querySelector('[data-testid="key-7"]')
+        ?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', isPrimary: true }));
+      tap('seed-expense-transport');
+    });
+    await expect(amount(page)).toHaveText('₹0');
+    await expect(page.getByTestId('memo')).toHaveValue('');
+    await expect.poll(async () => (await readDb(page)).entries.length).toBe(1);
+    const db = await readDb(page);
+    expect(db.series).toHaveLength(1);
+    expect(db.series[0]).toMatchObject({ tagId: 'seed-expense-home', amountMinor: 99900, memo: 'rent share' });
+    expect(db.entries[0]).toMatchObject({ tagId: 'seed-expense-transport', amountMinor: 700 });
+    expect(db.entries[0]).not.toHaveProperty('memo');
+  });
+
+  test('a closing sheet never swallows a key press', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await page.getByTestId('options-button').click();
+    const sheet = page.getByTestId('options-sheet');
+    await expect(sheet).toBeVisible();
+    // In the same task as Done, the key under the finger must be the key, not the scrim.
+    const hit = await page.evaluate(async () => {
+      const done = [...document.querySelectorAll('[data-testid="options-sheet"] button')].find(
+        (b) => b.textContent === 'Done',
+      ) as HTMLButtonElement;
+      done.click();
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      const key = document.querySelector('[data-testid="key-5"]') as HTMLElement;
+      const r = key.getBoundingClientRect();
+      const el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return el === key || key.contains(el);
+    });
+    expect(hit).toBe(true);
+  });
+
+  test('a due backup shows as a dot on Settings, and moves nothing', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await expect(page.getByTestId('nav-badge')).toHaveCount(0);
+    const before = await page.getByTestId('key-5').boundingBox();
+    await nav(page).getByRole('button', { name: 'Settings' }).click();
+    // 60 entries that are in no backup made on this device: past the 50-entry mark.
+    await restoreFile(page, syntheticBackup(60));
+    await nav(page).getByRole('button', { name: 'Transactions' }).click();
+    const settings = nav(page).getByRole('button', { name: 'Settings, backup due' });
+    await expect(settings).toBeVisible();
+    await expect(nav(page).getByTestId('nav-badge')).toBeVisible();
+    expect(await page.getByTestId('key-5').boundingBox()).toEqual(before);
+    await settings.click();
+    await expect(page.getByText(/not in a backup/)).toBeVisible();
+    await expect(nav(page).getByTestId('nav-badge')).toHaveCount(0);
+  });
+
   test('wide: today’s entries list beside the entry card', async ({ page, isMobile }) => {
     test.skip(isMobile, 'wide layout only');
     await page.setViewportSize({ width: 1280, height: 800 });

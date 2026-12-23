@@ -100,13 +100,24 @@ export function TransactionsScreen() {
     [symbol, tagName],
   );
 
+  // The app shows the failed write on any screen (StorageAlert); this is the
+  // spoken part, naming the entry.
+  const onFailed = useCallback(
+    (c: Captured) => {
+      const money = `${symbol}${groupRupees(c.amountRupees)}`;
+      setAnnounce(`Not saved: ${c.kind === 'income' ? 'income ' : ''}${money}, ${tagName(c.tagId)}`);
+    },
+    [symbol, tagName],
+  );
+
   const save = useCallback(
     (tagId: string): void => {
       mark('lekka-entry-save-start');
-      const c = saveDraft(entryStore, app, tagId, clock.today(), onSaved);
+      // "Today" is read at the tap, so an app left open past midnight saves under the new day.
+      const c = saveDraft(entryStore, app, tagId, clock.today(), onSaved, onFailed);
       if (c) setFlash((f) => ({ tagId, n: (f?.n ?? 0) + 1 }));
     },
-    [app, clock, onSaved],
+    [app, clock, onSaved, onFailed],
   );
 
   const focusTags = useCallback(() => {
@@ -135,9 +146,17 @@ export function TransactionsScreen() {
   const onCheck = useCallback(() => {
     const s = entryStore.getState();
     const action = checkAction(s, submitOnTag);
-    if (action === 'save' && s.draft.tagId) save(s.draft.tagId);
-    else if (action === 'pickTag') focusTags();
-  }, [submitOnTag, save, focusTags]);
+    if (action === 'save' && s.draft.tagId) {
+      // A tag archived or deleted (Edit Tags) after it was selected is no longer a choice.
+      const id = s.draft.tagId;
+      const live = chipTags(app.getState().dataset.tags, s.mode).some((t) => t.id === id);
+      if (live) save(id);
+      else {
+        entryStore.dispatch({ type: 'selectTag', tagId: null });
+        focusTags();
+      }
+    } else if (action === 'pickTag') focusTags();
+  }, [app, submitOnTag, save, focusTags]);
 
   const openSheet = useCallback((which: 'options' | 'tags') => {
     setMounted((m) => (m[which] ? m : { ...m, [which]: true }));

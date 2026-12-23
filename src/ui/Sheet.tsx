@@ -340,7 +340,14 @@ export function Sheet({ open, onClose, title, detents = ['half', 'full'], initia
 
   if (phase === 'closed') return null;
   return createPortal(
-    <div ref={rootRef} className="sheet-root" data-phase={phase}>
+    // While it slides away the sheet is no longer modal, and must not swallow a
+    // tap meant for the screen beneath (BRIEF 7.1: key presses are never dropped).
+    <div
+      ref={rootRef}
+      className="sheet-root"
+      data-phase={phase}
+      style={phase === 'exit' ? { pointerEvents: 'none' } : undefined}
+    >
       <div className="sheet-scrim" onClick={onClose} />
       <div
         ref={panelRef}

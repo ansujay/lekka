@@ -1,11 +1,10 @@
 import { memo, useRef, type ReactNode } from 'react';
-import { checkAction } from './entry';
+import { checkAction, isSamePress } from './entry';
 import { BackspaceGlyph, CheckGlyph } from './glyphs';
 import { entryStore, useEntry } from './useEntry';
 
 const LONG_PRESS_MS = 500;
-/** A click this soon after this key's own pointerdown is the same press. */
-const SAME_PRESS_MS = 1500;
+
 
 interface KeyProps {
   readonly className?: string;
@@ -23,9 +22,12 @@ interface KeyProps {
  * with no pointerdown before it, and act there instead.
  */
 function Key({ className, label, disabled, testId, onPress, onLongPress, children }: KeyProps) {
-  const downAt = useRef<number | null>(null);
+  const upAt = useRef<number | null>(null);
   const timer = useRef<number | undefined>(undefined);
-  const release = (e: { currentTarget: HTMLElement }): void => {
+  const release = (e: { currentTarget: HTMLElement; type: string; timeStamp: number }): void => {
+    // Only a real release is followed by this press's click (a cancel or a
+    // pointer that slid off is not).
+    if (e.type === 'pointerup') upAt.current = e.timeStamp;
     delete e.currentTarget.dataset['pressed'];
     if (timer.current !== undefined) window.clearTimeout(timer.current);
     timer.current = undefined;
@@ -41,7 +43,7 @@ function Key({ className, label, disabled, testId, onPress, onLongPress, childre
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         // Keeps focus where it was (so Enter still means "save", not "this key").
         e.preventDefault();
-        downAt.current = e.timeStamp;
+        upAt.current = null;
         // Pressed look without a React render (preventDefault can suppress :active).
         e.currentTarget.dataset['pressed'] = '';
         onPress();
@@ -54,9 +56,9 @@ function Key({ className, label, disabled, testId, onPress, onLongPress, childre
       onPointerCancel={release}
       onPointerLeave={release}
       onClick={(e) => {
-        const d = downAt.current;
-        downAt.current = null;
-        if (d !== null && e.timeStamp - d < SAME_PRESS_MS) return;
+        const up = upAt.current;
+        upAt.current = null;
+        if (isSamePress(up, e.timeStamp)) return;
         onPress();
       }}
       onContextMenu={(e) => e.preventDefault()}

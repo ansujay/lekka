@@ -5,8 +5,14 @@
 // has or has not rendered yet. A save captures the draft at once and hands it
 // to the app (optimistic, then a strict commit). The tile keeps showing the
 // saved amount until the commit is durable; digits typed meanwhile go into the
-// next entry and appear when the tile resets. A failed commit restores the
-// draft as it was.
+// next entry and appear when the tile resets.
+//
+// The draft itself starts afresh the moment a save is captured: memo, date and
+// repeat belong to the entry they were set for, so a second save made while
+// the first is still committing can never inherit them (an inherited repeat
+// would silently create a second Series). A failed commit puts its draft back
+// unless the next entry has been started, which is then left alone; the app
+// reports the failed write either way (src/App.tsx, StorageAlert).
 import type { Frequency, Kind, LocalDate } from '../../core/types';
 
 /** Most rupee digits the keypad accepts (₹99,99,99,999). */
@@ -53,6 +59,9 @@ export interface EntryState {
   /** Number of completed saves; a change starts the tile's reset animation. */
   readonly saved: number;
   readonly lastSaved: Captured | null;
+  /** Number of failed saves, and the most recent one. */
+  readonly failed: number;
+  readonly lastFailed: Captured | null;
 }
 
 export type EntryAction =
@@ -87,12 +96,19 @@ export function initialEntryState(): EntryState {
     nextSeq: 1,
     saved: 0,
     lastSaved: null,
+    failed: 0,
+    lastFailed: null,
   };
 }
 
 function clampPct(n: number): number {
   if (!Number.isFinite(n)) return 0;
   return Math.min(100, Math.max(0, Math.round(n)));
+}
+
+/** Nothing of a next entry has been started. The savings split is not part of that. */
+export function isUntouched(d: Draft): boolean {
+  return d.digits === '' && d.memo === '' && d.date === null && d.repeat === 'never' && d.tagId === null;
 }
 
 function withDraft(s: EntryState, patch: Partial<Draft>): EntryState {
@@ -128,28 +144,22 @@ export function entryReducer(s: EntryState, a: EntryAction): EntryState {
     case 'selectTag':
       return withDraft(s, { tagId: a.tagId });
     case 'saveStart':
-      // The digits buffer starts empty for the next entry; memo, date and
-      // repeat stay until the commit is durable.
+      // The next entry starts clean at once. Only the income split carries over
+      // (it stays for the session). The tile goes on showing the captured
+      // amount until the commit is durable (displayDigits).
       return {
-        ...withDraft(s, { digits: '', tagId: null }),
+        ...s,
+        draft: { ...EMPTY_DRAFT, savingsPct: s.draft.savingsPct },
         inflight: [...s.inflight, a.captured],
         nextSeq: Math.max(s.nextSeq, a.captured.seq + 1),
       };
     case 'saveDone': {
       const c = s.inflight.find((x) => x.seq === a.seq);
       if (!c) return s;
-      // Reset what the save used, but keep anything changed since the capture
-      // (those changes belong to the next entry).
-      const d = s.draft;
+      // The draft already belongs to the next entry: leave it alone.
       return {
         ...s,
         inflight: s.inflight.filter((x) => x !== c),
-        draft: {
-          ...d,
-          memo: d.memo === c.draft.memo ? '' : d.memo,
-          date: d.date === c.draft.date ? null : d.date,
-          repeat: d.repeat === c.draft.repeat ? 'never' : d.repeat,
-        },
         saved: s.saved + 1,
         lastSaved: c,
       };
@@ -157,13 +167,16 @@ export function entryReducer(s: EntryState, a: EntryAction): EntryState {
     case 'saveFailed': {
       const c = s.inflight.find((x) => x.seq === a.seq);
       if (!c) return s;
-      // Nothing is lost silently: the tile shows the amount again, in its mode.
-      return {
+      const base = {
         ...s,
-        mode: c.kind,
         inflight: s.inflight.filter((x) => x !== c),
-        draft: c.draft,
+        failed: s.failed + 1,
+        lastFailed: c,
       };
+      // Put the amount back on the tile, in its mode, for another try. But
+      // never over a next entry that has been started: those digits were typed
+      // after the save and must not vanish (the app says the write failed).
+      return isUntouched(s.draft) ? { ...base, mode: c.kind, draft: c.draft } : base;
     }
   }
 }
@@ -266,6 +279,7 @@ export function saveDraft(
   tagId: string,
   today: LocalDate,
   onDone?: (c: Captured) => void,
+  onFailed?: (c: Captured) => void,
 ): Captured | null {
   const c = capture(store.getState(), tagId, today);
   if (!c) return null;
@@ -285,6 +299,7 @@ export function saveDraft(
         : sink.addSeries({ ...common, frequency: c.repeat, startDate: c.date });
   } catch {
     store.dispatch({ type: 'saveFailed', seq: c.seq });
+    onFailed?.(c);
     return null;
   }
   p.then(
@@ -292,9 +307,28 @@ export function saveDraft(
       store.dispatch({ type: 'saveDone', seq: c.seq });
       onDone?.(c);
     },
-    () => store.dispatch({ type: 'saveFailed', seq: c.seq }),
+    () => {
+      store.dispatch({ type: 'saveFailed', seq: c.seq });
+      onFailed?.(c);
+    },
   );
   return c;
+}
+
+/**
+ * A click this soon after a key's own pointerup is the same press, which
+ * pointerdown has already handled. Measured from the release, not the press,
+ * so a key held down for any length of time still counts once.
+ */
+export const SAME_PRESS_MS = 700;
+
+/**
+ * True when a click at `clickAt` belongs to the pointer press released at
+ * `upAt` (event timestamps). Keyboard and VoiceOver activation arrive as a
+ * click with no release just before it, and must act.
+ */
+export function isSamePress(upAt: number | null, clickAt: number): boolean {
+  return upAt !== null && clickAt - upAt >= 0 && clickAt - upAt < SAME_PRESS_MS;
 }
 
 /** "₹X after N% saved": the spending part of an income amount, in rupees. */

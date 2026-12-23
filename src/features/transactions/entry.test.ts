@@ -7,7 +7,9 @@ import {
   displayDigits,
   entryReducer,
   initialEntryState,
+  isSamePress,
   MAX_DIGITS,
+  SAME_PRESS_MS,
   saveDraft,
   type EntryAction,
   type EntrySink,
@@ -141,7 +143,8 @@ describe('saving', () => {
     saveDraft(store, sink, 'food', TODAY);
     // Not yet durable: the tile still shows ₹280.
     expect(displayDigits(store.getState())).toBe('280');
-    expect(store.getState().draft.memo).toBe(' lunch ');
+    // The memo went with the capture; the next entry starts without it.
+    expect(store.getState().draft.memo).toBe('');
     // Typing does not wait for the write…
     type(store, '45');
     expect(store.getState().draft.digits).toBe('45');
@@ -183,7 +186,6 @@ describe('saving', () => {
     store.dispatch({ type: 'setRepeat', repeat: 'monthly' });
     saveDraft(store, sink, 'salary', TODAY);
     store.dispatch({ type: 'toggleMode' });
-    type(store, '7');
     sink.calls[0]?.d.reject(new Error('quota'));
     await flush();
     const s = store.getState();
@@ -195,6 +197,93 @@ describe('saving', () => {
       repeat: 'monthly',
     });
     expect(s.saved).toBe(0);
+    expect(s.failed).toBe(1);
+    expect(s.lastFailed?.amountRupees).toBe(5000);
+  });
+
+  it('a failed write never clobbers a next entry typed after the save', async () => {
+    const store = createEntryStore();
+    const sink = fakeSink();
+    const failures: number[] = [];
+    type(store, '280');
+    store.dispatch({ type: 'setMemo', memo: 'lunch' });
+    saveDraft(store, sink, 'food', TODAY, undefined, (c) => failures.push(c.amountRupees));
+    type(store, '45');
+    sink.calls[0]?.d.reject(new Error('quota'));
+    await flush();
+    const s = store.getState();
+    expect(displayDigits(s)).toBe('45');
+    expect(s.draft).toMatchObject({ digits: '45', memo: '' });
+    expect(s.mode).toBe('expense');
+    expect(s.inflight).toHaveLength(0);
+    // Not silent: the failure is recorded and reported.
+    expect(s.failed).toBe(1);
+    expect(s.lastFailed?.digits).toBe('280');
+    expect(failures).toEqual([280]);
+  });
+
+  it('a second save made while the first commits never inherits its memo, date or repeat', async () => {
+    const store = createEntryStore();
+    const sink = fakeSink();
+    type(store, '999');
+    store.dispatch({ type: 'setMemo', memo: 'rent share' });
+    store.dispatch({ type: 'setDate', date: '2026-12-01' as LocalDate });
+    store.dispatch({ type: 'setRepeat', repeat: 'monthly' });
+    saveDraft(store, sink, 'home', TODAY);
+    // The next entry is clean at once, while the tile still shows the first amount.
+    expect(store.getState().draft).toMatchObject({ digits: '', memo: '', date: null, repeat: 'never' });
+    expect(displayDigits(store.getState())).toBe('999');
+    type(store, '45');
+    saveDraft(store, sink, 'transport', TODAY);
+    expect(sink.calls[0]).toMatchObject({ kind: 'series', input: { memo: 'rent share', startDate: '2026-12-01' } });
+    expect(sink.calls[1]?.kind).toBe('entry');
+    expect(sink.calls[1]?.input).toMatchObject({ amountMinor: 4500, date: TODAY });
+    expect(sink.calls[1]?.input).not.toHaveProperty('memo');
+    // Commits finishing out of order change nothing.
+    sink.calls[1]?.d.resolve();
+    await flush();
+    expect(displayDigits(store.getState())).toBe('999');
+    sink.calls[0]?.d.resolve();
+    await flush();
+    expect(displayDigits(store.getState())).toBe('');
+    expect(store.getState().saved).toBe(2);
+    expect(store.getState().inflight).toHaveLength(0);
+  });
+
+  it('the first save fails while the second is pending: the second still completes', async () => {
+    const store = createEntryStore();
+    const sink = fakeSink();
+    type(store, '10');
+    saveDraft(store, sink, 'food', TODAY);
+    type(store, '20');
+    saveDraft(store, sink, 'transport', TODAY);
+    sink.calls[0]?.d.reject(new Error('quota'));
+    await flush();
+    // The failed amount is back for another try; the tile still shows the pending one.
+    expect(store.getState().draft.digits).toBe('10');
+    expect(displayDigits(store.getState())).toBe('20');
+    sink.calls[1]?.d.resolve();
+    await flush();
+    const s = store.getState();
+    expect(s.saved).toBe(1);
+    expect(s.lastSaved?.amountRupees).toBe(20);
+    expect(s.failed).toBe(1);
+    expect(displayDigits(s)).toBe('10');
+    expect(s.inflight).toHaveLength(0);
+  });
+
+  it('"today" is whatever it is at the tap, unless a date was picked', () => {
+    const store = createEntryStore();
+    const sink = fakeSink();
+    type(store, '1');
+    saveDraft(store, sink, 'food', '2026-12-23' as LocalDate);
+    // The app stayed open past midnight.
+    type(store, '2');
+    saveDraft(store, sink, 'food', '2026-12-24' as LocalDate);
+    store.dispatch({ type: 'setDate', date: '2026-12-20' as LocalDate });
+    type(store, '3');
+    saveDraft(store, sink, 'food', '2026-12-24' as LocalDate);
+    expect(sink.calls.map((c) => c.input['date'])).toEqual(['2026-12-23', '2026-12-24', '2026-12-20']);
   });
 
   it('a synchronous throw from the app restores the draft too', () => {
@@ -283,6 +372,20 @@ describe('saving', () => {
     expect(n).toBe(0);
     store.dispatch({ type: 'digit', digit: 4 });
     expect(n).toBe(1);
+  });
+});
+
+describe('keypad press', () => {
+  it('the click that follows a pointer release is the same press, however long the key was held', () => {
+    // pointerdown at 0, held 3 s, released at 3000, click at 3004.
+    expect(isSamePress(3000, 3004)).toBe(true);
+    expect(isSamePress(100, 100)).toBe(true);
+  });
+
+  it('a click with no release before it (keyboard, VoiceOver) acts', () => {
+    expect(isSamePress(null, 500)).toBe(false);
+    // A stale release from an earlier touch that produced no click.
+    expect(isSamePress(100, 100 + SAME_PRESS_MS)).toBe(false);
   });
 });
 
