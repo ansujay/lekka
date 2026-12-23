@@ -712,9 +712,13 @@ export function averages(ix: DatasetIndex, type: PeriodType, today: LocalDate): 
 export function tagAverage(a: Averages, tagId: string, kind?: Kind): TagAverage;
 ```
 
-`averages` depends on `today` only through the current period's key. The UI
-memoises it on `(index, type, currentPeriod.key)` and does **not** recompute
-it on the once-a-minute tick.
+`averages` depends on `today` only through the current period's key. Core
+keeps the last result per `(index, type)` and returns it again while the
+current period's key is unchanged (R15), so `insights` and `chartPoints`, which
+call it, do **not** recompute averages on the once-a-minute tick: only the
+projection moves. An index is immutable, so the cached value is exactly what
+a fresh call would return; callers must treat it as read-only (it is typed
+`readonly`).
 
 "Earliest record" uses live records only: deleting the oldest entry moves the
 starting period.
@@ -2328,3 +2332,5 @@ implementer's original readings; where the two differ, this file wins.
 | R12 | §1 | `canonicalJson` lives in `merge.ts`. Test fixtures are outside `tsconfig.core.json`. `fc.assert` must be awaited; ESLint enforces it. |
 | R13 | §1, §14, §16.8 | Phase 7 finalised the import contract. Module is `import/` (parse, detect, review, commit, hash), not `import/nudget.ts`. `planNudgetImport` takes a list of files in any order and returns an `ImportReview` (counts, series with detected/typed amounts, tags with use counts, flagged entries, monthly totals next to the file's own) without `now`; `now` moves to `importDataset` / `importAdditions`, which returns `{ additions, alreadyPresent }`. Review edits are `editImportSeries` / `editImportTag` returning `Result`. Issues gain `file`, `skipped` and the codes `duplicateFile` and `emptyTag`; flags gain `fractionalAmount`. `stableId` is UUID-shaped (SHA-256, version 8) instead of prefix + hex. Tag case policy, rescale base and the cached zone conversion are spelled out. |
 | R14 | §14, §16.8 | Architect review of the import core. **A repeat import is refused**: `importAdditions` returns `{ additions, alreadyPresent, priorImport, refused }`; new `priorImportCount` and `isImportId`. Entry ids use the parsed instant and paise, not the exported text. The end-date rule uses `referenceMonth` (`newestMonth` capped at the month of the new optional `today`); `detectSeries` and the review expose `referenceMonth`, `newestSeriesMonth`. New `tzCheck` / `bestMidnightOffset` warn about a wrong zone. Negative amounts are skipped as `negativeAmount` and must be shown prominently. A soft-deleted tag with a new tag's id is revived. The acceptance oracle no longer shares the parser. Rulings kept: candidates are midnight on the 1st only; `fractionalAmount`; "Untagged"; totals of imported data only; rescale from the exported monthly paise. |
+| R15 | §8, §10 | Phase 5–6 gate. `averages` is memoised inside core, per index and period type, for as long as `today` stays in the same period. `insights` and `chartPoints` keep their signatures and get the cached value, so the minute tick recomputes projections only. Results are unchanged (tested against an uncached index). |
+| R16 | §11, BRIEF §7.1/§7.4 | Phase 5–6 gate, UI rulings. **Today list** (Transactions, wide screens): a log of dated items, not the D period. It shows the one-offs dated today and each occurrence of a repeating item falling today, at the full amount and marked repeating; never shares. Its header totals add up the rows listed and so differ by design from History's "Today" card and Insights' D figures, which spread longer-interval items (§6.2). **History, D view**: a card is one day and its title is the date, so it has no date divider. **Upcoming**: a dated row after today (a future-dated one-off, or an occurrence later in the current period) is listed and counted as §6.2 and decisions #4 require, and labelled "Upcoming". **Edits** of a record that has been deleted meanwhile are refused by the store (`RangeError`), so "From a date onward" can never copy a live series out of a deleted one; Undo is unaffected. |

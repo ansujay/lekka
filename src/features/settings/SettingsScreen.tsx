@@ -1,10 +1,12 @@
-import { lazy, Suspense, useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import '../../ui/controls.css';
 import type { Kind, Settings } from '../../core/types';
 import { useApp, useAppState, useNow } from '../../state/react';
 import { lastBackupText, selectBackupStatus } from '../../state/selectors';
 import { persistenceStatus, type PersistStatus } from '../../storage/persist';
+import { ChunkBoundary } from '../../ui/ChunkBoundary';
 import { LargeTitle } from '../../ui/LargeTitle';
+import { lazyChunk } from '../../ui/lazyChunk';
 import { Sheet } from '../../ui/Sheet';
 import { InstallNotice } from '../data/InstallNotice';
 import { backUpNow, backupOutcomeMessage, csvOutcomeMessage, exportCsv } from '../data/operations';
@@ -12,7 +14,7 @@ import { RestoreButton } from '../data/RestoreButton';
 import { SnapshotList } from '../data/SnapshotList';
 
 // Lazy: the tag editor is only needed when asked for, and stays out of the initial chunk.
-const TagsSheet = lazy(() => import('../tags/TagsSheet').then((m) => ({ default: m.TagsSheet })));
+const TagsSheet = lazyChunk(() => import('../tags/TagsSheet').then((m) => ({ default: m.TagsSheet })));
 
 type ThemeChoice = Settings['theme'];
 
@@ -335,9 +337,9 @@ export function SettingsScreen() {
       <InstallNotice />
 
       {tags && (
-        <Suspense fallback={null}>
+        <ChunkBoundary variant="overlay" onDismiss={() => setTags({ ...tags, open: false })}>
           <TagsSheet open={tags.open} kind={tags.kind} onClose={() => setTags({ ...tags, open: false })} />
-        </Suspense>
+        </ChunkBoundary>
       )}
 
       <DeleteAllSheet

@@ -1,0 +1,298 @@
+/* Edit Transaction (BRIEF §7.5, docs/design.md §8.12, §8.13). Loaded with the edit chunk. */
+
+.edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.edit__kind {
+  margin: 0 0 var(--sp-1);
+  text-align: center;
+}
+
+.edit__badge {
+  display: inline-block;
+  padding: 2px var(--sp-3);
+  border-radius: var(--r-full);
+  font-size: var(--fs-footnote);
+  font-weight: 600;
+}
+
+.edit__badge--expense {
+  background: var(--expense-tint);
+  color: var(--expense);
+}
+
+.edit__badge--income {
+  background: var(--income-tint);
+  color: var(--income);
+}
+
+.edit__group {
+  margin: var(--sp-2) 0;
+}
+
+.edit__label {
+  flex: none;
+  font-size: var(--fs-body);
+  color: var(--label-1);
+}
+
+.edit .group__row {
+  gap: var(--sp-3);
+}
+
+.edit__tag-row {
+  padding: 0;
+}
+
+.edit__tag-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 48px;
+  padding: 0 var(--sp-2) 0 var(--sp-4);
+  text-align: left;
+}
+
+.edit__tag-btn:active {
+  background: var(--fill);
+}
+
+.edit__tag-value {
+  color: var(--label-2);
+  font-size: var(--fs-body);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.edit__tag-value.is-empty {
+  color: var(--label-3);
+}
+
+.edit__clear {
+  flex: none;
+  width: var(--hit);
+  height: var(--hit);
+  display: grid;
+  place-items: center;
+  margin-right: var(--sp-1);
+  color: var(--label-2);
+  font-size: 0.8rem;
+}
+
+.edit__clear span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--fill);
+}
+
+.edit__picker {
+  list-style: none;
+  padding: var(--sp-1) var(--sp-3) var(--sp-3);
+}
+
+.edit__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.edit .edit__chip {
+  height: 36px;
+}
+
+.edit__text {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--hit);
+  border: 0;
+  background: transparent;
+  color: var(--label-1);
+  text-align: right;
+  font-size: var(--fs-input);
+}
+
+.edit__text::placeholder {
+  color: var(--label-3);
+}
+
+.edit__none {
+  color: var(--label-2);
+  font-size: var(--fs-input);
+}
+
+.edit__end {
+  display: flex;
+  align-items: center;
+}
+
+.edit__end .edit__clear {
+  margin-right: calc(-1 * var(--sp-3));
+}
+
+.edit__amount {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.edit__amount-input {
+  max-width: 100%;
+  min-height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: max(16px, var(--fs-title-3));
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.edit__amount > span {
+  margin-right: 2px;
+  font-size: max(16px, var(--fs-title-3));
+  color: var(--label-2);
+}
+
+.edit__budget {
+  margin-top: var(--sp-3);
+}
+
+.edit__problem {
+  min-height: 1.35em;
+  margin: 0 var(--sp-4);
+  color: var(--expense);
+  font-size: var(--fs-subhead);
+}
+
+.edit__problem:empty {
+  min-height: 0;
+}
+
+.edit__note {
+  margin: 0 var(--sp-4);
+  color: var(--label-2);
+  font-size: var(--fs-footnote);
+  line-height: var(--lh-body);
+}
+
+/* ---------- Confirmation sheets ---------- */
+
+.confirm {
+  padding-top: var(--sp-2);
+}
+
+.apply {
+  padding: 0;
+}
+
+/* Two options as grouped rows: even padding, a hairline inset to the text. */
+.apply .choice-row {
+  position: relative;
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.apply .choice-row .row-text {
+  padding: 0;
+}
+
+.apply .choice-row + .choice-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--sp-4) + 22px + var(--sp-3));
+  right: 0;
+  border-top: 0.5px solid var(--separator);
+}
+
+.apply__from {
+  border-top: 0.5px solid var(--separator);
+}
+
+.apply__help {
+  min-height: 2.7em;
+  margin-top: var(--sp-2);
+}
+
+/* ---------- Undo banner (docs/design.md §8.13) ---------- */
+
+.undo {
+  position: fixed;
+  z-index: 35;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--tab-bottom) + var(--tab-h) + 8px);
+  width: min(420px, calc(100vw - 2 * var(--gutter)));
+  height: 48px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-2) 0 var(--sp-5);
+  border-radius: var(--r-full);
+  animation: undo-in var(--dur-base) var(--ease-spring);
+}
+
+.undo.is-leaving {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity var(--dur-fast) var(--ease-in), transform var(--dur-fast) var(--ease-in);
+}
+
+.undo__msg {
+  font-size: var(--fs-subhead);
+  font-weight: 500;
+  color: var(--label-1);
+}
+
+.undo__btn {
+  padding: 0 var(--sp-3);
+}
+
+@keyframes undo-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@media (min-width: 900px) and (min-height: 500px) {
+  /* Bottom-right, clear of the Transactions keypad (left column) and its Save key. */
+  .undo {
+    left: auto;
+    right: var(--sp-6);
+    bottom: var(--sp-6);
+    width: min(360px, calc(100vw - var(--sidebar-w) - 2 * var(--sp-6)));
+    margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .undo {
+    animation: undo-fade var(--dur-fade) linear;
+  }
+
+  .undo.is-leaving {
+    transform: none;
+    transition: opacity var(--dur-fade) linear;
+  }
+
+  @keyframes undo-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

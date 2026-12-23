@@ -1,11 +1,12 @@
-import { memo, useDeferredValue, useMemo, useState } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { entriesBetween, tagOf } from '../../core/index-data';
 import { formatMoney } from '../../core/money';
 import { occurrencesBetween } from '../../core/recurrence';
-import type { Kind, LocalDate } from '../../core/types';
+import type { Frequency, Kind, LocalDate } from '../../core/types';
 import type { AppState } from '../../state/app';
 import { useAppState } from '../../state/react';
 import { selectIndex } from '../../state/selectors';
+import { openEdit, preloadEdit } from '../edit/editTarget';
 
 interface Row {
   readonly id: string;
@@ -14,15 +15,25 @@ interface Row {
   readonly emoji: string | undefined;
   readonly memo: string | undefined;
   readonly amount: number;
-  readonly repeating: boolean;
+  /** Set for an occurrence of a repeating item. */
+  readonly frequency: Frequency | null;
   readonly at: number;
 }
 
 const identity = (s: AppState): AppState => s;
 
 /**
- * Wide screens: today's entries and repeating occurrences, newest first
- * (docs/design.md §8.14). Rows open nothing yet (Edit Transaction comes later).
+ * Wide screens: what is dated today, newest first (docs/design.md §8.14). A
+ * row opens Edit Transaction (a repeating row edits its series).
+ *
+ * Ruling (Phase 5–6 gate, docs/core-api.md R16): this is a log of dated
+ * items, not the D period of §6. It lists the one-offs dated today and every
+ * occurrence of a repeating item that falls today, each at its full amount and
+ * marked as repeating, the way History lists occurrences (§7.4, first case).
+ * It never shows shares: a monthly rent appears here on its day only, at the
+ * full rent. The totals in its header add up the rows listed, so they differ
+ * by design from the "Today" card of History's D view and from Insights' D
+ * figures, which spread longer-interval items over their days (§6.2).
  */
 export const TodayList = memo(function TodayList({
   today,
@@ -36,6 +47,8 @@ export const TodayList = memo(function TodayList({
   const ix = ready ? selectIndex(state) : null;
   // Rows saved after the list first appeared slide in; the first fill does not animate.
   const [shownAt] = useState(() => Date.now());
+  // Rows open Edit Transaction: have its code ready before the first click.
+  useEffect(preloadEdit, []);
 
   const rows = useMemo<Row[] | null>(() => {
     if (!ix) return null;
@@ -49,7 +62,7 @@ export const TodayList = memo(function TodayList({
         emoji: t.emoji,
         memo: e.memo,
         amount: e.amountMinor,
-        repeating: false,
+        frequency: null,
         at: e.createdAt,
       });
     }
@@ -63,7 +76,7 @@ export const TodayList = memo(function TodayList({
         emoji: t.emoji,
         memo: s.memo,
         amount: s.amountMinor,
-        repeating: true,
+        frequency: s.frequency,
         at: s.updatedAt,
       });
     }
@@ -95,26 +108,33 @@ export const TodayList = memo(function TodayList({
         <ul className="today__list" data-testid="today-list">
           {rows.map((r) => (
             <li key={r.id} className={`today-row${r.at > shownAt ? ' today-row--new' : ''}`}>
-              <span className="today-row__well" aria-hidden="true">
-                {r.emoji ?? ''}
-              </span>
-              <span className="today-row__text">
-                <span className="today-row__name">
-                  {r.name}
-                  {r.repeating && (
-                    <>
-                      {' '}
-                      <span aria-hidden="true">↻</span>
-                      <span className="sr-only">repeating</span>
-                    </>
-                  )}
+              <button
+                type="button"
+                className="today-row__btn"
+                aria-label={`${r.name}${r.frequency ? `, repeating ${r.frequency}` : ''}, ${r.kind === 'income' ? 'income ' : ''}${formatMoney(r.amount, symbol)}${r.memo ? `, note: ${r.memo}` : ''}`}
+                onClick={() => openEdit({ type: r.frequency ? 'series' : 'entry', id: r.id })}
+              >
+                <span className="today-row__well" aria-hidden="true">
+                  {r.emoji ?? ''}
                 </span>
-                {r.memo && <span className="today-row__memo">{r.memo}</span>}
-              </span>
-              <span className={`today-row__amount amount--${r.kind}`}>
-                {r.kind === 'income' ? '+' : '−'}
-                {formatMoney(r.amount, symbol)}
-              </span>
+                <span className="today-row__text">
+                  <span className="today-row__name">
+                    {r.name}
+                    {r.frequency && (
+                      <>
+                        {' '}
+                        <span aria-hidden="true">↻</span>
+                        <span className="sr-only">repeating</span>
+                      </>
+                    )}
+                  </span>
+                  {r.memo && <span className="today-row__memo">{r.memo}</span>}
+                </span>
+                <span className={`today-row__amount amount--${r.kind}`}>
+                  {r.kind === 'income' ? '+' : '−'}
+                  {formatMoney(r.amount, symbol)}
+                </span>
+              </button>
             </li>
           ))}
         </ul>

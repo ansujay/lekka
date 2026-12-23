@@ -22,9 +22,29 @@ export interface Averages {
   readonly byTag: readonly TagAverage[];
 }
 
+// One result per (index, period type), kept while `today` stays in the same
+// period (R15). The result depends on `today` only through the current
+// period's key, and an index is immutable, so the cached value is exactly
+// what a fresh call would compute: the function stays pure for its callers.
+// The once-a-minute tick therefore recomputes projections only.
+const cache = new WeakMap<DatasetIndex, Map<PeriodType, { readonly key: string; readonly value: Averages }>>();
+
 /** Averages for a period type as of `today`. */
 export function averages(ix: DatasetIndex, type: PeriodType, today: LocalDate): Averages {
   const current = periodContaining(type, today);
+  let byType = cache.get(ix);
+  if (!byType) {
+    byType = new Map();
+    cache.set(ix, byType);
+  }
+  const hit = byType.get(type);
+  if (hit && hit.key === current.key) return hit.value;
+  const value = computeAverages(ix, type, current);
+  byType.set(type, { key: current.key, value });
+  return value;
+}
+
+function computeAverages(ix: DatasetIndex, type: PeriodType, current: Period): Averages {
   const none: Averages = { type, count: 0, first: null, last: null, figures: null, byTag: [] };
   if (ix.earliestDate === null) return none;
   const first = periodContaining(type, ix.earliestDate);
