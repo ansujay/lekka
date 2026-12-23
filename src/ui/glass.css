@@ -1,0 +1,49 @@
+/* The one shared translucent material. Tune it here and in the --glass-*
+   tokens only. Used by: tab bar, compact nav bar, Undo banner, popovers.
+   Never on scrolling content or large areas (performance, BRIEF 13).
+
+   Blur and saturation are literal values, not var(): from Safari 18.2
+   -webkit-backdrop-filter ignores custom properties. They are repeated per
+   theme below; keep the light and dark pairs in step with docs/design.md. */
+
+.glass {
+  background: var(--glass-solid);
+  border: 0.5px solid var(--glass-hairline);
+  box-shadow: inset 0 0.5px 0 var(--glass-edge), var(--glass-shadow);
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .glass {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .glass {
+      -webkit-backdrop-filter: blur(26px) saturate(150%);
+      backdrop-filter: blur(26px) saturate(150%);
+    }
+  }
+
+  :root[data-theme="dark"] .glass {
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+    backdrop-filter: blur(26px) saturate(150%);
+  }
+}
+
+/* Opaque fallback: user asked for less transparency or more contrast.
+   !important so it beats the theme selectors above. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass {
+    background: var(--glass-solid) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* Flat variant for the compact nav bar: no shadow, bottom hairline only. */
+.glass--flat {
+  box-shadow: none;
+  border-width: 0 0 0.5px;
+}

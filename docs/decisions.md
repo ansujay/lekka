@@ -1,0 +1,64 @@
+# Decisions
+
+Clarifications to [BRIEF.md](../BRIEF.md) agreed with the owner on 2026-12-23.
+They are settled: do not change them without asking the owner.
+
+1. **Fortnights (2W).** Fortnights are fixed pairs of Monday-start weeks
+   counted from the first Monday of the year. A year with 53 Monday-weeks ends
+   with a one-week stub fortnight. Shares are pro-rated by its days
+   (7/14 of a fortnight). Days before the first Monday of a year (for example
+   1–3 Jan 2027) belong to the previous year's last fortnight.
+2. **Shares use a fixed 365.** Shares use exactly the formula in the brief
+   (§6.2). Leap days are not special-cased. Daily shares over a month need
+   not add up to the exact monthly amount.
+3. **Averages.**
+   - An average covers every complete period of the type, starting with the
+     period that holds the earliest record across all data. That first,
+     partial period is included.
+   - Per-tag averages use the same starting period.
+   - With no complete previous period:
+     - The comparison sentence is hidden.
+     - The direction arrow is neutral.
+     - The projection equals the actual figure (the variable average is
+       treated as 0).
+4. **Future-dated one-offs.** One-offs dated later in the current period
+   count in "spending so far" and "income so far".
+5. **Budget card.** The headline is the actual under/over figure, and the
+   Transactions header always equals it. The sentence gives the projection.
+   The icon shows the direction against the average.
+6. **History search.** Card totals follow the search: they total only the
+   entries that match.
+7. **Import grouping.** Candidate rows are grouped by amount rounded to the
+   paisa, not by the exact amount string. Exported spread amounts are not
+   exact multiples (for example 41.5833789… is not 499/12).
+8. **Import savings split.** The review screen offers an optional savings %
+   per active income series. It defaults to 0 and can be skipped. One-off
+   incomes get no field.
+9. **Import tolerance.** Imported monthly totals may differ from the old app
+   by up to ±₹1 because of rounding. Y view counts yearly items on their
+   start anniversaries, which may differ from the old app in partial years.
+10. **Merge.**
+    - Records merge last-write-wins on `updatedAt`.
+    - On equal `updatedAt`, a deleted record wins; otherwise the
+      lexicographically higher serialised record wins, which is
+      deterministic.
+    - Settings are per device: Merge leaves them alone, and only Replace
+      restores them.
+11. **Start fresh** seeds these tags, in this order, with emoji from the
+    common-names table.
+    - Expense: Food, Groceries, Home, Travel, Transport, Gift, Education,
+      Family, Clothes, Entertainment, Utilities, Tax, Insurance, Investment,
+      Health, EMI, Miscellaneous.
+    - Income: Salary, Bonus, Gift.
+12. **Navigation is never remembered.** A cold start always opens
+    Transactions in expense mode. Resuming an app that is still loaded keeps
+    whatever it was showing.
+13. **Snapshots.**
+    - Daily snapshots: one per day on which data changed, keeping the last 30.
+    - Pre-import, pre-restore and pre-migration snapshots are kept
+      separately: the last 10, which do not count toward the 30.
+    - Settings lists both kinds.
+14. **Derived money.** Stored amounts are integer paise. Derived figures
+    (shares, averages, projections) are carried at full precision as numbers
+    of paise and rounded only for display, as the brief's "keep full
+    precision" requires.

@@ -1,0 +1,249 @@
+/* Lekka design tokens. Spec: docs/design.md. Light is the default; dark
+   follows the system unless <html data-theme="light|dark"> overrides it. */
+
+:root {
+  color-scheme: light;
+
+  /* Colour: surfaces */
+  --bg: #f2f2f6;            /* grouped page background */
+  --surface: #ffffff;       /* cards, grouped rows, keys, chips */
+  --surface-2: #e9e9ee;     /* fills inside surfaces, pressed keys */
+  --sheet: #ffffff;
+  --scrim: rgb(0 0 0 / 0.22);
+
+  /* Colour: labels */
+  --label-1: #0e0e12;
+  --label-2: #55555f;
+  --label-3: #65656f;       /* never on --surface-2 below 15px */
+  --label-4: rgb(60 60 70 / 0.3); /* disabled glyphs only, not text */
+
+  /* Colour: lines and fills */
+  --separator: rgb(60 60 70 / 0.2);
+  --separator-strong: rgb(60 60 70 / 0.36);
+  --fill: rgb(118 118 128 / 0.12);         /* segmented track, round buttons */
+  --fill-selected: rgb(118 118 128 / 0.16); /* tab bar active pill */
+
+  /* Colour: accent (single) */
+  --accent: #4646d2;
+  --accent-pressed: #3838b4;
+  --accent-tint: #e5e5f9;
+  --on-accent: #ffffff;
+  --focus-ring: #4646d2;
+
+  /* Colour: semantics (always paired with a sign, word or icon) */
+  --expense: #c2352a;
+  --expense-tint: #f9ebea;
+  --income: #167645;
+  --income-tint: #e8f1ec;
+  --under: var(--income);
+  --under-tint: var(--income-tint);
+  --over: var(--expense);
+  --over-tint: var(--expense-tint);
+  --projection-alpha: 0.38; /* lighter tip of current-period bars */
+
+  /* Glass (see glass.css; blur/saturate are literals there, not tokens) */
+  --glass-bg: rgb(250 250 252 / 0.78);
+  --glass-solid: #f9f9fb;
+  --glass-edge: rgb(255 255 255 / 0.7);
+  --glass-hairline: rgb(0 0 0 / 0.08);
+  --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.06);
+
+  /* Elevation */
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-key: 0 1px 0 rgb(0 0 0 / 0.1);
+  --shadow-3: 0 18px 48px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.08);
+
+  /* Type (1rem follows Dynamic Type on iOS, browser size elsewhere) */
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-rounded: ui-rounded, var(--font-sans);
+  --fs-large-title: 2rem;   /* 34/17 */
+  --fs-title-1: 1.65rem;    /* 28 */
+  --fs-title-2: 1.3rem;     /* 22 */
+  --fs-title-3: 1.18rem;    /* 20 */
+  --fs-body: 1rem;          /* 17 */
+  --fs-callout: 0.94rem;    /* 16 */
+  --fs-subhead: 0.88rem;    /* 15 */
+  --fs-footnote: 0.76rem;   /* 13 */
+  --fs-caption: 0.7rem;     /* 12 */
+  --fs-input: max(16px, 1rem);
+  --lh-tight: 1.2;
+  --lh-body: 1.35;
+
+  /* Spacing (px: layout must not grow with text size) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --gutter: 16px;
+
+  /* Radii */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;   /* keys, emoji wells */
+  --r-lg: 20px;   /* cards, grouped lists */
+  --r-xl: 24px;   /* amount tile */
+  --r-sheet: 36px;
+  --r-full: 999px;
+
+  /* Sizes */
+  --hit: 44px;
+  --tab-h: 62px;
+  --tab-h-compact: 48px;
+  --tab-inset: max(16px, calc(env(safe-area-inset-left, 0px) + 12px));
+  --tab-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 10px));
+  --tab-clear: calc(var(--tab-h) + var(--tab-bottom) + 16px);
+  --nav-h: 44px;
+  --sidebar-w: 248px;
+  --key-h: 64px;
+  --key-gap: 8px;
+  --chip-h: 40px;
+  --chip-gap: 8px;
+  --tile-h: 112px;
+  --tile-num: 56px;
+  --memo-h: 44px;
+
+  /* Safe areas */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+
+  /* Motion */
+  --dur-press: 80ms;
+  --dur-fast: 160ms;
+  --dur-base: 240ms;
+  --dur-slow: 360ms;
+  --dur-fade: 160ms; /* opacity-only; survives reduced motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);    /* small overshoot */
+  --ease-spring-soft: cubic-bezier(0.25, 1.1, 0.5, 1); /* sheets, pills */
+}
+
+/* Compact phones (iPhone SE / mini class heights) */
+@media (max-height: 700px) {
+  :root {
+    --key-h: 52px;
+    --key-gap: 6px;
+    --chip-h: 36px;
+    --chip-gap: 6px;
+    --tile-h: 88px;
+    --tile-num: 46px;
+    --memo-h: 40px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0a0a0c;
+    --surface: #1c1c1f;
+    --surface-2: #2a2a2e;
+    --sheet: #1c1c1f;
+    --scrim: rgb(0 0 0 / 0.5);
+    --label-1: #f4f4f6;
+    --label-2: #a6a6b0;
+    --label-3: #94949e;
+    --label-4: rgb(235 235 245 / 0.25);
+    --separator: rgb(255 255 255 / 0.14);
+    --separator-strong: rgb(255 255 255 / 0.26);
+    --fill: rgb(118 118 128 / 0.24);
+    --fill-selected: rgb(255 255 255 / 0.12);
+    --accent: #a0a0ff;
+    --accent-pressed: #8686f0;
+    --accent-tint: #393950;
+    --on-accent: #0e0e12;
+    --focus-ring: #a0a0ff;
+    --expense: #ff7d6e;
+    --expense-tint: #402c2c;
+    --income: #3fd68c;
+    --income-tint: #223a30;
+    --projection-alpha: 0.45;
+    --glass-bg: rgb(36 36 40 / 0.72);
+    --glass-solid: #242428;
+    --glass-edge: rgb(255 255 255 / 0.1);
+    --glass-hairline: rgb(0 0 0 / 0.4);
+    --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.3);
+    --shadow-1: none;
+    --shadow-key: none;
+    --shadow-3: 0 18px 48px rgb(0 0 0 / 0.6);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0a0c;
+  --surface: #1c1c1f;
+  --surface-2: #2a2a2e;
+  --sheet: #1c1c1f;
+  --scrim: rgb(0 0 0 / 0.5);
+  --label-1: #f4f4f6;
+  --label-2: #a6a6b0;
+  --label-3: #94949e;
+  --label-4: rgb(235 235 245 / 0.25);
+  --separator: rgb(255 255 255 / 0.14);
+  --separator-strong: rgb(255 255 255 / 0.26);
+  --fill: rgb(118 118 128 / 0.24);
+  --fill-selected: rgb(255 255 255 / 0.12);
+  --accent: #a0a0ff;
+  --accent-pressed: #8686f0;
+  --accent-tint: #393950;
+  --on-accent: #0e0e12;
+  --focus-ring: #a0a0ff;
+  --expense: #ff7d6e;
+  --expense-tint: #402c2c;
+  --income: #3fd68c;
+  --income-tint: #223a30;
+  --projection-alpha: 0.45;
+  --glass-bg: rgb(36 36 40 / 0.72);
+  --glass-solid: #242428;
+  --glass-edge: rgb(255 255 255 / 0.1);
+  --glass-hairline: rgb(0 0 0 / 0.4);
+  --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.3);
+  --shadow-1: none;
+  --shadow-key: none;
+  --shadow-3: 0 18px 48px rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-contrast: more) {
+  /* Tripled :root out-ranks the theme selectors above. */
+  :root:root:root {
+    --separator: var(--separator-strong);
+    --label-3: var(--label-2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-press: 1ms;
+    --dur-fast: 1ms;
+    --dur-base: 1ms;
+    --dur-slow: 1ms;
+    --ease-spring: linear;
+    --ease-spring-soft: linear;
+  }
+}
+
+/* Base: system font, Dynamic Type on iOS only (macOS's body size is 13px). */
+html {
+  font-family: var(--font-sans);
+  font-size: 100%;
+  line-height: var(--lh-body);
+  color: var(--label-1);
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
+  html {
+    font: -apple-system-body;
+    font-family: var(--font-sans);
+  }
+}

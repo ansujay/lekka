@@ -1,0 +1,609 @@
+# Lekka design spec
+
+What developers build the UI from. Tokens live in
+[`src/ui/tokens.css`](../src/ui/tokens.css) and the one shared material in
+[`src/ui/glass.css`](../src/ui/glass.css). Use the tokens; do not hard-code a
+colour, radius, duration or font size in a component. If a value is missing,
+add a token and note it here.
+
+Lekka has its own look. Nothing here comes from the old app's branding,
+colours or artwork.
+
+## 1. Principles
+
+1. **The entry screen comes first.** Amount and one tag tap. Anything that
+   slows, moves or covers the keypad and the tags is wrong, however nice it
+   looks.
+2. **Quiet chrome, loud numbers.** Neutral surfaces, one accent, and the money
+   set large in rounded tabular figures. Colour is for meaning (expense,
+   income, under, over), not decoration.
+3. **Native-adjacent, not imitation.** Floating glass tab bar, large titles,
+   inset grouped lists, capsule buttons, sheets with detents. These are the
+   current iOS and macOS patterns. We do not copy system artwork.
+4. **Never colour alone.** Every semantic colour comes with a sign (+ / −), a
+   word (under / over, Expense / Income) or an icon shape (arrow direction).
+5. **Physical, brief motion.** Things move from where they came from, settle
+   with a slight spring, and finish in under 400 ms. Under reduced motion they
+   fade.
+
+## 2. Colour
+
+One accent: **indigo**. Semantics: **vermilion** for expense and over budget,
+**green** for income and under budget. Values are in `tokens.css`.
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--bg` | `#F2F2F6` | `#0A0A0C` | Page background (grouped) |
+| `--surface` | `#FFFFFF` | `#1C1C1F` | Cards, list groups, keys, chips, sheets |
+| `--surface-2` | `#E9E9EE` | `#2A2A2E` | Fills inside a surface, pressed keys, emoji wells |
+| `--label-1` | `#0E0E12` | `#F4F4F6` | Primary text, amounts |
+| `--label-2` | `#55555F` | `#A6A6B0` | Secondary text, memos, captions |
+| `--label-3` | `#65656F` | `#94949E` | Tertiary: placeholders, hints, dashed chip outline |
+| `--label-4` | 30% grey | 25% grey | Disabled glyphs only, never text a user must read |
+| `--separator` | `rgb(60 60 70 / .2)` | `rgb(255 255 255 / .14)` | Hairlines (0.5px on 2x+ screens, else 1px) |
+| `--fill` | `rgb(118 118 128 / .12)` | `rgb(118 118 128 / .24)` | Segmented track, round icon buttons |
+| `--accent` | `#4646D2` | `#A0A0FF` | Links, selected state, primary button, focus ring |
+| `--accent-tint` | `#E5E5F9` | `#393950` | Secondary button, selected chip fill |
+| `--on-accent` | `#FFFFFF` | `#0E0E12` | Text on an accent fill (dark text in dark mode) |
+| `--expense` | `#C2352A` | `#FF7D6E` | Expense amounts, expense tile numeral |
+| `--expense-tint` | `#F9EBEA` | `#402C2C` | Expense tile background |
+| `--income` | `#167645` | `#3FD68C` | Income amounts, income tile numeral |
+| `--income-tint` | `#E8F1EC` | `#223A30` | Income tile background |
+| `--under` / `--over` | = income / = expense | same | Budget figures and Budget chart bars |
+
+Non-colour cue for each semantic:
+
+| Meaning | Cue besides colour |
+| --- | --- |
+| Expense | Amount prefixed `−` in lists; tile labelled "Expense" with a minus glyph |
+| Income | Amount prefixed `+`; tile labelled "Income" with a plus glyph |
+| Under budget | The word "under"; Budget chart bar above the zero line |
+| Over budget | The word "over"; Budget chart bar below the zero line |
+| Above / below average | Arrow icon pointing up / down; flat dash when neutral |
+| Projection | Lighter bar tip **plus** a 1px dashed top edge on the tip |
+| Repeating | `↻` glyph after the tag name, with visually hidden text "repeating" |
+
+Theme: `:root` holds light values. Dark values apply under
+`prefers-color-scheme: dark` unless `<html data-theme="light">`, and always
+under `<html data-theme="dark">`. Settings → Theme writes `data-theme`
+(removed for System). Also set `<meta name="theme-color">` per scheme to
+`--bg`, and `apple-mobile-web-app-status-bar-style` to `black-translucent` so
+content runs under the status bar (pad with `--safe-t`).
+
+### 2.1 Contrast (WCAG 2.x, computed)
+
+Target: AA, 4.5:1 for all text including small labels, 3:1 for non-text
+indicators. Computed ratios:
+
+| Text on | Light `--bg` | Light `--surface` | Light `--surface-2` | Dark `--bg` | Dark `--surface` | Dark `--surface-2` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `--label-1` | 17.3 | 19.3 | 15.9 | 18.0 | 15.5 | 13.0 |
+| `--label-2` | 6.6 | 7.4 | 6.1 | 8.2 | 7.1 | 5.9 |
+| `--label-3` | 5.2 | 5.8 | 4.8 | 6.6 | 5.7 | 4.8 |
+| `--accent` | 6.1 | 6.9 | 5.7 | 8.5 | 7.3 | 6.1 |
+| `--expense` | 4.9 | 5.5 | 4.5 | 7.9 | 6.8 | 5.7 |
+| `--income` | 5.1 | 5.7 | 4.7 | 10.6 | 9.1 | 7.6 |
+
+| Other pairs | Light | Dark |
+| --- | --- | --- |
+| `--on-accent` on `--accent` | 6.9 | 8.2 |
+| `--accent` on `--accent-tint` | 5.5 | 4.8 |
+| `--expense` on `--expense-tint` (tile) | 4.7 | 5.2 |
+| `--income` on `--income-tint` (tile) | 4.9 | 6.5 |
+| `--label-2` on expense / income tint | 6.4 / 6.4 | 5.4 / 5.1 |
+| Focus ring (`--accent`) vs `--bg` | 6.1 | 8.5 |
+| `--label-2` on glass over `--bg` | 7.0 | 7.0 |
+
+Notes:
+
+- Light `--expense` on `--surface-2` is 4.5, the minimum: do not put expense
+  text on `--surface-2` at small sizes.
+- Light keys and chips (`--surface` on `--bg`) are only 1.1:1 as shapes; they
+  carry a hairline or `--shadow-key`, and their labels pass. This matches the
+  system keyboard.
+- Glass is tuned for the usual case (the page background under it). With a
+  dark object directly beneath light glass, `--label-2` drops to about 4.2.
+  Inactive tab labels are therefore 500 weight, and `prefers-contrast: more`
+  makes glass opaque.
+- `prefers-contrast: more` also swaps separators to `--separator-strong` and
+  `--label-3` to `--label-2`.
+
+## 3. Type
+
+System stack (`--font-sans`: `-apple-system`, `system-ui`, …). Amounts and
+keypad digits use `--font-rounded` (`ui-rounded`, which is SF Pro Rounded on
+Apple devices, falling back to the system font). All amounts use
+`font-variant-numeric: tabular-nums`.
+
+**Dynamic Type.** On iOS only, `html` takes `font: -apple-system-body`, so
+`1rem` is the user's body size (17px at the default setting). Elsewhere `1rem`
+is the browser size (16px). macOS is excluded because its body size is 13px
+(the `@supports … (-webkit-touch-callout: none)` test in `tokens.css`). All
+text sizes are in rem. Fixed-height controls on the entry screen cap their
+text with `min()` so larger text never moves the keypad (section 8.5).
+
+| Token | rem | at 17px | Weight | Use |
+| --- | --- | --- | --- | --- |
+| `--fs-large-title` | 2 | 34 | 700 | Large screen titles |
+| `--fs-title-1` | 1.65 | 28 | 700 | Wide-screen titles, Insights headlines on wide |
+| `--fs-title-2` | 1.3 | 22 | 600 | Card headline figures |
+| `--fs-title-3` | 1.18 | 20 | 600 | History card titles, sidebar app name |
+| `--fs-body` | 1 | 17 | 400 (600 for headline) | Rows, buttons, collapsed title |
+| `--fs-callout` | 0.94 | 16 | 400 | Insight sentences on wide |
+| `--fs-subhead` | 0.88 | 15 | 400 / 500 | Memos, chip labels, Transactions header |
+| `--fs-footnote` | 0.76 | 13 | 400 / 600 | Date dividers, captions, tile label, segments |
+| `--fs-caption` | 0.7 | 12 | 500 | Chart labels, tab labels (capped at 12px) |
+| `--fs-input` | max(16px, 1rem) | | | Every `<input>`: never below 16px (iOS zoom) |
+
+Line height: `--lh-body` 1.35, `--lh-tight` 1.2 for titles and figures.
+
+## 4. Spacing, radii, elevation
+
+Spacing is a 4px scale in px (layout must not grow with text size):
+`--sp-1` 4, `--sp-2` 8, `--sp-3` 12, `--sp-4` 16, `--sp-5` 20, `--sp-6` 24,
+`--sp-8` 32, `--sp-10` 40. Page gutter `--gutter` 16px plus the safe-area
+inset on that side. Between cards 12px; inside cards 16px.
+
+Radii: `--r-xs` 6 (chart bubbles, skeletons), `--r-sm` 10 (sidebar items,
+memo), `--r-md` 14 (keys, popovers, split boxes), `--r-lg` 20 (cards, grouped
+lists, dialog), `--r-xl` 24 (amount tile), `--r-sheet` 36 (sheet at half
+detent), `--r-full` (chips, buttons, tab bar, segmented control). Nested
+shapes are concentric: inner radius = outer radius − padding.
+
+Elevation, light theme (dark relies on surface lightness; shadows are
+removed except under glass and dialogs):
+
+- Level 0: page (`--bg`).
+- Level 1: cards and lists, `--surface` + `--shadow-1` (barely there).
+- Keys: `--surface` + `--shadow-key` (1px bottom edge, like a key cap).
+- Level 2: glass (tab bar, nav bar, banner, popovers), `--glass-shadow`.
+- Level 3: sheets and dialogs, `--shadow-3` over `--scrim`.
+
+## 5. Glass material
+
+One class, `.glass`, in `glass.css`. Colours come from the `--glass-*`
+tokens; blur and saturation are **literal values in `glass.css`**, repeated
+under the dark-theme selectors, because from Safari 18.2
+`-webkit-backdrop-filter` ignores custom properties. Always write both
+`backdrop-filter` and `-webkit-backdrop-filter` with the same literal value.
+
+| | Light | Dark |
+| --- | --- | --- |
+| Tint (`--glass-bg`) | `rgb(250 250 252 / .78)` | `rgb(36 36 40 / .72)` |
+| Blur (literal) | 22px | 26px |
+| Saturate (literal) | 180% | 150% |
+| Inner top edge (`--glass-edge`) | `rgb(255 255 255 / .7)` 0.5px | `rgb(255 255 255 / .1)` |
+| Hairline (`--glass-hairline`) | `rgb(0 0 0 / .08)` | `rgb(0 0 0 / .4)` |
+| Opaque fallback (`--glass-solid`) | `#F9F9FB` | `#242428` |
+
+- The opaque fallback is the default; the blur is added only inside
+  `@supports (backdrop-filter)`.
+- `prefers-reduced-transparency: reduce` and `prefers-contrast: more` force
+  the opaque fallback.
+- Use glass only on small floating chrome: tab bar, compact nav bar, Undo
+  banner, popovers. Not on sheets, cards or the sidebar. If scrolling under
+  the tab bar drops frames on a device (BRIEF §13), lower the blur to 16px
+  in `glass.css` before anything else.
+- `.glass--flat` removes the shadow and keeps only a bottom hairline (for
+  the compact nav bar).
+
+## 6. Motion
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--dur-press` | 80ms | Key and chip press-in |
+| `--dur-fast` | 160ms | Release, label fades, tab bar compacting, exits |
+| `--dur-base` | 240ms | Tile reset, card expand, banner in |
+| `--dur-slow` | 360ms | Sheet and dialog open, tab pill slide |
+| `--dur-fade` | 160ms | Opacity-only fades; kept under reduced motion |
+| `--ease-out` | `cubic-bezier(.22,1,.36,1)` | Entrances |
+| `--ease-in` | `cubic-bezier(.4,0,1,1)` | Exits |
+| `--ease-in-out` | `cubic-bezier(.65,0,.35,1)` | Crossfades, colour changes |
+| `--ease-spring` | `cubic-bezier(.34,1.3,.64,1)` | Small overshoot: chip select, tile digits, banner |
+| `--ease-spring-soft` | `cubic-bezier(.25,1.1,.5,1)` | Sheets snapping, tab pill, segmented thumb |
+
+Rules:
+
+- Animate `transform` and `opacity` only (the tab bar height change is the
+  one exception; it is fixed-position and affects nothing else).
+- Exits are faster than entrances (`--dur-fast` + `--ease-in`).
+- Drag-driven motion (sheets, chart scrub) follows the finger 1:1 and only
+  animates on release, with the release velocity deciding the target.
+- **Reduced motion**: the tokens collapse `--dur-press/fast/base/slow` to 1ms
+  and springs to linear. Components that move something (sheet slide, tile
+  digits, banner) must switch to a `--dur-fade` crossfade under
+  `prefers-reduced-motion: reduce`. Nothing bounces or slides.
+- Never animate on first paint of the Transactions screen.
+- No haptics: iOS Safari has no vibration API, so none are specified
+  (including chart scrubbing).
+
+## 7. Layout and breakpoints
+
+- **Phone** (default): one column, floating tab bar.
+- **Wide**: `@media (min-width: 900px) and (min-height: 500px)`. Sidebar
+  replaces the tab bar. 900px keeps narrow windows on the phone layout, and
+  the height test keeps a landscape phone (up to 932 × 430) off the sidebar.
+  Media queries cannot read custom properties, so repeat this literal.
+- **Compact height**: `@media (max-height: 700px)` swaps the entry tokens
+  (`--key-h`, `--chip-h`, `--tile-h`, `--tile-num`, `--memo-h`, gaps) to
+  their small values. Already in `tokens.css`.
+- Manifest `"orientation": "portrait"`. Landscape phone is not designed for;
+  it stays usable (content scrolls), nothing more.
+- Content width on wide: lists and Insights max 720px centred; Settings
+  640px; Transactions per section 8.14.
+
+## 8. Components
+
+Dimensions are CSS px (= iOS points).
+
+### 8.1 Floating tab bar (phone)
+
+- **`position: fixed`** (never `sticky`: iOS 26 mispositions sticky bars),
+  `bottom: var(--tab-bottom)` = max(12px, safe-area bottom − 10px) (24px on
+  a 34px-inset iPhone, clearing the home indicator), `left`/`right:
+  var(--tab-inset)` = max(16px, safe-left + 12px). Max width 480px, centred.
+- Height `--tab-h` 62px, radius `--r-full`, `.glass`.
+- Four equal tabs, in order: Transactions, Insights, History, Settings. Each
+  tab is a button the full height of the bar (about 88px wide on a 393px
+  phone). Icon 24px above label (`--fs-caption` capped
+  `min(0.7rem, 12px)`), 2px gap.
+- Inactive: icon and label `--label-2`, label 500. Active: icon (filled
+  variant) and label `--accent`, label 600, plus a pill behind the tab:
+  inset 4px from the bar, radius full, `--fill-selected`. The pill slides
+  between tabs (translateX, `--dur-slow`, `--ease-spring-soft`).
+- **Compact on scroll**: on screens that scroll (Insights, History,
+  Settings), scrolling down more than 8px sets compact: height
+  `--tab-h-compact` 48px, labels fade out (`--dur-fast`), icons stay.
+  Scrolling up 8px, reaching the top, or reaching the end restores it.
+  Transactions never scrolls, so its bar is always full. Scroll containers
+  keep `padding-bottom: var(--tab-clear)` so nothing reflows.
+- Semantics: `<nav aria-label="Main">`, `aria-current="page"` on the active
+  tab; labels stay in the accessibility tree when visually hidden.
+- Icons (inline SVG, 24×24 viewBox, `stroke="currentColor"`, width 1.75,
+  round caps and joins; active variants fill the main shape):
+  - **Transactions**: circle r=9 at the centre with a plus inside (lines
+    8–16 both ways). Active: filled circle, plus knocked out.
+  - **Insights**: three vertical rounded bars of rising height (centres
+    x = 6, 12, 18; heights 6, 11, 16; width 3.5, radius 1.75) standing on
+    y = 20. Active: filled bars.
+  - **History**: clock face (circle r=9) with hands to 12 and 4 o'clock, the
+    circle broken at 9 o'clock by a small counter-clockwise arrowhead.
+    Active: filled face, hands knocked out.
+  - **Settings**: three horizontal lines (y = 6, 12, 18, x 4–20) each with a
+    round knob r=2.5 at x = 8, 16, 11 (a slider stack: simpler and crisper
+    than a gear at 24px). Active: knobs filled.
+
+### 8.2 Sidebar (wide)
+
+- Fixed left column `--sidebar-w` 248px, full height, `--bg` with a right
+  hairline.
+- Top: "Lekka" `--fs-title-3` 700 at 16px padding; in a standalone macOS
+  window start 52px from the top to clear the window controls.
+- Items: 36px tall (pointer input), 8px side margin, radius `--r-sm`, icon
+  20px + label `--fs-body`. Hover `--fill`. Selected: `--accent-tint` fill,
+  `--accent` icon and label. Keyboard: arrows move, Enter activates; ⌘1–⌘4
+  jump to the four destinations.
+
+### 8.3 Large title and collapsed title
+
+- Screens other than Transactions open with a large title:
+  `--fs-large-title` 700, `--lh-tight`, left aligned at the gutter, in the
+  row below a 44px action row (`--safe-t` + 44px); 8px below it. Trailing
+  actions (round buttons, 36px visual / 44px hit) sit right aligned in the
+  action row.
+- On scroll, the large title scrolls away with the content (no resizing). A
+  fixed compact bar (`--nav-h` 44px + `--safe-t`) sits on top: transparent
+  at rest; once the large title passes under it (IntersectionObserver on a
+  sentinel), the bar becomes `.glass.glass--flat` and an inline title
+  (`--fs-body` 600, centred) fades in over `--dur-fade`.
+- Wide: no compact bar; title `--fs-title-1` 700 in a 52px header row.
+
+### 8.4 Bottom sheet (phone) and dialog (wide)
+
+Sheet:
+
+- Background `--sheet` (opaque, for readability; grouped content inside uses
+  `--bg` body with `--surface` groups), `--shadow-3`, over `--scrim`.
+- **Half detent**: height 50% of the viewport (min 360px), inset 8px from the
+  sides and bottom, all corners `--r-sheet` 36px.
+- **Full detent**: top at `--safe-t` + 10px, side and bottom insets 0, top
+  corners 16px. Content pads `--safe-b` at the bottom.
+- **Grabber**: 36×5px, radius 3, `--label-3` at 50% opacity, centred, 6px
+  from the top. The 44px strip around it is a drag handle; so is any
+  downward drag that starts while the content is scrolled to the top.
+- **Header row**: 52px: leading Close / Cancel (Plain button), centred title
+  `--fs-body` 600, trailing Save / Done (Plain, 600). The ⋯ sheet has only
+  a trailing Done.
+- **Drag**: follows the finger 1:1; past the full detent it rubber-bands at
+  0.3×. On release: downward velocity over 800px/s, or more than 40% of its
+  height below the lowest detent, dismisses; otherwise it snaps to the
+  nearest detent (`--dur-slow`, `--ease-spring-soft`). Dismiss uses
+  `--dur-base` `--ease-in`. A dirty form asks before discarding (BRIEF
+  §7.5) and snaps back if kept.
+- Open: slides up (`--dur-slow`, `--ease-spring-soft`), scrim fades in.
+  Reduced motion: both fade.
+- Initial detent: ⋯ sheet half; Tags and Edit Transaction full.
+- `role="dialog"`, `aria-modal="true"`, labelled by its title; focus moves
+  in on open, is trapped, and returns to the trigger on close; Escape
+  closes.
+
+Dialog (wide): centred, width min(560px, 100vw − 48px), max-height 80vh
+(content scrolls inside), radius `--r-lg`, `--shadow-3` over `--scrim`, same
+header row, no grabber. Opens from scale .96 + opacity 0 over `--dur-base`
+`--ease-out`.
+
+Popovers (History filter menu, Repeat choices, tag picker on wide): `.glass`,
+radius `--r-md`, min-width 220px, rows 44px, anchored to the trigger, fade +
+scale .96 from the anchor over `--dur-fast`.
+
+### 8.5 Transactions screen (phone)
+
+Fixed layout, `height: 100dvh`, no page scrolling, nothing positioned by
+content that loads late. Top to bottom:
+
+1. **Header** (44px, at `--safe-t`): sentence left, ⋯ button right.
+2. **Spacer** (flex: 1): absorbs spare height, so everything below is
+   anchored to the bottom.
+3. **Amount tile** (`--tile-h`).
+4. 8px, **Memo** (`--memo-h`).
+5. 12px, **Chip rows** (2 × `--chip-h` + `--chip-gap`). Income mode shows one
+   row and keeps the second row's height empty, so the keypad stays put.
+6. 12px, **Keypad** (4 × `--key-h` + 3 × `--key-gap`).
+7. 12px, **Tab bar** (`--tab-h`), at `--tab-bottom`.
+
+Vertical budget (y in px from the top of the screen):
+
+| Element | iPhone 15/16, 393×852 (insets 59 / 34) | iPhone SE, 375×667 (insets 20 / 0) |
+| --- | --- | --- |
+| Status bar / safe top | 0–59 | 0–20 |
+| Header 44 | 59–103 | 20–64 |
+| Spacer | 103–198 (95) | 64–117 (53) |
+| Amount tile | 198–310 (112) | 117–205 (88) |
+| Gap | 8 | 8 |
+| Memo | 318–362 (44) | 213–253 (40) |
+| Gap | 12 | 12 |
+| Chip row 1 / row 2 | 374–414 / 422–462 (40, gap 8) | 265–301 / 307–343 (36, gap 6) |
+| Gap | 12 | 12 |
+| Keypad | 474–754 (4 × 64 + 3 × 8) | 355–581 (4 × 52 + 3 × 6) |
+| Gap | 12 | 12 |
+| Tab bar | 766–828 (62) | 593–655 (62) |
+| Below bar | 24 (home indicator) | 12 |
+
+The chip rows and keypad sit in the lower 56% of the screen, the
+comfortable one-thumb zone; the tile is a short stretch. Only the header and
+⋯ are at the top. The spacer is the only flexible part, so another screen
+height changes only it, and nothing moves after first paint.
+
+**Header.** `--fs-subhead` 500, `--label-2`, one line, ellipsis. The figure is
+`--label-1` tabular, and the word "under" / "over" is in `--under` / `--over`
+("**₹12,340** under budget this month"). Until the figure is ready, a
+skeleton of the same box (`--fill`, radius `--r-xs`, 1em × 14ch) holds the
+place; the swap is opacity only. ⋯ button: 36px circle `--fill`, glyph
+`--label-1`, 44px hit area, `aria-label="Date and repeat"`.
+
+**Amount tile.** Inset at the gutter, height `--tile-h`, radius `--r-xl`. The
+whole tile is a button: `aria-label="Expense, ₹280. Switch to income"`.
+
+- Expense mode: background `--expense-tint`, numeral `--expense`. Label
+  "− Expense" top-left (12px in), `--fs-footnote` 600 `--label-2`, capped
+  `min(0.76rem, 15px)`. Top-right a 16px swap glyph (two opposed arrows)
+  in `--label-3` hinting the tap.
+- Income mode: background `--income-tint`, numeral `--income`, label
+  "+ Income". When the savings split is above 0, a line under the numeral
+  reads "₹X after N% saved", `--fs-footnote` `--label-2`. Its 18px line is
+  reserved in both modes so the numeral never jumps.
+- Numeral: `--font-rounded`, 600, tabular, centred; the `₹` at 0.6em in
+  `--label-2`. Size `--tile-num` (56px; 46px compact) in px, so Dynamic Type
+  cannot overflow the fixed tile. Steps down by length: up to 6 characters
+  full size, 7–9 at 0.85×, 10 or more at 0.72×. Shows "₹0" in `--label-3`
+  until the first digit.
+- Mode flip: background and numeral colours crossfade over `--dur-base`
+  `--ease-in-out`; the label swaps with a 6px vertical slide. No size change.
+- **Save reset**: the moment the save is accepted, the old numeral slides up
+  10px and fades (`--dur-fast`, `--ease-in`) while "₹0" rises from 8px below
+  (`--dur-base`, `--ease-spring`), and the tile label reads "✓ Saved" for
+  900ms before returning. A key press during the animation cancels it and
+  shows the new digit at once. Reduced motion: a `--dur-fade` crossfade. An
+  `aria-live="polite"` region announces "Saved ₹280, Food". No toast.
+
+**Memo.** Single-line input at the gutter, height `--memo-h`, radius
+`--r-sm`, `--surface` with a hairline border, placeholder "Add a note" in
+`--label-3`, `--fs-input`. Never focused automatically. Enter blurs it.
+
+**Chip rows.** One horizontal scroller holding two flex rows that scroll
+together (`overflow-x: auto`, padding-inline and `scroll-padding-inline`
+16px, scrollbar hidden, `overscroll-behavior-x: contain`). Row 1 holds the
+first ceil(n/2) tags in tag order, row 2 the rest followed by Edit Tags, so
+reading order runs left to right, then down. Income mode: one row. On wide
+screens chips wrap instead.
+
+**Keypad.** Grid of 3 columns × 4 rows, gap `--key-gap`, at the gutter:
+`1 2 3 / 4 5 6 / 7 8 9 / ⌫ 0 ✓`. Key width on 393px: (361 − 16) / 3 = 115px.
+
+### 8.6 Keypad key
+
+- Height `--key-h` (64; 52 compact), radius `--r-md`, `--surface`,
+  `--shadow-key`. Digit `--font-rounded`, `min(1.65rem, 28px)`, 500,
+  `--label-1`, tabular.
+- `touch-action: manipulation`, `user-select: none` (and `-webkit-`),
+  `-webkit-touch-callout: none`.
+- Act on `pointerdown` so rapid presses are never lost; keep `<button>`s so
+  keyboard and VoiceOver work (handle `click` only when `event.detail === 0`).
+- Pressed: `--surface-2` and `scale(.96)` over `--dur-press`; release over
+  `--dur-fast` `--ease-out`.
+- ⌫: backspace glyph, `aria-label="Delete digit"`; long press (500ms)
+  clears to 0.
+- ✓: `--accent` fill with an `--on-accent` check, `aria-label="Save"`. When it
+  cannot save (amount 0, or no tag selected with submitOnTag off) it shows
+  `--surface-2` with a `--label-4` glyph and `aria-disabled="true"`, and
+  keeps its place.
+
+### 8.7 Tag chip
+
+- Height `--chip-h` (40; 36 compact), radius full, padding 0 14px, 6px between
+  emoji and name, min width 44px. `--surface`, 0.5px `--separator` border,
+  `--shadow-1`.
+- Emoji 1.1em; name `--fs-subhead` 500 `--label-1`, capped
+  `min(0.88rem, 17px)` so rows keep their height. No emoji: name only.
+- Pressed: `scale(.95)` over `--dur-press`.
+- **Selected** (only with submitOnTag off): `--accent-tint` fill, 1.5px
+  `--accent` border, name `--accent` 600, and a 14px check glyph in place of
+  the emoji (shape cue). `aria-pressed="true"`. Pops with `--ease-spring`
+  over `--dur-fast`.
+- **Edit Tags**: transparent, 1.5px **dashed** `--label-3` border, pencil
+  glyph + "Edit Tags" in `--label-2`. Always last.
+- With submitOnTag on, a chip saves: accessible name "Save as Food". It
+  flashes `--accent-tint` over `--dur-base` on save.
+
+### 8.8 Summary and insight cards
+
+- Card: `--surface`, radius `--r-lg`, padding 16, `--shadow-1`. A card that
+  expands is a button with `aria-expanded`.
+- **Summary cards** (Budget, Spending, Income, Savings): 2 × 2 grid on phone,
+  gap 12; one row of four on wide. Top row: 28px circle well (`--fill`) with
+  an arrow (up, down, or flat dash when neutral), then the card name
+  `--fs-footnote` 600 `--label-2`. Headline `--fs-title-2` 600 tabular
+  (`--fs-title-1` on wide). Sentence `--fs-subhead` `--label-2`.
+  - Arrow shape = direction against the average; arrow colour = whether
+    that is good (spending up `--over`, income or savings up `--under`,
+    neutral `--label-3`).
+  - Budget headline: amount in `--under` / `--over` followed by the word
+    "under" / "over".
+- **Highlight cards** (Most Spendy, Biggest Drop, Biggest Jump): on phone one
+  grouped card of three rows (36px emoji well, label `--fs-footnote`
+  `--label-2` above tag name `--fs-body` 600, figure trailing); on wide three
+  cards side by side.
+- **Tag cards**: row like a History row (emoji well, name, amount so far
+  trailing), second line with projection and comparison in `--fs-subhead`
+  `--label-2`, chevron rotating 90° when open. Expanding animates
+  `grid-template-rows: 0fr → 1fr` over `--dur-base` (fade only under reduced
+  motion) into a 160px chart.
+- **Charts** (SVG): bar width min(28px, slot − 6px), top corners radius 4,
+  `--accent`; the current bar's projection tip at `--projection-alpha` with
+  a 1px dashed top edge. Average: 1px dashed `--label-3` line (4 on, 3 off)
+  labelled "avg". Budget chart: zero line `--separator-strong`; under bars
+  up in `--under`, over bars down in `--over`. Labels `--fs-caption`
+  `--label-3`. Scrubbing dims other bars to 40% and shows a value bubble
+  (`--surface`, `--shadow-3`, radius `--r-xs`) above the bar. Charts are
+  `role="img"` with a summary `aria-label`; arrow keys step through bars
+  when focused.
+
+### 8.9 History list rows
+
+- One card per period: `--surface`, radius `--r-lg`. Card header 56px:
+  title `--fs-title-3` 600 left; totals right in `--fs-subhead` tabular,
+  "+₹X" `--income` over "−₹Y" `--expense`.
+- Date divider: 32px, `--fs-footnote` 600 `--label-2`, sentence case
+  ("Mon 21 Dec"), no line.
+- Row: min-height 52px (one line) or 64px (with memo); padding 0 16px; grows
+  with text size, never clips.
+  - Leading 32px emoji well, `--surface-2`, radius 8, emoji 1.1rem.
+  - Name `--fs-body`; memo `--fs-subhead` `--label-2`, one line, ellipsis.
+  - Trailing amount `--fs-body` 500 tabular with sign: `−₹280` in
+    `--expense`, `+₹60,000` in `--income`.
+  - Repeating: `↻` 12px after the name; share rows read "₹499 yearly" on
+    the second line.
+  - Separator: hairline inset 60px (aligned with text), none after the last
+    row. Pressed: `--fill` background. Rows are buttons opening Edit
+    Transaction.
+- **Repeating group row** (Group by Date, shorter periods): same row with a
+  `↻` well, "Repeating · N", the total, and a rotating chevron; expands in
+  place.
+- **Group by Tag row**: emoji well, name, "N% of spending" second line,
+  total trailing, chevron; expanded entries indent 16px and show
+  date · memo and amount.
+
+### 8.10 Buttons
+
+All capsule (`--r-full`), `--fs-body` 600, `user-select: none`.
+
+| Variant | Fill | Text | Height |
+| --- | --- | --- | --- |
+| Primary | `--accent` | `--on-accent` | 50 (large) or 44 |
+| Secondary | `--accent-tint` | `--accent` | 50 or 44 |
+| Plain | none | `--accent` | 44 hit |
+| Destructive | `--expense-tint` | `--expense` | 50 or 44 |
+| Round icon | `--fill`, 36px circle | `--label-1` | 44 hit |
+
+Pressed: Plain at opacity .6; others `filter: brightness(.94)` (dark 1.15)
+and scale .98. Disabled: opacity .4 and `aria-disabled`. Focus (every
+control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
+`:focus-visible` only.
+
+### 8.11 Segmented period selector
+
+- Track 36px tall, radius full, `--fill`, padding 2px; 4px of transparent
+  margin above and below give a 44px hit area. Full width at the gutter on
+  phone; 360px on wide.
+- Six equal segments: D, W, 2W, M, 3M, Y in `--fs-footnote` 600
+  `--label-1`.
+- Thumb: `--surface` (dark: `--surface-2`), radius full, `--shadow-1`,
+  slides with `--ease-spring-soft` over `--dur-base` (transform only).
+- `role="radiogroup"`; segments `role="radio"` with full names as labels
+  ("Fortnight", "Quarter"); arrow keys move.
+
+### 8.12 Form rows in sheets
+
+- Inset grouped list: `--surface` groups on the sheet's `--bg` body, radius
+  `--r-lg`, margin 0 16px, 24px between groups. Optional group header
+  `--fs-footnote` `--label-2`, 16px left, 6px above the group.
+- Row: min-height 48px, padding 0 16px, label `--fs-body` left, value right
+  in `--label-2` or a control. Navigation rows end in a 12px chevron in
+  `--label-3`. Separators inset 16px.
+- Inputs in rows: borderless, values right aligned, `--fs-input`. Amounts
+  use `inputmode="numeric"` and tabular figures.
+- Toggle: 51×31, track `--fill` off / `--accent` on, white 27px knob with a
+  shadow; the whole row toggles it (`role="switch"`).
+- Date: native `<input type="date">` shown as a value pill (`--fill`, radius
+  8, padding 6px 10px).
+- Repeat: a row opening a popover (Never, Daily, Weekly, Monthly, Quarterly,
+  Yearly) with a check on the current one.
+- Budget split (income): two boxes side by side, `--surface-2`, radius
+  `--r-md`, padding 12: "Spending Money" / "Savings", amount `--fs-title-3`
+  tabular, percentage `--fs-subhead` `--label-2`; a 1%-step slider under
+  them whose track is split `--accent` / `--income`.
+- Delete is a separate group: one centred `--expense` text row.
+
+### 8.13 Undo banner
+
+- `.glass` capsule, 48px tall, padding 0 8px 0 20px, max-width 420px,
+  centred. Phone: `position: fixed`, `bottom: calc(var(--tab-bottom) +
+  var(--tab-h) + 8px)`. Wide: 24px above the bottom of the content area.
+- Message `--fs-subhead` 500 `--label-1` ("Transaction deleted"); trailing
+  Plain "Undo" (600, 44px hit).
+- In: rise 16px + fade, `--dur-base` `--ease-spring`. Out after 5s or on a
+  swipe down, `--dur-fast` `--ease-in`. Hover or focus pauses the timer.
+- `role="status"`, `aria-live="polite"`; ⌘Z also undoes while it shows.
+- Only ever follows a user action; never part of a first paint.
+
+### 8.14 Transactions on wide screens
+
+- The content area has a 52px header row (budget sentence, ⋯ button), then
+  two columns, gap 24, max total 1040px, centred, 24px padding:
+  - **Entry** (left, 400px): one `--surface` card, radius `--r-lg`, padding
+    16, holding the amount tile, memo, chips (wrapping, all visible) and the
+    keypad with keys 56px tall.
+  - **Today** (right, flexible, min 320px): "Today" `--fs-title-3` 600 with
+    today's + / − totals trailing, then a grouped list of today's entries in
+    History row style, newest first. A new save slides in at the top over
+    `--dur-base`. Empty: "Nothing yet today" in `--label-3`.
+- Keyboard: digits and Backspace edit the amount anywhere on the screen
+  unless a text field has focus; Enter saves (when a tag is selected, or the
+  last-focused chip); Tab moves through tile, memo, chip group; arrow keys
+  move within the chip group and Enter / Space saves (or selects) the
+  focused chip; typing a letter in the chip group jumps to the first tag
+  starting with it; Escape clears the amount, or closes an open sheet.
+
+## 9. Accessibility checklist
+
+- Every control is a real `<button>`, `<a>` or input with a visible or
+  `aria-label` name; decorative icons are `aria-hidden`.
+- Text sizes in rem. Rows grow with text; the fixed entry controls cap
+  their text and keep full accessible names.
+- Contrast per section 2.1; `prefers-contrast: more` strengthens lines and
+  removes glass.
+- `prefers-reduced-motion` per section 6; `prefers-reduced-transparency` per
+  section 5.
+- Touch targets at least 44 × 44, including round buttons and segments.
+- Focus is visible (`:focus-visible` ring), trapped in sheets and dialogs,
+  and restored on close.
