@@ -1,4 +1,4 @@
-import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { entriesBetween, tagOf } from '../../core/index-data';
 import { formatMoney } from '../../core/money';
 import { occurrencesBetween } from '../../core/recurrence';
@@ -7,6 +7,7 @@ import type { AppState } from '../../state/app';
 import { useAppState } from '../../state/react';
 import { selectIndex } from '../../state/selectors';
 import { openEdit, preloadEdit } from '../edit/editTarget';
+import { flipList, offsetsOf } from '../../ui/motion';
 
 interface Row {
   readonly id: string;
@@ -83,6 +84,14 @@ export const TodayList = memo(function TodayList({
     return out.sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));
   }, [ix, today]);
 
+  // T7: rows already listed glide to their new place (FLIP) when one arrives.
+  const listRef = useRef<HTMLUListElement>(null);
+  const tops = useRef<Map<string, number>>(new Map());
+  useLayoutEffect(() => {
+    const ul = listRef.current;
+    tops.current = ul ? (tops.current.size ? flipList(ul, tops.current) : offsetsOf(ul)) : new Map();
+  }, [rows]);
+
   let income = 0;
   let spending = 0;
   for (const r of rows ?? []) {
@@ -105,9 +114,9 @@ export const TodayList = memo(function TodayList({
       </div>
       {rows && rows.length === 0 && <p className="today__empty">Nothing yet today</p>}
       {rows && rows.length > 0 && (
-        <ul className="today__list" data-testid="today-list">
+        <ul ref={listRef} className="today__list" data-testid="today-list">
           {rows.map((r) => (
-            <li key={r.id} className={`today-row${r.at > shownAt ? ' today-row--new' : ''}`}>
+            <li key={r.id} data-key={r.id} className={`today-row${r.at > shownAt ? ' today-row--new' : ''}`}>
               <button
                 type="button"
                 className="today-row__btn"

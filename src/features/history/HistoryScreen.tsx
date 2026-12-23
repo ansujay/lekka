@@ -1,7 +1,8 @@
 // History (BRIEF §7.4): one card per period, newest first, back through all
 // data, with grouping and recurring filters (remembered in Settings), a period
 // selector and search. Loaded as its own chunk.
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { canAnimate, fadeIn } from '../../ui/motion';
 import { historySummaries, type HistoryQuery } from '../../core/history';
 import type { HistoryGrouping, HistoryView, PeriodType } from '../../core/types';
 import type { AppState } from '../../state/app';
@@ -90,6 +91,17 @@ export function HistoryScreen() {
     [app],
   );
 
+  // H5: another period, grouping or view is new content: the list crossfades,
+  // never row by row.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const shownKey = useRef(`${type}|${grouping}|${view}`);
+  useLayoutEffect(() => {
+    const key = `${type}|${grouping}|${view}`;
+    if (shownKey.current === key) return;
+    shownKey.current = key;
+    if (bodyRef.current && canAnimate()) fadeIn(bodyRef.current);
+  }, [type, grouping, view]);
+
   const searching = deferredSearch.trim() !== '';
   const stale = search !== deferredSearch;
 
@@ -126,7 +138,7 @@ export function HistoryScreen() {
           />
         </label>
       </div>
-      <div className={`history__body${stale ? ' is-stale' : ''}`}>
+      <div ref={bodyRef} className={`history__body${stale ? ' is-stale' : ''}`}>
         {!model && <div className="history__loading" aria-busy="true" aria-label="Loading history" />}
         {model && model.summaries.length === 0 && (
           <div className="empty-state history__empty">

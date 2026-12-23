@@ -56,6 +56,12 @@
   color: var(--over);
 }
 
+/* "under" ⇄ "over" crossfades (keyed). */
+.tx-header__under,
+.tx-header__over {
+  animation: tx-fade-in var(--dur-fade) var(--ease-in-out);
+}
+
 .skeleton {
   display: inline-block;
   vertical-align: middle;
@@ -179,7 +185,7 @@
 }
 
 .tile__label-text--in {
-  animation: tx-rise-6 var(--dur-base) var(--ease-out);
+  animation: tx-rise-6 var(--spring-pop-dur) var(--spring-pop);
 }
 
 .tile__swap {
@@ -234,8 +240,17 @@
 }
 
 .tile__num--enter {
-  /* Held back a beat (backwards fill keeps it hidden) so it does not cross the leaving numeral. */
-  animation: tx-rise-8 var(--dur-base) var(--ease-spring) 70ms backwards;
+  /* T4: held back a beat (backwards fill keeps it hidden) so it does not cross the leaving numeral. */
+  animation: tx-rise-8 var(--spring-pop-dur) var(--spring-pop) 60ms backwards;
+}
+
+/* T8: a long-press clear sends the digits down, and ₹0 drops in from above. */
+.tile__num--drop {
+  animation: tx-leave-down var(--dur-fast) var(--ease-in) forwards;
+}
+
+.tile__num--from-top {
+  animation: tx-drop-8 var(--spring-pop-dur) var(--spring-pop) 60ms backwards;
 }
 
 .tile__sub {
@@ -329,11 +344,33 @@
   border: 0.5px solid var(--separator);
   box-shadow: var(--shadow-1);
   -webkit-touch-callout: none;
-  transition: transform var(--dur-fast) var(--ease-out);
+  position: relative;
+  /* T2: release springs back (snappy); the press itself is quick. */
+  transition: transform var(--spring-snappy-dur) var(--spring-snappy);
 }
 
-.chip:active {
+/* A faint fill drawn over the chip while pressed (opacity only). */
+.chip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--fill);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.chip:active,
+.chip[data-pressed] {
   transform: scale(0.95);
+  transition-duration: var(--dur-press);
+  transition-timing-function: var(--ease-out);
+}
+
+.chip:active::after,
+.chip[data-pressed]::after {
+  opacity: 1;
   transition-duration: var(--dur-press);
 }
 
@@ -359,7 +396,9 @@
   background: var(--accent-tint);
   border-color: transparent;
   box-shadow: inset 0 0 0 1.5px var(--accent);
-  animation: tx-pop var(--dur-fast) var(--ease-spring);
+  /* T3: 1 → 1.06 → 1 while the fill and border change at once. The curve
+     is in the keyframes: a quick swell, then a settle with a hint of give. */
+  animation: tx-pop var(--spring-pop-dur) linear;
 }
 
 .chip--selected .chip__name {
@@ -417,16 +456,18 @@
   touch-action: manipulation;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+  /* T1: the release springs back (3% overshoot on a 5% travel); the fill returns quickly. */
   transition:
-    transform var(--dur-fast) var(--ease-out),
+    transform var(--spring-snappy-dur) var(--spring-snappy),
     background-color var(--dur-fast) var(--ease-out);
 }
 
 .key:active,
 .key[data-pressed] {
   background: var(--surface-2);
-  transform: scale(0.96);
+  transform: scale(0.95);
   transition-duration: var(--dur-press);
+  transition-timing-function: var(--ease-out);
 }
 
 .key--check {
@@ -540,7 +581,8 @@
 }
 
 .today-row--new {
-  animation: tx-drop-in var(--dur-base) var(--ease-out);
+  /* T7: a new row enters from above; the rows below move by FLIP (TodayList). */
+  animation: tx-drop-in var(--spring-soft-dur) var(--spring-soft);
 }
 
 .today-row__well {
@@ -882,6 +924,20 @@
   }
 }
 
+@keyframes tx-drop-8 {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes tx-leave-down {
+  to {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
 @keyframes tx-leave-up {
   to {
     opacity: 0;
@@ -897,8 +953,19 @@
 }
 
 @keyframes tx-pop {
-  50% {
-    transform: scale(1.04);
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  30% {
+    transform: scale(1.06);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  62% {
+    transform: scale(0.995);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
   }
 }
 
@@ -915,14 +982,24 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tile__num--exit {
+  .tile__num--exit,
+  .tile__num--drop {
     animation: tx-fade-out var(--dur-fade) linear forwards;
   }
 
   .tile__num--enter,
+  .tile__num--from-top,
   .tile__label-text--in,
   .today-row--new {
     animation: tx-fade-in var(--dur-fade) linear;
+  }
+
+  /* T1, T2: the fill tint only, no scale. */
+  .key:active,
+  .key[data-pressed],
+  .chip:active,
+  .chip[data-pressed] {
+    transform: none;
   }
 
   .chip--selected {

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { INITIAL_TAB, TABS, type TabId } from './state/tabs';
 import { useApp, useAppState, useNow } from './state/react';
 import { selectBackupStatus } from './state/selectors';
 import { applyTheme } from './state/theme';
 import { TransactionsScreen } from './features/transactions/TransactionsScreen';
+import { useWide } from './features/transactions/useEntry';
 import { EditHost } from './features/edit/EditHost';
 import { closeImport, ImportFlow, useImportOpen } from './features/import/importHost';
 import { onTabRequest } from './state/nav';
@@ -12,6 +13,7 @@ import { lazyChunk } from './ui/lazyChunk';
 import { TabBar } from './ui/TabBar';
 import { Sidebar } from './ui/Sidebar';
 import { useCompactOnScroll } from './ui/useCompactOnScroll';
+import { enterScreen } from './ui/motion';
 
 const InsightsScreen = lazyChunk(() =>
   import('./features/insights/InsightsScreen').then((m) => ({
@@ -45,6 +47,33 @@ function Screen({ tab }: { readonly tab: TabId }) {
     case 'settings':
       return <SettingsScreen />;
   }
+}
+
+/**
+ * N1: the incoming screen's content arrives (docs/motion.md). Rendered inside
+ * the screen's Suspense boundary, so a lazy screen animates when the real
+ * screen mounts, once, and not its fallback. `dir` is 0 on first paint (no
+ * animation), else the sign of the move between tabs.
+ */
+function Enter({
+  dir,
+  entry,
+  host,
+  children,
+}: {
+  readonly dir: number;
+  readonly entry: boolean;
+  readonly host: RefObject<HTMLElement | null>;
+  readonly children: ReactNode;
+}) {
+  const wide = useWide();
+  useLayoutEffect(() => {
+    const el = host.current?.firstElementChild;
+    if (dir !== 0 && el) enterScreen(el, dir, entry, wide);
+    // Once per mount: the boundary is keyed by tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return children;
 }
 
 function StorageError() {
@@ -147,6 +176,14 @@ function Shell() {
   const [tab, setTab] = useState<TabId>(INITIAL_TAB);
   const compact = useCompactOnScroll(tab !== 'transactions', tab);
   const select = useCallback((id: TabId) => setTab(id), []);
+  // The direction of the last move between tabs (0: none yet, so no animation on launch).
+  const mainRef = useRef<HTMLElement>(null);
+  const [move, setMove] = useState({ tab, dir: 0 });
+  if (move.tab !== tab) {
+    const from = TABS.findIndex((t) => t.id === move.tab);
+    const to = TABS.findIndex((t) => t.id === tab);
+    setMove({ tab, dir: to > from ? 1 : -1 });
+  }
   useEffect(() => onTabRequest(setTab), []);
   // The backup prompt (BRIEF §8: after 7 days or 50 new entries). On the entry
   // screen nothing may appear or move (§7.1), so the prompt is a dot on the
@@ -172,10 +209,12 @@ function Shell() {
   return (
     <div className="app">
       <Sidebar active={tab} badge={badge} onSelect={select} />
-      <main className="app__main">
+      <main ref={mainRef} className="app__main">
         {/* Keyed by tab: a screen that failed to load does not block the others. */}
         <ChunkBoundary key={tab} fallback={<div className="screen" aria-busy="true" />}>
-          <Screen tab={tab} />
+          <Enter dir={move.tab === tab ? move.dir : 0} entry={tab === 'transactions'} host={mainRef}>
+            <Screen tab={tab} />
+          </Enter>
         </ChunkBoundary>
       </main>
       <TabBar active={tab} badge={badge} compact={compact} onSelect={select} />

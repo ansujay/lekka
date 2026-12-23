@@ -146,7 +146,10 @@ select {
   width: calc((100% - 8px) / 4);
   border-radius: var(--r-full);
   background: var(--fill-selected);
-  transition: transform var(--dur-slow) var(--ease-spring-soft);
+  /* A2: an inner highlight, so the pill reads as a lens on the glass. */
+  box-shadow: inset 0 0.5px 0 var(--glass-edge);
+  transition: transform var(--spring-soft-dur) var(--spring-soft);
+  will-change: transform;
   pointer-events: none;
 }
 
@@ -248,8 +251,31 @@ select {
 }
 
 .sidebar__item.is-active {
-  background: var(--accent-tint);
   color: var(--accent);
+}
+
+.sidebar__item.is-active:hover {
+  background: none;
+}
+
+/* N2: one selected fill that slides between the items (transform only). */
+.sidebar__items {
+  position: relative;
+  isolation: isolate;
+}
+
+.sidebar__fill {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: var(--sp-2);
+  right: var(--sp-2);
+  height: 36px;
+  border-radius: var(--r-sm);
+  background: var(--accent-tint);
+  transform: translateY(calc(var(--i) * 38px));
+  transition: transform var(--spring-soft-dur) var(--spring-soft);
+  pointer-events: none;
 }
 
 .sidebar__item span {
@@ -319,15 +345,33 @@ select {
   pointer-events: none;
 }
 
-.navbar__title {
-  font-size: var(--fs-body);
-  font-weight: 600;
+.navbar__bg {
+  position: absolute;
+  inset: 0;
   opacity: 0;
   transition: opacity var(--dur-fade) var(--ease-in-out);
 }
 
+.navbar__title {
+  position: relative;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity var(--dur-fade) var(--ease-in-out),
+    transform var(--spring-soft-dur) var(--spring-soft);
+}
+
+.navbar.is-collapsed .navbar__bg,
 .navbar.is-collapsed .navbar__title {
   opacity: 1;
+  transform: none;
+}
+
+/* N4: pulled past the top, the large title grows from its left edge (set from script). */
+.large-title h1 {
+  transform-origin: left center;
 }
 
 .large-title {
@@ -460,6 +504,53 @@ select {
   box-shadow: var(--shadow-1), 0 0 0 0.5px rgb(0 0 0 / 0.04);
 }
 
+/* Segmented control with a sliding thumb (transform only, I1). The thumb
+   shrinks a little while the selected segment is pressed, and can be dragged. */
+.period-seg {
+  position: relative;
+  isolation: isolate;
+}
+
+.period-seg__thumb {
+  position: absolute;
+  z-index: -1;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / var(--seg-n));
+  border-radius: var(--r-full);
+  background: var(--thumb);
+  box-shadow: var(--shadow-1), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+  transform: translateX(calc(100% * var(--seg-i)));
+  transition:
+    transform var(--spring-soft-dur) var(--spring-soft),
+    scale var(--dur-press) var(--ease-out);
+  will-change: transform;
+}
+
+.period-seg:has(.is-on:active) .period-seg__thumb,
+.period-seg[data-drag] .period-seg__thumb {
+  scale: 0.96;
+}
+
+.period-seg[data-drag] .period-seg__thumb {
+  transition: scale var(--dur-press) var(--ease-out);
+}
+
+.period-seg__item {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.period-seg__item.is-on {
+  touch-action: pan-y;
+}
+
+.period-seg__item:focus-visible {
+  outline-offset: -2px;
+}
+
 /* ---------- Sheet (phone) and dialog (wide), docs/design.md 8.4 ---------- */
 
 .sheet-root {
@@ -529,7 +620,8 @@ select {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   height: 52px;
-  padding: 0 var(--sp-4);
+  /* Clear of the notch when the phone is on its side (0 in portrait). */
+  padding: 0 calc(var(--sp-4) + var(--safe-r)) 0 calc(var(--sp-4) + var(--safe-l));
 }
 
 .sheet__header h2 {
@@ -543,7 +635,16 @@ select {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 var(--sp-4) calc(var(--sheet-off, 0px) + var(--safe-b) + var(--sp-4));
+  padding: 0 calc(var(--sp-4) + var(--safe-r)) calc(var(--sheet-off, 0px) + var(--safe-b) + var(--sp-4))
+    calc(var(--sp-4) + var(--safe-l));
+}
+
+/* A phone on its side: the sheet is a centred column, not the whole width. */
+@media (orientation: landscape) and (max-height: 499px) {
+  .sheet {
+    max-width: 640px;
+    margin-inline: auto;
+  }
 }
 
 .btn-plain {
@@ -581,7 +682,9 @@ select {
     border-radius: var(--r-lg);
     opacity: 0;
     transform: scale(0.96);
-    transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+    transition:
+      opacity var(--dur-base) var(--ease-out),
+      transform var(--spring-sheet-dur) var(--spring-sheet);
   }
 
   .sheet-root[data-phase='open'] .sheet {
@@ -591,7 +694,7 @@ select {
 
   .sheet-root[data-phase='exit'] .sheet {
     opacity: 0;
-    transform: scale(0.98);
+    transform: scale(0.96);
     transition: opacity var(--dur-fast) var(--ease-in), transform var(--dur-fast) var(--ease-in);
   }
 
@@ -630,6 +733,21 @@ select {
   .tabbar__pill,
   .tabbar {
     transition-duration: var(--dur-fade);
+  }
+
+  /* The pill, fill and thumb jump; the title only fades. */
+  .tabbar__pill,
+  .sidebar__fill,
+  .period-seg__thumb {
+    transition: none;
+  }
+
+  .period-seg:has(.is-on:active) .period-seg__thumb {
+    scale: none;
+  }
+
+  .navbar__title {
+    transform: none;
   }
 }
 
@@ -675,4 +793,149 @@ select {
   justify-content: flex-end;
   gap: var(--sp-5);
   margin-top: var(--sp-2);
+}
+
+/* ---------- Motion: digit roll (docs/motion.md §4.1) ---------- */
+
+/* Glyphs are drawn from data-c (::before) and the leaving glyph from data-o
+   (::after), so the element's text stays the final value; the real text is
+   the visually hidden sibling. Clipped vertically only. */
+.roll__g {
+  display: inline-flex;
+  overflow-x: visible;
+  overflow-y: clip;
+  padding: 0.12em 0;
+  margin: -0.12em 0;
+  vertical-align: baseline;
+}
+
+.rl {
+  position: relative;
+  white-space: pre;
+}
+
+.rl::before {
+  content: attr(data-c);
+  display: inline-block;
+}
+
+.rl[data-o]::after {
+  content: attr(data-o);
+  position: absolute;
+  top: 0.12em;
+  left: 0;
+  /* At rest the leaving glyph is gone: the backwards fill shows it only
+     through its delay and its run, so a finished roll holds no animation.
+     It clears the slot early (ease-out) so the two glyphs never sit on top
+     of each other at similar strength; the new one arrives on the spring. */
+  opacity: 0;
+  animation: roll-out-up var(--dur-fast) var(--ease-out) var(--rd, 0ms) backwards;
+}
+
+.rl--u::before {
+  animation: roll-in-up var(--spring-soft-dur) var(--spring-soft) var(--rd, 0ms) backwards;
+}
+
+.rl--d::before {
+  animation: roll-in-down var(--spring-soft-dur) var(--spring-soft) var(--rd, 0ms) backwards;
+}
+
+.rl--d[data-o]::after {
+  animation-name: roll-out-down;
+}
+
+@keyframes roll-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+  }
+}
+
+@keyframes roll-in-down {
+  from {
+    opacity: 0;
+    transform: translateY(-0.6em);
+  }
+}
+
+@keyframes roll-out-up {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-0.6em);
+  }
+}
+
+@keyframes roll-out-down {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(0.6em);
+  }
+}
+
+/* A crossfade of a word or sentence that changed (never rolled). */
+.fade-in {
+  animation: fade-in var(--dur-fade) var(--ease-in-out);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl::before {
+    animation: none;
+  }
+
+  .rl[data-o]::after {
+    display: none;
+  }
+}
+
+/* ---------- A1: the theme crossfade (a same-document View Transition) ---------- */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+  animation-timing-function: var(--ease-in-out);
+}
+
+/* ---------- A2: glass depth, a static specular top edge ---------- */
+
+/* Behind the content of its (stacking) glass element: tab bar, Undo banner, popovers. */
+.glass-spec::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0.1), transparent 40%);
+  pointer-events: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .glass-spec::before {
+    background: linear-gradient(to bottom, rgb(255 255 255 / 0.06), transparent 40%);
+  }
+}
+
+:root[data-theme='dark'] .glass-spec::before {
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0.06), transparent 40%);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass-spec::before {
+    display: none;
+  }
 }

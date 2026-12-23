@@ -49,36 +49,6 @@
   outline-offset: -2px;
 }
 
-/* Segmented control with a sliding thumb (transform only). */
-.period-seg {
-  position: relative;
-  isolation: isolate;
-}
-
-.period-seg__thumb {
-  position: absolute;
-  z-index: -1;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  width: calc((100% - 4px) / var(--seg-n));
-  border-radius: var(--r-full);
-  background: var(--thumb);
-  box-shadow: var(--shadow-1), 0 0 0 0.5px rgb(0 0 0 / 0.04);
-  transform: translateX(calc(100% * var(--seg-i)));
-  transition: transform var(--dur-base) var(--ease-spring-soft);
-}
-
-.period-seg__item {
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: manipulation;
-}
-
-.period-seg__item:focus-visible {
-  outline-offset: -2px;
-}
-
 .hsearch {
   position: relative;
   display: flex;
@@ -144,7 +114,8 @@
   padding: var(--sp-1) 0;
   border-radius: var(--r-md);
   transform-origin: top right;
-  animation: hist-pop var(--dur-fast) var(--ease-out);
+  /* S5: from the anchor, on the snappy spring. */
+  animation: hist-pop var(--spring-snappy-dur) var(--spring-snappy);
 }
 
 .fmenu__item {
@@ -309,6 +280,46 @@
   color: var(--expense);
 }
 
+/* ---------- Motion (docs/motion.md H1, H2, H6) ---------- */
+
+/* A row that left, collapsing at its old place; one arriving grows in. */
+.hi--ghost,
+.hi--grow {
+  overflow: hidden;
+}
+
+.hi--ghost {
+  pointer-events: none;
+}
+
+/* H2: a restored row flashes the accent tint behind its content. */
+.hi--flash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--accent-tint);
+  opacity: 0;
+  animation: hist-flash 600ms var(--ease-out);
+  pointer-events: none;
+}
+
+@keyframes hist-flash {
+  0%,
+  30% {
+    opacity: 1;
+  }
+}
+
+/* H6: while a group opens or closes, the rows below move to their new place. */
+.hlist.is-opening .hi {
+  transition: transform var(--spring-soft-dur) var(--spring-soft);
+}
+
+.hlist.is-closing .hi {
+  transition: transform var(--dur-fast) var(--ease-in);
+}
+
 /* ---------- Rows (docs/design.md §8.9) ---------- */
 
 .hrow {
@@ -424,7 +435,7 @@
 .hrow__chev {
   flex: none;
   color: var(--label-3);
-  transition: transform var(--dur-base) var(--ease-spring-soft);
+  transition: transform var(--spring-snappy-dur) var(--spring-snappy);
 }
 
 .hrow__chev.is-open {
@@ -457,7 +468,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .period-seg__thumb,
   .hrow__chev,
   .fmenu {
     transition-duration: var(--dur-fade);

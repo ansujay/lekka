@@ -192,31 +192,42 @@ under the dark-theme selectors, because from Safari 18.2
 
 ## 6. Motion
 
+**[motion.md](motion.md) is the source of truth for motion**: the spring
+tokens and their durations, every animated moment (T1–T8, N1–N5, S1–S5,
+I1–I6, H1–H6, A1–A6) with its reduced-motion variant, the `motion.ts`
+helpers, and what never animates. Where this section and motion.md differ,
+motion.md wins. What follows is a summary.
+
 | Token | Value | Use |
 | --- | --- | --- |
 | `--dur-press` | 80ms | Key and chip press-in |
-| `--dur-fast` | 160ms | Release, label fades, tab bar compacting, exits |
-| `--dur-base` | 240ms | Tile reset, card expand, banner in |
-| `--dur-slow` | 360ms | Sheet and dialog open, tab pill slide |
+| `--dur-fast` | 160ms | Label fades, tab bar compacting, exits |
+| `--dur-base` | 240ms | Colour changes, row collapse, scrim |
+| `--dur-slow` | 360ms | Kept for compatibility; springs carry their own durations |
 | `--dur-fade` | 160ms | Opacity-only fades; kept under reduced motion |
-| `--ease-out` | `cubic-bezier(.22,1,.36,1)` | Entrances |
+| `--ease-out` | `cubic-bezier(.22,1,.36,1)` | Entrances that are not springs |
 | `--ease-in` | `cubic-bezier(.4,0,1,1)` | Exits |
 | `--ease-in-out` | `cubic-bezier(.65,0,.35,1)` | Crossfades, colour changes |
-| `--ease-spring` | `cubic-bezier(.34,1.3,.64,1)` | Small overshoot: chip select, tile digits, banner |
-| `--ease-spring-soft` | `cubic-bezier(.25,1.1,.5,1)` | Sheets snapping, tab pill, segmented thumb |
+| `--spring-snappy` + `-dur` | `linear()`, 350ms, 3% overshoot | Key and chip release, chevrons, icons, chart bubble |
+| `--spring-soft` + `-dur` | `linear()`, 450ms, no visible overshoot | Tab pill, segmented thumb, digit roll, chart morph, expand |
+| `--spring-pop` + `-dur` | `linear()`, 540ms, 7% overshoot | Chip select, "✓ Saved", ₹0 rise, Undo banner |
+| `--spring-sheet` + `-dur` | `linear()`, 410ms, no overshoot | Sheet present and snap |
 
-Rules:
+`--ease-spring` and `--ease-spring-soft` remain as aliases of `--spring-pop`
+and `--spring-soft`. A spring is always paired with its own `-dur` token,
+because a `linear()` curve cut short ends on a jump.
 
-- Animate `transform` and `opacity` only (the tab bar height change is the
-  one exception; it is fixed-position and affects nothing else).
+Rules (detail in motion.md §1, §4.4 and §6):
+
+- Motion answers a touch; nothing moves because time passed, and nothing on
+  Transactions moves at launch or resume.
+- Animate `transform` and `opacity` only (the tab bar height change and the
+  single expanding block on Insights and History are the exceptions).
 - Exits are faster than entrances (`--dur-fast` + `--ease-in`).
-- Drag-driven motion (sheets, chart scrub) follows the finger 1:1 and only
-  animates on release, with the release velocity deciding the target.
-- **Reduced motion**: the tokens collapse `--dur-press/fast/base/slow` to 1ms
-  and springs to linear. Components that move something (sheet slide, tile
-  digits, banner) must switch to a `--dur-fade` crossfade under
-  `prefers-reduced-motion: reduce`. Nothing bounces or slides.
-- Never animate on first paint of the Transactions screen.
+- Drag-driven motion (sheets, chart scrub) follows the finger 1:1; a release
+  springs on with the release velocity.
+- **Reduced motion**: the springs collapse to 1ms linear; every moment that
+  moves something becomes a `--dur-fade` crossfade or nothing.
 - No haptics: iOS Safari has no vibration API, so none are specified
   (including chart scrubbing).
 

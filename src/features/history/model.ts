@@ -521,3 +521,93 @@ export function totalsLabel(income: Money, spending: Money, symbol: string): str
   if (roundRupees(spending) !== 0 || parts.length === 0) parts.push(`spending ${formatMoney(spending, symbol)}`);
   return parts.join(', ');
 }
+
+// ---------------------------------------------------------------------------
+// Motion (docs/motion.md H1, H2, H4). A row that leaves stays as a "ghost" at
+// its old place while its height collapses; the list reads the ghost's live
+// height like any other item's, so a card never ends short of its own rows.
+
+/** Items that may enter or leave one at a time with motion. */
+const MOVING = new Set<Item['type']>(['row', 'share', 'tagRow', 'divider', 'tag', 'repeating']);
+/** More changes than this at once is a batch (an import, a restore): no motion. */
+export const MAX_MOVING = 3;
+
+export interface Ghost {
+  readonly item: Item;
+  /** The key of the item it follows: the nearest earlier item still in the list. */
+  readonly after: string;
+}
+
+export interface ItemDiff {
+  readonly removed: readonly Ghost[];
+  /** Keys of items that arrived. */
+  readonly added: readonly string[];
+}
+
+const built = (l: Layout, card: string): boolean =>
+  l.indexOf.has(`h|${card}`) && !l.indexOf.has(pendingKey(card));
+
+/**
+ * What changed between two layouts of the same query, within the rendered
+ * ranges: rows that left (with the item each followed) and rows that arrived.
+ * Only cards built in both count (a card built or dropped is not a change).
+ * Null when nothing moved, or when more than MAX_MOVING items did.
+ */
+export function diffItems(
+  old: Layout,
+  oldRange: Range,
+  now: Layout,
+  nowRange: Range,
+  skip: ReadonlySet<string> = new Set(),
+): ItemDiff | null {
+  const removed: Ghost[] = [];
+  const added: string[] = [];
+  for (let i = oldRange.start; i < oldRange.end; i++) {
+    const it = old.items[i];
+    if (!it || !MOVING.has(it.type) || skip.has(it.key) || now.indexOf.has(it.key) || !built(now, it.card)) continue;
+    let after: string | null = null;
+    for (let j = i - 1; j >= 0 && after === null; j--) {
+      const k = old.items[j]?.key;
+      if (k !== undefined && now.indexOf.has(k)) after = k;
+    }
+    if (after !== null) removed.push({ item: it, after });
+    if (removed.length > MAX_MOVING) return null;
+  }
+  for (let i = nowRange.start; i < nowRange.end; i++) {
+    const it = now.items[i];
+    if (!it || !MOVING.has(it.type) || old.indexOf.has(it.key) || !built(old, it.card)) continue;
+    added.push(it.key);
+    if (removed.length + added.length > MAX_MOVING) return null;
+  }
+  return removed.length + added.length > 0 ? { removed, added } : null;
+}
+
+/**
+ * The layout with ghosts put back after the items they followed. A ghost whose
+ * key is in the list again (an Undo) or whose anchor has gone is left out.
+ */
+export function withGhosts(layout: Layout, ghosts: readonly Ghost[], height: (it: Item) => number): Layout {
+  const live = ghosts.filter((g) => !layout.indexOf.has(g.item.key) && layout.indexOf.has(g.after));
+  if (live.length === 0) return layout;
+  const items: Item[] = [];
+  const hs: number[] = [];
+  const indexOf = new Map<string, number>();
+  const push = (it: Item, h: number): void => {
+    indexOf.set(it.key, items.length);
+    items.push(it);
+    hs.push(h);
+  };
+  const follow = (key: string): void => {
+    for (const g of live) {
+      if (g.after !== key || indexOf.has(g.item.key)) continue;
+      push(g.item, height(g.item));
+      follow(g.item.key);
+    }
+  };
+  layout.items.forEach((it, i) => {
+    push(it, (layout.offsets[i + 1] ?? 0) - (layout.offsets[i] ?? 0));
+    follow(it.key);
+  });
+  const offsets = prefixSums(hs);
+  return { items, offsets, total: totalOf(offsets), indexOf };
+}

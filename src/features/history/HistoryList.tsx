@@ -8,10 +8,15 @@ import type { HistoryRow } from '../../core/history';
 import type { DatasetIndex } from '../../core/index-data';
 import { formatMoney } from '../../core/money';
 import type { LocalDate } from '../../core/types';
-import { openEdit } from '../edit/editTarget';
+import { openEdit, wasRestored } from '../edit/editTarget';
+import { canAnimate, fadeIn, ms, play, reducedMotion, token } from '../../ui/motion';
+import { Roll } from '../../ui/Roll';
 import {
   anchorAt,
   anchorShift,
+  diffItems,
+  withGhosts,
+  type Ghost,
   cardTitle,
   dividerText,
   heightClass,
@@ -32,7 +37,7 @@ import {
   type Layout,
   type Item,
 } from './model';
-import { HeightCache } from './virtual';
+import { HeightCache, windowRange, type Range } from './virtual';
 
 /** Rendered beyond each edge of the viewport, in px. */
 const OVERSCAN = 800;
@@ -51,6 +56,16 @@ function newHeights(): HeightCache<HeightClass> {
 /** A sheet is open: the body is pinned (Sheet's scroll lock), so the window does not scroll. */
 function scrollLocked(): boolean {
   return document.body.style.position === 'fixed';
+}
+
+/** H1: a deleted row starts to go while the sheet is still leaving. */
+const LEAVE_DELAY = 120;
+const NO_GHOSTS: readonly Ghost[] = [];
+
+function recordId(it: Item): string | null {
+  if (it.type !== 'row' && it.type !== 'tagRow' && it.type !== 'share') return null;
+  const r = it.row;
+  return r.type === 'entry' ? r.entryId : r.seriesId;
 }
 
 function openRow(row: HistoryRow): void {
@@ -86,7 +101,14 @@ export function HistoryList({
   const anchor = useRef<Anchor | null>(null);
   const laid = useRef<Layout | null>(null);
 
-  const { layout, range } = model.window(expanded, heights, view.top, view.bottom, OVERSCAN);
+  // Rows that left and are still collapsing (H1), kept at their old place.
+  const [ghosts, setGhosts] = useState<readonly Ghost[]>(NO_GHOSTS);
+  const base = model.window(expanded, heights, view.top, view.bottom, OVERSCAN);
+  let { layout, range } = base;
+  if (ghosts.length > 0) {
+    layout = withGhosts(base.layout, ghosts, (it) => itemHeight(it, heights, model.query.grouping));
+    range = windowRange(layout.offsets, view.top, view.bottom, OVERSCAN);
+  }
 
   // The list's first paint, for the Playwright timing (diagnostics only).
   useEffect(() => {
@@ -193,12 +215,163 @@ export function HistoryList({
     laid.current = layout;
   });
 
+  // ---- motion (docs/motion.md H1, H2, H4, H6) ----
+  // A new model of the same query is a data change: rows that left collapse
+  // as ghosts, rows that arrived grow in. A different query (search, view) is
+  // new content and does not move. Detected after the commit and before
+  // paint, so the frame without the ghost is never shown.
+  const seen = useRef<{ model: HistoryModel; layout: Layout; range: Range; expanded: ReadonlySet<string> } | null>(
+    null,
+  );
+  const arriving = useRef<string[]>([]);
+  const moving = useRef(0);
+  useEffect(() => () => window.clearTimeout(moving.current), []);
+  const leaving = useRef<Ghost[]>([]);
+  useLayoutEffect(() => {
+    const prev = seen.current;
+    seen.current = { model, layout, range, expanded };
+    if (!prev || !canAnimate()) return;
+    const list = listRef.current;
+    if (prev.model !== model && prev.model.query === model.query) {
+      const skip = new Set(ghosts.map((g) => g.item.key));
+      const diff = diffItems(prev.layout, prev.range, base.layout, base.range, skip);
+      if (!diff) return;
+      if (diff.removed.length > 0) {
+        leaving.current = [...leaving.current, ...diff.removed];
+        setGhosts((g) => [...g.filter((x) => !base.layout.indexOf.has(x.item.key)), ...diff.removed]);
+      }
+      if (diff.added.length > 0 && !reducedMotion()) {
+        // Arriving rows start at no height: the list closes up around them first.
+        for (const key of diff.added) {
+          const i = base.layout.indexOf.get(key);
+          const it = i === undefined ? undefined : base.layout.items[i];
+          const cls = it ? heightClass(it) : null;
+          if (cls) heights.set(key, cls, 0);
+        }
+        setMeasured((n) => n + 1);
+      }
+      arriving.current = [...arriving.current, ...diff.added];
+      return;
+    }
+    // H6: a group opened or closed. Rows move to their new places on the
+    // spring; the rows it shows unroll from under it.
+    if (prev.expanded !== expanded && list && !reducedMotion()) {
+      const opened = [...expanded].find((k) => !prev.expanded.has(k)) ?? null;
+      list.classList.remove('is-opening', 'is-closing');
+      list.classList.add(opened ? 'is-opening' : 'is-closing');
+      window.clearTimeout(moving.current);
+      moving.current = window.setTimeout(() => list.classList.remove('is-opening', 'is-closing'), ms('spring-soft-dur'));
+      const at = opened === null ? undefined : layout.indexOf.get(opened);
+      if (at !== undefined) {
+        const from = layout.offsets[at] ?? 0;
+        const dur = ms('spring-soft-dur');
+        const easing = token('spring-soft');
+        for (const el of list.querySelectorAll<HTMLElement>('[data-key]')) {
+          const k = el.dataset['key'] ?? '';
+          const i = layout.indexOf.get(k);
+          if (i === undefined || prev.layout.indexOf.has(k)) continue;
+          const top = layout.offsets[i] ?? 0;
+          el.style.zIndex = '-1';
+          play(el, [{ transform: `translateY(${from}px)`, opacity: 0 }, { transform: `translateY(${top}px)`, opacity: 1 }], {
+            duration: dur,
+            easing,
+          })?.finished.then(
+            () => (el.style.zIndex = ''),
+            // Cancelled (the row was taken out mid-way): never leave it behind the others.
+            () => (el.style.zIndex = ''),
+          );
+        }
+      }
+    }
+  }, [model, layout, range, expanded, ghosts, base.layout, base.range, heights]);
+
+  // Start the collapse of new ghosts and the growth of arrived rows, once
+  // their elements are in the DOM.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const find = (key: string): HTMLElement | null => list.querySelector(`[data-key="${CSS.escape(key)}"]`);
+    const rm = reducedMotion();
+    // A ghost is in the DOM from the render after the one that found it.
+    const ready = leaving.current.filter((g) => layout.indexOf.has(g.item.key));
+    leaving.current = leaving.current.filter((g) => !ready.includes(g));
+    for (const g of ready) {
+      const el = find(g.item.key);
+      const cls = heightClass(g.item);
+      const h0 = cls ? heights.get(g.item.key, cls) : 0;
+      const done = (): void => {
+        if (cls) heights.set(g.item.key, cls, h0);
+        setGhosts((all) => all.filter((x) => x !== g));
+      };
+      if (!el) {
+        done();
+        continue;
+      }
+      const content = el.firstElementChild ?? el;
+      let a: Animation | null;
+      if (rm) {
+        // Fades out, then the list closes up at once.
+        a = play(content, [{ opacity: 1 }, { opacity: 0 }], { duration: ms('dur-fade'), easing: 'linear', fill: 'forwards' });
+      } else {
+        play(content, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-8px)' }], {
+          duration: ms('dur-fast'),
+          easing: token('ease-in'),
+          delay: LEAVE_DELAY,
+          fill: 'both',
+        });
+        a = play(el, [{ height: `${el.offsetHeight}px` }, { height: '0px' }], {
+          duration: ms('dur-base'),
+          easing: token('ease-in-out'),
+          delay: LEAVE_DELAY,
+          fill: 'both',
+        });
+      }
+      if (a) a.finished.then(done, done);
+      else done();
+    }
+    let flashed: HTMLElement | null = null;
+    for (const key of arriving.current.splice(0)) {
+      const el = find(key);
+      if (!el) continue;
+      const i = layout.indexOf.get(key);
+      const it = i === undefined ? undefined : layout.items[i];
+      const id = it ? recordId(it) : null;
+      if (rm) fadeIn(el);
+      else {
+        el.classList.add('hi--grow');
+        const h = el.scrollHeight;
+        const a = play(el, [{ height: '0px', opacity: 0 }, { height: `${h}px`, opacity: 1 }], {
+          duration: ms('dur-base'),
+          easing: token('ease-out'),
+        });
+        const end = (): void => el.classList.remove('hi--grow');
+        if (a) a.finished.then(end, end);
+        else end();
+      }
+      if (id !== null && wasRestored(id)) {
+        // H2: the restored row flashes, so the eye finds it.
+        el.classList.remove('hi--flash');
+        void el.offsetWidth;
+        el.classList.add('hi--flash');
+        flashed = el;
+      }
+    }
+    if (flashed) {
+      const r = flashed.getBoundingClientRect();
+      const clear = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tab-h')) || 62;
+      if (r.top < 56 || r.bottom > window.innerHeight - clear - 24) {
+        window.scrollBy({ top: r.top - window.innerHeight / 3, behavior: rm ? 'auto' : 'smooth' });
+      }
+    }
+  });
+
   // ---- keyboard: arrows move between rows ----
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const list = listRef.current;
     if (!list) return;
-    const all = [...list.querySelectorAll<HTMLElement>('[data-nav]')].sort(
+    // A row that is collapsing away (a ghost, inert) is not a stop.
+    const all = [...list.querySelectorAll<HTMLElement>('[data-nav]')].filter((el) => el.closest('[inert]') === null).sort(
       (a, b) => Number(a.dataset['i']) - Number(b.dataset['i']),
     );
     const at = all.indexOf(document.activeElement as HTMLElement);
@@ -245,6 +418,8 @@ export function HistoryList({
             index={i}
             top={layout.offsets[i] ?? 0}
             height={it.type === 'pending' ? itemHeight(it, heights, model.query.grouping) : undefined}
+            ghost={!base.layout.indexOf.has(it.key)}
+            epoch={model.query}
             measure={measure}
             ix={ix}
             symbol={symbol}
@@ -292,6 +467,8 @@ const ItemView = memo(function ItemView({
   index,
   top,
   height,
+  ghost,
+  epoch,
   measure,
   ix,
   symbol,
@@ -302,6 +479,10 @@ const ItemView = memo(function ItemView({
   readonly index: number;
   readonly top: number;
   readonly height: number | undefined;
+  /** A row that has left and is collapsing (H1): not interactive. */
+  readonly ghost: boolean;
+  /** The query: card totals roll only on a change within one query (H3). */
+  readonly epoch: unknown;
   readonly measure: (el: HTMLDivElement | null) => void;
   readonly ix: DatasetIndex;
   readonly symbol: string;
@@ -310,13 +491,14 @@ const ItemView = memo(function ItemView({
 }) {
   const cls = heightClass(item);
   const style = { transform: `translateY(${top}px)`, ...(height !== undefined ? { height } : {}) };
-  const piece = `hi hi--${item.type}${item.last ? ' hi--last' : ''}`;
+  const piece = `hi hi--${item.type}${item.last ? ' hi--last' : ''}${ghost ? ' hi--ghost' : ''}`;
   const common = {
     ref: measure,
     className: piece,
     style,
     'data-key': item.key,
     ...(cls ? { 'data-hc': cls } : {}),
+    ...(ghost ? { 'aria-hidden': true, inert: true } : {}),
   };
 
   switch (item.type) {
@@ -331,9 +513,16 @@ const ItemView = memo(function ItemView({
           <div className="hcard-head">
             <h2 className="hcard-head__title">{cardTitle(s.period, today)}</h2>
             <p className="hcard-head__totals" aria-label={totalsLabel(s.income, s.spending, symbol)}>
-              {s.income > 0 && <span className="amount--income">+{formatMoney(s.income, symbol)}</span>}
+              {s.income > 0 && (
+                <Roll className="amount--income" text={`+${formatMoney(s.income, symbol)}`} value={s.income} epoch={epoch} />
+              )}
               {(s.spending > 0 || s.income <= 0) && (
-                <span className="amount--expense">−{formatMoney(s.spending, symbol)}</span>
+                <Roll
+                  className="amount--expense"
+                  text={`−${formatMoney(s.spending, symbol)}`}
+                  value={s.spending}
+                  epoch={epoch}
+                />
               )}
             </p>
           </div>

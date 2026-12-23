@@ -152,7 +152,7 @@
   border-radius: 50%;
   background: var(--knob);
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.18), 0 0 0 0.5px rgb(0 0 0 / 0.04);
-  transition: transform var(--dur-base) var(--ease-spring-soft);
+  transition: transform var(--spring-snappy-dur) var(--spring-snappy);
 }
 
 .switch:checked {
@@ -251,6 +251,49 @@ fieldset.group {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
+}
+
+/* A4: the first-run screen's parts rise in, one after another (50ms apart:
+   a slower stagger for a one-time moment). Transactions never animates in. */
+.first-run > * {
+  animation: fr-rise var(--spring-soft-dur) var(--spring-soft) calc(var(--fr-i, 6) * 50ms + 80ms) backwards;
+}
+
+.first-run > :nth-child(1) {
+  --fr-i: 0;
+}
+
+.first-run > :nth-child(2) {
+  --fr-i: 1;
+}
+
+.first-run > :nth-child(3) {
+  --fr-i: 2;
+}
+
+.first-run > :nth-child(4) {
+  --fr-i: 3;
+}
+
+.first-run > :nth-child(5) {
+  --fr-i: 4;
+}
+
+.first-run > :nth-child(6) {
+  --fr-i: 5;
+}
+
+@keyframes fr-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .first-run > * {
+    animation: fade-in var(--dur-fade) linear backwards;
+  }
 }
 
 .first-run h1 {

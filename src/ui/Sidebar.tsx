@@ -26,6 +26,8 @@ export function Sidebar({ active, badge = null, onSelect }: SidebarProps) {
   return (
     <nav className="sidebar" aria-label="Main" onKeyDown={onKeyDown}>
       <div className="sidebar__brand">Lekka</div>
+      <div className="sidebar__items" style={{ ['--i' as string]: TABS.findIndex((t) => t.id === active) }}>
+        <div className="sidebar__fill" aria-hidden="true" />
       {TABS.map((t, i) => {
         const isActive = t.id === active;
         return (
@@ -50,6 +52,7 @@ export function Sidebar({ active, badge = null, onSelect }: SidebarProps) {
           </button>
         );
       })}
+      </div>
     </nav>
   );
 }

@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { detentOffsets, rubberBand, settle, type Detent } from './sheetMath';
+import { SHEET, springTo } from './spring';
 
 export interface SheetProps {
   readonly open: boolean;
@@ -37,8 +38,12 @@ const WIDE = '(min-width: 900px) and (min-height: 500px)';
 const REDUCED = '(prefers-reduced-motion: reduce)';
 const FOCUSABLE =
   'a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])';
-const SLOW = 'transform var(--dur-slow) var(--ease-spring-soft)';
-const EXIT = 'transform var(--dur-base) var(--ease-in)';
+// S1: presenting is a CSS transition on the sheet spring. Releases and
+// dismissals after a drag use the JS spring (spring.ts), which carries the
+// flick's velocity; a linear() curve always starts at rest.
+const SLOW = 'transform var(--spring-sheet-dur) var(--spring-sheet)';
+/** Unmount even if the spring never reports (a hidden tab pauses rAF). */
+const EXIT_MAX_MS = 700;
 
 type Phase = 'closed' | 'enter' | 'open' | 'exit';
 
@@ -115,6 +120,10 @@ export function Sheet({
   const opener = useRef<HTMLElement | null>(null);
   const detent = useRef<Detent>(initialDetent);
   const drag = useRef<DragState | null>(null);
+  /** The running spring, if any, and where it has the panel now. */
+  const spring = useRef<{ cancel: () => void; y: number } | null>(null);
+  /** Velocity of the drag that asked to close, carried into the dismiss spring. */
+  const flick = useRef(0);
   const live = useRef({ open, onClose, wide, detents });
   useLayoutEffect(() => {
     live.current = { open, onClose, wide, detents };
@@ -133,21 +142,66 @@ export function Sheet({
     [geometry],
   );
 
+  const stopSpring = useCallback(() => {
+    spring.current?.cancel();
+    spring.current = null;
+  }, []);
+  useEffect(() => stopSpring, [stopSpring]);
+
+  /**
+   * Puts the panel at `y`. Below the lowest detent the scrim thins with the
+   * distance to the bottom of the screen (1 − progress × 0.6), so it follows
+   * a drag; at or above it the stylesheet's value holds.
+   */
+  const place = useCallback(
+    (y: number) => {
+      const p = panelRef.current;
+      if (!p) return;
+      p.style.transform = `translateY(${y}px)`;
+      const scrim = rootRef.current?.querySelector<HTMLElement>('.sheet-scrim');
+      if (!scrim) return;
+      const { full, offsets } = geometry();
+      const lo = offsets[offsets.length - 1]?.offset ?? 0;
+      if (y <= lo || full <= lo) scrim.style.opacity = '';
+      else scrim.style.opacity = String(Math.max(0, 1 - (0.6 * (y - lo)) / (full - lo)));
+    },
+    [geometry],
+  );
+
   /** Moves the panel to a detent. `animate` uses the spring; reduced motion never slides. */
   const goTo = useCallback(
-    (d: Detent, animate: boolean) => {
+    (d: Detent, animate: boolean, velocity?: number) => {
       const p = panelRef.current;
       if (!p || live.current.wide) return;
+      stopSpring();
       const { offsets } = geometry();
       const target = (offsets.find((o) => o.detent === d) ?? offsets[0]) ?? { detent: d, offset: 0 };
       detent.current = target.detent;
       p.style.setProperty('--sheet-off', `${target.offset}px`);
       // Under reduced motion the CSS opacity fade must stay in charge: no inline transition.
       const reduced = matchMedia(REDUCED).matches;
+      if (velocity !== undefined && animate && !reduced) {
+        // S2: a released drag springs on from where it is, at the speed it was let go.
+        const from = drag.current?.offset ?? new DOMMatrixReadOnly(getComputedStyle(p).transform).m42;
+        p.style.transition = 'none';
+        const run = { y: from, cancel: () => undefined as void };
+        run.cancel = springTo(from, target.offset, velocity, {
+          ...SHEET,
+          onUpdate: (y) => {
+            run.y = y;
+            place(y);
+          },
+          onDone: () => {
+            if (spring.current === run) spring.current = null;
+          },
+        });
+        spring.current = run;
+        return;
+      }
       p.style.transition = reduced ? '' : animate ? SLOW : 'none';
-      p.style.transform = `translateY(${target.offset}px)`;
+      place(target.offset);
     },
-    [geometry],
+    [geometry, place, stopSpring],
   );
 
   // Enter: start below the screen (phone), flush styles, then settle on the detent.
@@ -176,13 +230,40 @@ export function Sheet({
     setPhase('open');
   }, [phase, wide, detents, initialDetent, geometry, goTo]);
 
-  // Exit: slide away, restore focus, unmount when done.
+  // Exit: slide away on the sheet spring (with the flick's velocity, if a
+  // drag dismissed it), restore focus, unmount when 95% of the way down.
   useEffect(() => {
     if (phase !== 'exit') return;
     const p = panelRef.current;
+    let t = 0;
+    const close = (): void => {
+      window.clearTimeout(t);
+      setPhase('closed');
+    };
+    const scrim = rootRef.current?.querySelector<HTMLElement>('.sheet-scrim');
+    // The stylesheet fades the scrim out (--dur-fast) from wherever a drag left it.
+    if (scrim) scrim.style.opacity = '';
     if (p && !wide && !matchMedia(REDUCED).matches) {
-      p.style.transition = EXIT;
-      p.style.transform = `translateY(${p.offsetHeight}px)`;
+      const from = spring.current?.y ?? new DOMMatrixReadOnly(getComputedStyle(p).transform).m42;
+      stopSpring();
+      p.style.transition = 'none';
+      const end = p.offsetHeight + 20;
+      const v = flick.current;
+      flick.current = 0;
+      const run = { y: from, cancel: () => undefined as void };
+      run.cancel = springTo(from, end, v, {
+        ...SHEET,
+        onUpdate: (y) => {
+          run.y = y;
+          p.style.transform = `translateY(${y}px)`;
+        },
+        doneAt: (y) => y >= from + (end - from) * 0.95,
+        onDone: close,
+      });
+      spring.current = run;
+      t = window.setTimeout(close, EXIT_MAX_MS);
+    } else {
+      t = window.setTimeout(close, 260);
     }
     // Only while focus is still in a sheet (or nowhere): when two sheets close
     // together (a question over Edit Transaction), the one beneath may already
@@ -191,26 +272,39 @@ export function Sheet({
     const at = document.activeElement;
     const ours = !at || at === document.body || at.closest('.sheet-root') !== null;
     if (back?.isConnected && ours) back.focus({ preventScroll: true });
-    const t = setTimeout(() => setPhase('closed'), 260);
-    return () => clearTimeout(t);
-  }, [phase, wide]);
+    return () => {
+      window.clearTimeout(t);
+      stopSpring();
+    };
+  }, [phase, wide, stopSpring]);
 
-  // A resize or a switch between phone and wide re-seats the panel.
+  // A resize or a switch between phone and wide re-seats the panel. Not the
+  // moment it opens: the enter effect has just started the slide to its
+  // detent, and re-seating then would end it (S1).
+  const seatedWide = useRef<boolean | null>(null);
   useEffect(() => {
-    if (phase !== 'open') return;
+    if (phase !== 'open') {
+      seatedWide.current = null;
+      return;
+    }
     const p = panelRef.current;
     if (!p) return;
-    if (wide) {
-      p.style.transform = '';
-      p.style.transition = '';
-      p.style.removeProperty('--sheet-off');
-    } else {
-      goTo(detent.current, false);
+    const was = seatedWide.current;
+    seatedWide.current = wide;
+    if (was !== null && was !== wide) {
+      if (wide) {
+        stopSpring();
+        p.style.transform = '';
+        p.style.transition = '';
+        p.style.removeProperty('--sheet-off');
+      } else {
+        goTo(detent.current, false);
+      }
     }
     const onResize = (): void => goTo(detent.current, false);
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [phase, wide, goTo]);
+  }, [phase, wide, goTo, stopSpring]);
 
   // Modal behaviour: stack, scroll lock, Escape, Tab trap.
   const mounted = phase !== 'closed';
@@ -266,14 +360,15 @@ export function Sheet({
     (y: number) => {
       const p = panelRef.current;
       if (!p) return;
-      // Grab it where it is now, even in the middle of a snap or the opening slide.
-      const shown = new DOMMatrixReadOnly(getComputedStyle(p).transform).m42;
+      // Grab it where it is now, even in the middle of a spring or the opening slide.
+      const shown = spring.current?.y ?? new DOMMatrixReadOnly(getComputedStyle(p).transform).m42;
+      stopSpring();
       p.style.transition = 'none';
       p.style.transform = `translateY(${shown}px)`;
       const offset = shown;
       drag.current = { startY: y, startOffset: offset, offset, samples: [{ t: performance.now(), y }] };
     },
-    [],
+    [stopSpring],
   );
 
   const moveDrag = useCallback(
@@ -283,33 +378,42 @@ export function Sheet({
       if (!d || !p) return;
       const top = geometry().offsets[0]?.offset ?? 0;
       d.offset = Math.max(rubberBand(d.startOffset + (y - d.startY), top), -80);
-      p.style.transform = `translateY(${d.offset}px)`;
+      place(d.offset);
       const now = performance.now();
       d.samples.push({ t: now, y });
       while (d.samples.length > 2 && now - (d.samples[0] as { t: number }).t > 100) d.samples.shift();
     },
-    [geometry],
+    [geometry, place],
   );
 
   const endDrag = useCallback(() => {
     const d = drag.current;
-    drag.current = null;
     if (!d) return;
     const a = d.samples[0];
     const b = d.samples[d.samples.length - 1];
     const dt = a && b ? b.t - a.t : 0;
+    // Held still before release (no move for 100 ms): no flick, settle on position.
+    const held = b ? performance.now() - b.t > 100 : true;
     // A floor on dt keeps two near-simultaneous events from reading as an absurd speed.
-    const velocity = a && b ? ((b.y - a.y) / Math.max(dt, 16)) * 1000 : 0;
+    const velocity = a && b && !held ? ((b.y - a.y) / Math.max(dt, 16)) * 1000 : 0;
     const { full, offsets } = geometry();
     const r = settle(d.offset, velocity, offsets, full);
     if (r === 'dismiss') {
+      drag.current = null;
+      // The dismiss spring starts at the panel's place, at the flick's speed.
+      spring.current = { y: d.offset, cancel: () => undefined };
+      flick.current = Math.max(0, velocity);
       live.current.onClose();
       // If the owner keeps the sheet open (for example, it is busy), come back.
       setTimeout(() => {
-        if (live.current.open) goTo(detent.current, true);
+        if (live.current.open) {
+          flick.current = 0;
+          goTo(detent.current, true);
+        }
       }, 60);
     } else {
-      goTo(r.detent, true);
+      goTo(r.detent, true, velocity);
+      drag.current = null;
     }
   }, [geometry, goTo]);
 

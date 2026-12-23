@@ -29,18 +29,18 @@ export function InsightsScreen() {
   return (
     <section className="screen insights" aria-busy={!data.ready}>
       <LargeTitle title="Insights" />
-      <PeriodSelector value={type} onChange={setType} className="insights__periods" />
+      <PeriodSelector value={type} onChange={setType} className="insights__periods" thumb />
       {!data.ready ? (
         <div className="insights__skeleton skeleton" aria-hidden="true" />
       ) : (
         <>
           <div className="insights__summary" role="list" aria-label="Summary">
-            {model.summary.map((card) => (
-              <SummaryCard key={card.measure} card={card} type={type} data={data} />
+            {model.summary.map((card, i) => (
+              <SummaryCard key={card.measure} card={card} type={type} data={data} order={i} />
             ))}
           </div>
 
-          <Highlights model={model} ix={ix} symbol={symbol} />
+          <Highlights model={model} ix={ix} symbol={symbol} order={model.summary.length} />
 
           <h2 className="group-title">By tag</h2>
           {model.tagCards.length === 0 ? (
@@ -49,9 +49,10 @@ export function InsightsScreen() {
             </p>
           ) : (
             <div className="insights__tags" role="list" aria-label="Spending by tag">
-              {model.tagCards.map((card) => (
+              {model.tagCards.map((card, i) => (
                 <TagCard
                   key={card.tagId}
+                  order={Math.min(model.summary.length + 3 + i, 7)}
                   card={card}
                   tag={tagOf(ix, card.tagId, 'expense')}
                   type={type}

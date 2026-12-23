@@ -7,6 +7,7 @@ import type { LocalDate } from '../../core/types';
 import type { AppState } from '../../state/app';
 import { useAppState } from '../../state/react';
 import { selectIndex } from '../../state/selectors';
+import { Roll } from '../../ui/Roll';
 import { MoreGlyph } from './glyphs';
 
 const identity = (s: AppState): AppState => s;
@@ -44,17 +45,20 @@ export const BudgetHeader = memo(function BudgetHeader({
 }) {
   const value = useMonthUnderOver(today);
   const over = value !== null && roundRupees(value) < 0;
-  // A changed figure is new text (keyed), not old text pushed aside: nothing shifts.
+  // T5: after a save or an edit only the changed digits roll, inside the
+  // figure's own width; the first fill after the skeleton is a fade, not a roll.
   return (
     <header className="tx-header">
       <p className="tx-header__text" data-testid="budget-header">
         {value === null ? (
           <span className="skeleton" aria-label="Loading this month’s budget" role="img" />
         ) : (
-          <span key={`${roundRupees(value)}`} className="tx-header__fill">
-            <span className="tx-header__fig">{formatMoney(Math.abs(value), symbol)}</span>{' '}
-            <span className={over ? 'tx-header__over' : 'tx-header__under'}>{over ? 'over' : 'under'}</span> budget this
-            month
+          <span className="tx-header__fill">
+            <Roll className="tx-header__fig" text={formatMoney(Math.abs(value), symbol)} value={roundRupees(value)} />{' '}
+            <span key={over ? 'over' : 'under'} className={over ? 'tx-header__over' : 'tx-header__under'}>
+              {over ? 'over' : 'under'}
+            </span>{' '}
+            budget this month
           </span>
         )}
       </p>

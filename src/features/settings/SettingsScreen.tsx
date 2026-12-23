@@ -10,6 +10,8 @@ import { ChunkBoundary } from '../../ui/ChunkBoundary';
 import { LargeTitle } from '../../ui/LargeTitle';
 import { lazyChunk } from '../../ui/lazyChunk';
 import { Sheet } from '../../ui/Sheet';
+import { reducedMotion } from '../../ui/motion';
+import { applyTheme } from '../../state/theme';
 import { InstallNotice } from '../data/InstallNotice';
 import { backUpNow, backupOutcomeMessage, csvOutcomeMessage, exportCsv } from '../data/operations';
 import { RestoreButton } from '../data/RestoreButton';
@@ -64,6 +66,14 @@ function ThemeControl() {
   const theme = useAppState((s) => s.settings.theme);
   const ref = useRef<HTMLDivElement>(null);
   const index = THEMES.findIndex((t) => t.id === theme);
+  // S1: the colours crossfade (a view transition where there is one).
+  const choose = (id: ThemeChoice): void => {
+    if (id === theme) return;
+    crossfadeTheme(() => {
+      applyTheme(id);
+      void app.updateSettings({ theme: id });
+    });
+  };
   // Arrow keys move and select; only the selected radio is in the Tab order.
   const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -71,7 +81,7 @@ function ThemeControl() {
     const t = next < 0 ? undefined : THEMES[next];
     if (!t) return;
     e.preventDefault();
-    void app.updateSettings({ theme: t.id });
+    choose(t.id);
     ref.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
   };
   return (
@@ -84,7 +94,7 @@ function ThemeControl() {
           aria-checked={theme === t.id}
           tabIndex={theme === t.id ? 0 : -1}
           className={`segmented__item${theme === t.id ? ' is-selected' : ''}`}
-          onClick={() => void app.updateSettings({ theme: t.id })}
+          onClick={() => choose(t.id)}
         >
           {t.label}
         </button>
@@ -209,6 +219,25 @@ function DeleteAllSheet({
       </div>
     </Sheet>
   );
+}
+
+/**
+ * A1: a theme the user picks crossfades the whole page (a same-document View
+ * Transition, Safari 18+). The theme is applied inside the callback, after the
+ * old page is captured. Without the API, or under reduced motion, it switches
+ * at once. A change of the system's scheme is never animated (theme.ts).
+ */
+function crossfadeTheme(apply: () => void): void {
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  if (typeof doc.startViewTransition !== 'function' || reducedMotion() || document.visibilityState !== 'visible') {
+    apply();
+    return;
+  }
+  try {
+    doc.startViewTransition(apply);
+  } catch {
+    apply();
+  }
 }
 
 export function SettingsScreen() {
