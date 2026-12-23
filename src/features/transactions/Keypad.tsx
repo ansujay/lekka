@@ -11,6 +11,8 @@ interface KeyProps {
   readonly label?: string;
   readonly disabled?: boolean;
   readonly testId?: string;
+  /** Wide layout: out of the Tab order (digits work from anywhere there). */
+  readonly skipTab?: boolean;
   readonly onPress: () => void;
   readonly onLongPress?: () => void;
   readonly children: ReactNode;
@@ -21,7 +23,7 @@ interface KeyProps {
  * nothing waits for click. Keyboard and VoiceOver activation arrive as a click
  * with no pointerdown before it, and act there instead.
  */
-function Key({ className, label, disabled, testId, onPress, onLongPress, children }: KeyProps) {
+function Key({ className, label, disabled, testId, skipTab, onPress, onLongPress, children }: KeyProps) {
   const upAt = useRef<number | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const release = (e: { currentTarget: HTMLElement; type: string; timeStamp: number }): void => {
@@ -39,6 +41,7 @@ function Key({ className, label, disabled, testId, onPress, onLongPress, childre
       aria-label={label}
       aria-disabled={disabled ? 'true' : undefined}
       data-testid={testId}
+      tabIndex={skipTab ? -1 : undefined}
       onPointerDown={(e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         // Keeps focus where it was (so Enter still means "save", not "this key").
@@ -76,9 +79,16 @@ const DIGIT_ROWS = [
 
 export const Keypad = memo(function Keypad({
   submitOnTag,
+  wide,
   onCheck,
 }: {
   readonly submitOnTag: boolean;
+  /**
+   * Wide layout: the laptop keyboard types digits, Backspace and Enter from
+   * anywhere, so the twelve keys leave the Tab order (Tab goes from the chips
+   * to the Today list). VoiceOver still reaches them.
+   */
+  readonly wide: boolean;
   readonly onCheck: () => void;
 }) {
   const action = useEntry((s) => checkAction(s, submitOnTag));
@@ -86,7 +96,7 @@ export const Keypad = memo(function Keypad({
   return (
     <div className="keypad" role="group" aria-label="Keypad">
       {DIGIT_ROWS.flat().map((n) => (
-        <Key key={n} onPress={digit(n)} testId={`key-${n}`}>
+        <Key key={n} onPress={digit(n)} testId={`key-${n}`} skipTab={wide}>
           {n}
         </Key>
       ))}
@@ -94,12 +104,13 @@ export const Keypad = memo(function Keypad({
         className="key--icon"
         label="Delete digit"
         testId="key-backspace"
+        skipTab={wide}
         onPress={() => entryStore.dispatch({ type: 'backspace' })}
         onLongPress={() => entryStore.dispatch({ type: 'clear' })}
       >
         <BackspaceGlyph />
       </Key>
-      <Key onPress={digit(0)} testId="key-0">
+      <Key onPress={digit(0)} testId="key-0" skipTab={wide}>
         0
       </Key>
       <Key
@@ -107,6 +118,7 @@ export const Keypad = memo(function Keypad({
         label={action === 'pickTag' ? 'Save: choose a tag' : 'Save'}
         disabled={action === 'none'}
         testId="key-save"
+        skipTab={wide}
         onPress={onCheck}
       >
         <CheckGlyph />

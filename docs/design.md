@@ -241,8 +241,20 @@ Rules (detail in motion.md §1, §4.4 and §6):
 - **Compact height**: `@media (max-height: 700px)` swaps the entry tokens
   (`--key-h`, `--chip-h`, `--tile-h`, `--tile-num`, `--memo-h`, gaps) to
   their small values. Already in `tokens.css`.
-- Manifest `"orientation": "portrait"`. Landscape phone is not designed for;
-  it stays usable (content scrolls), nothing more.
+- **Landscape phone**: `@media (orientation: landscape) and (max-height:
+  499.98px)` (disjoint from Wide). The manifest asks for `"portrait"`, but
+  iOS rotates an installed web app anyway and a web app cannot lock it, so
+  landscape is designed for:
+  - The tab bar becomes a **rail**: the same glass capsule, standing at the
+    leading edge (`--rail-x` = safe-left + 8px, `--rail-w` 60px, 4 × 52px
+    tabs, vertically centred between the safe areas), icons only (the names
+    stay as accessible names). The whole height goes to the content.
+    Scrolling screens pad their leading edge by `--rail-clear` and their
+    bottom by safe-bottom + 24px (`--tab-clear`). The Undo banner sits just
+    above the home indicator.
+  - Transactions takes two columns and never scrolls (section 8.5).
+- Rotation changes CSS only: the entry draft lives in the entry store, so
+  the typed amount, note, mode and selected tag survive it.
 - Content width on wide: lists and Insights max 720px centred; Settings
   640px; Transactions per section 8.14.
 
@@ -395,7 +407,7 @@ Vertical budget (y in px from the top of the screen):
 | Gap | 8 | 8 |
 | Memo | 318–362 (44) | 213–253 (40) |
 | Gap | 12 | 12 |
-| Chip row 1 / row 2 | 374–414 / 422–462 (40, gap 8) | 265–301 / 307–343 (36, gap 6) |
+| Chip row 1 / row 2 | 374–414 / 422–462 (40, gap 8) | 265–301 / 309–345 (36, gap 8) |
 | Gap | 12 | 12 |
 | Keypad | 474–754 (4 × 64 + 3 × 8) | 355–581 (4 × 52 + 3 × 6) |
 | Gap | 12 | 12 |
@@ -446,17 +458,41 @@ whole tile is a button: `aria-label="Expense, ₹280. Switch to income"`.
 
 **Memo.** Single-line input at the gutter, height `--memo-h`, radius
 `--r-sm`, `--surface` with a hairline border, placeholder "Add a note" in
-`--label-3`, `--fs-input`. Never focused automatically. Enter blurs it.
+`--label-3`, `clamp(16px, 1rem, 20px)`: never below 16px (iOS zoom), and
+capped at 20px inside the fixed layout (section 9). Never focused
+automatically. Enter blurs it.
 
 **Chip rows.** One horizontal scroller holding two flex rows that scroll
 together (`overflow-x: auto`, padding-inline and `scroll-padding-inline`
 16px, scrollbar hidden, `overscroll-behavior-x: contain`). Row 1 holds the
 first ceil(n/2) tags in tag order, row 2 the rest followed by Edit Tags, so
 reading order runs left to right, then down. Income mode: one row. On wide
-screens chips wrap instead.
+screens chips wrap instead. On touch (`pointer: coarse`) each chip's hit area
+is 44px tall without changing its look: an invisible `::before` reaching
+(44 − `--chip-h`) / 2 above and below, which the strip's 4px slack and the
+44px row pitch (`--chip-h` + `--chip-gap`, 40 + 8 or 36 + 8) hold without
+neighbouring rows overlapping. The chip's hairline is an inset shadow (Edit
+Tags: an inset dashed outline), so the chip has no border to offset that
+area.
 
 **Keypad.** Grid of 3 columns × 4 rows, gap `--key-gap`, at the gutter:
 `1 2 3 / 4 5 6 / 7 8 9 / ⌫ 0 ✓`. Key width on 393px: (361 − 16) / 3 = 115px.
+
+**Landscape phone** (section 7). A grid with no page scrolling, padded by
+the safe areas (at least 8px top, 12px bottom, 16px trailing) and by
+`--rail-clear` at the leading edge:
+
+| Left column (flexible) | Right column (`min(44%, 340px)`) |
+| --- | --- |
+| Header (44), ⋯ at its end | Keypad, the full height: 4 rows of `minmax(36px, 1fr)` |
+| Amount tile (takes the spare height) | |
+| Memo (`--memo-h`) | |
+| Chip rows (2 × `--chip-h` + `--chip-gap`), scrolling sideways, fading out at the keypad side | |
+
+Rows are 8px apart, columns 20px. Keys come out 86px tall at 852×393 (insets
+59 / 21) and 84px at 667×375, so every key is well over 44px and clear of
+the rail and the home indicator. All sizes come from the viewport, so
+nothing moves after first paint.
 
 ### 8.6 Keypad key
 
@@ -479,8 +515,9 @@ screens chips wrap instead.
 ### 8.7 Tag chip
 
 - Height `--chip-h` (40; 36 compact), radius full, padding 0 14px, 6px between
-  emoji and name, min width 44px. `--surface`, 0.5px `--separator` border,
-  `--shadow-1`.
+  emoji and name, min width 44px. `--surface`, 0.5px `--separator` hairline
+  (an inset shadow, so the chip has no border), `--shadow-1`. On touch the
+  hit area is 44px tall (section 8.5, Chip rows).
 - Emoji 1.1em; name `--fs-subhead` 500 `--label-1`, capped
   `min(0.88rem, 17px)` so rows keep their height. No emoji: name only.
 - Pressed: `scale(.95)` over `--dur-press`.
@@ -488,7 +525,8 @@ screens chips wrap instead.
   `--accent` border, name `--accent` 600, and a 14px check glyph in place of
   the emoji (shape cue). `aria-pressed="true"`. Pops with `--ease-spring`
   over `--dur-fast`.
-- **Edit Tags**: transparent, 1.5px **dashed** `--label-3` border, pencil
+- **Edit Tags**: transparent, 1.5px **dashed** `--label-3` edge (an inset
+  outline; the focus ring replaces it while focused), pencil
   glyph + "Edit Tags" in `--label-2`. Always last.
 - With submitOnTag on, a chip saves: accessible name "Save as Food". It
   flashes `--accent-tint` over `--dur-base` on save.
@@ -641,6 +679,10 @@ control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
   (`--knob`) with a shadow; the whole row toggles it (`role="switch"`).
 - Date: native `<input type="date">` shown as a value pill (`--fill`, radius
   8, padding 6px 10px).
+- In the ⋯ sheet the whole Date and Repeat row is the target: a tap anywhere
+  on it opens its control (`showPicker()`, else focus), and the pill itself
+  is 44px tall to the touch through a transparent 5px border (the fill stops
+  inside it), so it looks as before.
 - Repeat: a native `<select>` (Never, Daily, Weekly, Monthly, Quarterly,
   Yearly), dressed as the value pill with an up/down chevron (`.select-pill`).
   iOS opens its own menu anchored to it, which is the system version of the
@@ -675,20 +717,23 @@ control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
 
 - The content area has a 52px header row (budget sentence, ⋯ button), then
   two columns, gap 24, max total 1040px, centred, 24px padding:
-  - **Entry** (left, 400px): one `--surface` card, radius `--r-lg`, padding
+  - **Entry** (left, 400px; `clamp(320px, 56%, 400px)`, so between 900 and
+    ~1080px wide it gives way to Today): one `--surface` card, radius `--r-lg`, padding
     16, holding the amount tile, memo, chips and the keypad with keys 56px
     tall. Chips wrap at pointer size (34px tall, 12px padding, 6px gaps);
     their area takes the card's spare height (set by the window, never by
     the tags) and scrolls inside if they do not all fit, with an 18px fade
     at the bottom edge so cut-off chips read as scrollable. 17 tags + Edit
     Tags fit at 1280×800.
-  - **Today** (right, flexible, min 320px): "Today" `--fs-title-3` 600 with
+  - **Today** (right, flexible, may shrink to what is left): "Today" `--fs-title-3` 600 with
     today's + / − totals trailing, then a grouped list of today's entries in
     History row style, newest first. A new save slides in at the top over
     `--dur-base`. Empty: "Nothing yet today" in `--label-3`.
 - Keyboard: digits and Backspace edit the amount anywhere on the screen
   unless a text field has focus; Enter saves (when a tag is selected, or the
-  last-focused chip); Tab moves through tile, memo, chip group; arrow keys
+  last-focused chip); Tab moves through tile, memo, chip group, then the
+  Today list (the keypad keys are not Tab stops here, since the keyboard
+  already types digits anywhere; VoiceOver still reaches them); arrow keys
   move within the chip group and Enter / Space saves (or selects) the
   focused chip; typing a letter in the chip group jumps to the first tag
   starting with it; Escape clears the amount, or closes an open sheet.

@@ -166,10 +166,23 @@
     --key-h: 52px;
     --key-gap: 6px;
     --chip-h: 36px;
-    --chip-gap: 6px;
+    --chip-gap: 8px; /* 36 + 8: a 44px row pitch, so the chips' 44px hit areas meet without overlapping */
     --tile-h: 88px;
     --tile-num: 46px;
     --memo-h: 40px;
+  }
+}
+
+/* Landscape phone (docs/design.md §7): iOS rotates an installed web app
+   whatever the manifest says. The tab bar becomes a rail beside the content,
+   so the height goes to the content. Same literal as in shell.css and
+   transactions.css. */
+@media (orientation: landscape) and (max-height: 499.98px) {
+  :root {
+    --rail-w: 60px;
+    --rail-x: calc(var(--safe-l) + 8px);
+    --rail-clear: calc(var(--rail-x) + var(--rail-w) + 16px);
+    --tab-clear: calc(var(--safe-b) + var(--sp-6));
   }
 }
 
