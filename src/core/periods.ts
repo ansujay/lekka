@@ -121,6 +121,8 @@ export function periodsBetween(type: PeriodType, from: LocalDate, to: LocalDate)
   let p = periodContaining(type, from);
   while (p.start <= to) {
     out.push(p);
+    // Stop before stepping past `to`: the next period may lie outside the supported range.
+    if (p.end >= to) break;
     p = nextPeriod(p);
   }
   return out;

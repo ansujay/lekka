@@ -40,6 +40,12 @@ export function rupeesToPaise(rupees: number): Paise {
   return rupees * 100;
 }
 
+/**
+ * Most integer (rupee) digits a decimal may have. 13 digits × 100 is always a
+ * safe integer number of paise; 14 need not be.
+ */
+const MAX_INT_DIGITS = 13;
+
 const DECIMAL_RE = /^(\d*)(?:\.(\d*))?$/;
 
 interface Decimal {
@@ -55,7 +61,7 @@ function parseDecimal(text: string): Decimal | null {
   const frac = m[2] ?? '';
   if (int.length === 0 && frac.length === 0) return null;
   const stripped = int.replace(/^0+/, '');
-  if (stripped.length > 15) return null;
+  if (stripped.length > MAX_INT_DIGITS) return null;
   return { int: stripped, frac };
 }
 
@@ -102,9 +108,11 @@ const OPY_FRACTION: Readonly<Record<Frequency, readonly [bigint, bigint]>> = {
 
 /**
  * Amount after changing frequency, keeping the yearly total, rounded half up
- * to the whole rupee, minimum ₹1.
+ * to the whole rupee, minimum ₹1. An unchanged frequency returns the amount
+ * unchanged (no rounding).
  */
 export function rescaleAmount(amountMinor: Paise, from: Frequency, to: Frequency): Paise {
+  if (from === to) return amountMinor;
   const [nf, df] = OPY_FRACTION[from];
   const [nt, dt] = OPY_FRACTION[to];
   const num = BigInt(Math.round(amountMinor)) * nf * dt;

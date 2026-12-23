@@ -4,6 +4,10 @@ import type { EpochMs, LocalDate } from './types';
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+/** First and last supported dates (docs/core-api.md §3). Nothing in core returns a date outside them. */
+export const MIN_DATE = '1900-01-01' as LocalDate;
+export const MAX_DATE = '2999-12-31' as LocalDate;
+
 export function isLeapYear(y: number): boolean {
   return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 }
@@ -104,8 +108,13 @@ export function epochDay(d: LocalDate): number {
   return daysFromCivil(y, m, dd);
 }
 
+const MIN_EPOCH_DAY = daysFromCivil(1900, 1, 1);
+const MAX_EPOCH_DAY = daysFromCivil(2999, 12, 31);
+
+/** Throws RangeError for a non-integer or a day outside MIN_DATE … MAX_DATE. */
 export function fromEpochDay(n: number): LocalDate {
   if (!Number.isInteger(n)) throw new RangeError(`Epoch day must be an integer: ${n}`);
+  if (n < MIN_EPOCH_DAY || n > MAX_EPOCH_DAY) throw new RangeError(`Date out of range (1900–2999): epoch day ${n}`);
   const [y, m, d] = civilFromDays(n);
   return format(y, m, d);
 }

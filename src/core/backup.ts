@@ -1,6 +1,7 @@
 // Backup schema v1: serialise, parse, validate, replace (docs/core-api.md §13.3).
 import { isLocalDate } from './dates';
 import { canonicalJson } from './merge';
+import { normalizeTagName } from './tags';
 import type { Dataset, Entry, EpochMs, LocalDate, Result, Series, Settings, Tag } from './types';
 import { FREQUENCIES } from './types';
 
@@ -191,7 +192,8 @@ function put(d: Draft, key: string, v: unknown): void {
 function readTag(r: Reader): Draft {
   const d: Draft = {};
   put(d, 'id', r.idString('id'));
-  put(d, 'name', r.text('name', true, true));
+  const name = r.text('name', true, true);
+  put(d, 'name', name === undefined ? undefined : normalizeTagName(name));
   put(d, 'emoji', r.text('emoji', false, false));
   put(d, 'kind', r.oneOf('kind', KINDS));
   put(d, 'order', r.int('order', true, Number.MIN_SAFE_INTEGER));
