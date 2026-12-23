@@ -1,8 +1,11 @@
 name: CI
 
+# One workflow so that a push to main deploys only what passed every check
+# (lint, types, unit, build, size, data guard, audit and Chromium e2e).
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -36,6 +39,29 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+      # The e2e web server rebuilt dist/ from this commit; ship exactly that.
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
 
   e2e-webkit:
     runs-on: ubuntu-latest

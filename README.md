@@ -36,3 +36,4 @@ npm run test:e2e     # Playwright against the built site (vite preview)
   Pages projects of the same account. **Never rename the repository.** Caches
   are prefixed `lekka-` and the database is named `lekka`.
 - Pages must be set to "GitHub Actions" as the source in the repository settings.
+  The `CI` workflow deploys a push to `main` only after every check passes.
