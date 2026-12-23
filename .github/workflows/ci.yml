@@ -49,7 +49,8 @@ jobs:
 
   deploy:
     needs: [check, e2e-webkit]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       pages: write
