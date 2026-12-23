@@ -181,6 +181,8 @@ test.describe('tags sheet', () => {
     await openSettings(page);
     const sheet = await openTags(page, 'Income');
     const handle = sheet.getByRole('slider', { name: 'Reorder Salary' });
+    // On a phone the sheet slides up (docs/motion.md S1): take the handle's place once it has arrived.
+    await resting(async () => (await sheet.boundingBox())?.y ?? -1);
     const box = await handle.boundingBox();
     if (!box) throw new Error('no handle');
     const x = box.x + box.width / 2;

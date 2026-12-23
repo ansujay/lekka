@@ -14,6 +14,8 @@ export function reducedMotion(): boolean {
     reduced = reducedMq.matches;
     reducedMq.addEventListener('change', (e) => {
       reduced = e.matches;
+      // The motion tokens differ under reduced motion.
+      tokens.clear();
     });
   }
   return reduced;
@@ -33,9 +35,22 @@ export function canAnimate(): boolean {
   return document.visibilityState === 'visible' && performance.now() - shownAt > 400;
 }
 
-/** A motion token, in ms (durations) or as a string (easings). Read when an animation starts, never per frame. */
+// Token values, read once each. getComputedStyle on a document React has just
+// changed forces a style recalculation, and tokens are read inside layout
+// effects (the roll after a save, FLIP), so reading them every time put that
+// work in front of the next task. Motion tokens only vary with the
+// reduced-motion setting, which clears this.
+const tokens = new Map<string, string>();
+
+/** A motion token: a duration or an easing, as written. Cached; never read per frame. */
 export function token(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+  reducedMotion();
+  let v = tokens.get(name);
+  if (v === undefined) {
+    v = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+    tokens.set(name, v);
+  }
+  return v;
 }
 
 /** A duration token in ms. The build may write 240ms as .24s, so the unit is read. */
@@ -82,27 +97,37 @@ export interface RollSlot {
   readonly c: string;
   /** Changed: its place among the changed slots, counted from the right (capped). */
   readonly rank?: number;
-  /** The digit leaving this slot, when a digit replaces a digit. */
+  /** The character leaving this slot, when it replaces one. */
   readonly old?: string;
 }
 
+/** Where the number starts: everything before the first digit is the sign and currency symbol. */
+function lead(chars: readonly string[]): number {
+  const i = chars.findIndex((c) => /\d/.test(c));
+  return i < 0 ? chars.length : i;
+}
+
 /**
- * Which characters of `to` roll when it replaces `from`: those that differ,
- * aligned from the right, the rightmost first. With no `from`, none.
+ * Which characters of `to` roll when it replaces `from`. The sign and the
+ * currency symbol in front never roll: they stay where they are while the
+ * number changes width beside them. The rest is compared aligned from the
+ * right; each character that differs rolls, the rightmost first, and the
+ * character it replaces (if there was one) leaves. With no `from`, none.
  */
 export function rollPlan(from: string | null, to: string): RollSlot[] {
   const out: RollSlot[] = [...to].map((c) => ({ c }));
   if (from === null || from === to) return out;
   const n = out.length;
+  const fixed = lead(out.map((s) => s.c));
   const chars = [...from];
   const m = chars.length;
+  const oldFixed = lead(chars);
   let rank = 0;
-  for (let k = 1; k <= n; k++) {
+  for (let k = 1; n - k >= fixed; k++) {
     const slot = out[n - k];
-    const oc = chars[m - k];
+    const oc = m - k >= oldFixed ? chars[m - k] : undefined;
     if (!slot || slot.c === oc) continue;
-    const digits = oc !== undefined && /\d/.test(oc) && /\d/.test(slot.c);
-    out[n - k] = { c: slot.c, rank: Math.min(rank++, MAX_STAGGER), ...(digits ? { old: oc } : {}) };
+    out[n - k] = { c: slot.c, rank: Math.min(rank++, MAX_STAGGER), ...(oc !== undefined ? { old: oc } : {}) };
   }
   return out;
 }
@@ -120,7 +145,8 @@ export function rollTo(g: HTMLElement, from: string | null, to: string, dir: 1 |
   g.dataset['v'] = to;
   const rm = reducedMotion();
   const plan = rollPlan(rm ? null : from, to);
-  const stagger = ms('stagger');
+  // Read only when something rolls: a first value (launch) costs no style read.
+  const stagger = plan.some((x) => x.rank !== undefined) ? ms('stagger') : 0;
   const doc = g.ownerDocument;
   const frag = doc.createDocumentFragment();
   for (const slot of plan) {

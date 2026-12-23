@@ -59,6 +59,8 @@ export function PeriodSelector({
   const index = PERIOD_TYPES.indexOf(value);
   const drag = useRef<{ id: number; x0: number; from: number; x: number; t: number; v: number } | null>(null);
   const stop = useRef<(() => void) | null>(null);
+  /** When the last thumb drag was released (event time). */
+  const draggedAt = useRef<number | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
   // I1: the thumb can be dragged along the track; on release it springs to the
@@ -78,7 +80,8 @@ export function PeriodSelector({
     if (!d || d.id !== e.pointerId || !th) return;
     const max = (PERIOD_TYPES.length - 1) * segWidth();
     const x = Math.max(0, Math.min(max, d.from + e.clientX - d.x0));
-    if (!ref.current?.dataset['drag'] && Math.abs(x - d.from) < 4) return;
+    // The attribute is present with an empty value: test for its presence.
+    if (ref.current?.dataset['drag'] === undefined && Math.abs(x - d.from) < 4) return;
     const dt = (e.timeStamp - d.t) / 1000;
     if (dt > 0) d.v = (x - d.x) / dt;
     d.x = x;
@@ -91,9 +94,14 @@ export function PeriodSelector({
     drag.current = null;
     const group = ref.current;
     const th = thumbOf();
-    if (!d || d.id !== e.pointerId || !group?.dataset['drag'] || !th) return;
+    if (!d || d.id !== e.pointerId || group?.dataset['drag'] === undefined || !th) return;
     delete group.dataset['drag'];
+    // The click that ends this press goes to the segment the drag started on
+    // (it holds the pointer): it must not choose that segment again.
+    draggedAt.current = e.timeStamp;
     const w = segWidth();
+    // Held still before letting go: the speed of the last move no longer counts.
+    if (e.timeStamp - d.t > 80) d.v = 0;
     const next = w > 0 ? Math.max(0, Math.min(PERIOD_TYPES.length - 1, Math.round((d.x + d.v * 0.08) / w))) : index;
     const t = PERIOD_TYPES[next];
     if (reducedMotion()) th.style.transform = '';
@@ -146,7 +154,12 @@ export function PeriodSelector({
             aria-label={PERIOD_LONG[t]}
             tabIndex={on ? 0 : -1}
             className={`segmented__item${thumb ? ' period-seg__item' : ''}${on ? selected : ''}`}
-            onClick={() => onChange(t)}
+            onClick={(e) => {
+              const at = draggedAt.current;
+              draggedAt.current = null;
+              if (at !== null && e.timeStamp - at >= 0 && e.timeStamp - at < 400) return;
+              onChange(t);
+            }}
             onPointerDown={(e) => onDown(e, on)}
             onPointerMove={onMove}
             onPointerUp={onUp}

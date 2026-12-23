@@ -220,16 +220,93 @@ test.describe('motion', () => {
     await page.mouse.up();
     await page.waitForTimeout(700);
     expect(Math.abs(((await handle.boundingBox())?.y ?? 0) - hb.y)).toBeLessThan(1.5);
-    // Dragged most of the way down it springs out (the flick velocity is
-    // covered by the spring unit tests: timing it here is flaky under load).
-    const sb = await sheet.boundingBox();
-    if (!sb) throw new Error('no sheet');
+    // Dragged most of the way down and held still, it springs out on position
+    // alone (the flick velocity is covered by the spring unit tests: timing it
+    // here is flaky under load).
+    const below = (page.viewportSize()?.height ?? 0) - hb.y;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x, y + sb.height * 0.7, { steps: 6 });
+    await page.mouse.move(x, y + below * 0.8, { steps: 6 });
+    await page.waitForTimeout(150);
     await page.mouse.up();
     await expect(page.locator('.sheet-root')).toHaveCount(0);
     await typeKeys(page, '4');
     await expect(amount(page)).toHaveText('₹4');
+  });
+
+  test('phone: a sheet slides up when it opens (S1)', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone sheet only');
+    await page.goto('/lekka/');
+    await startFresh(page);
+    // Record the panel's transform transition and how far below its detent it was seen.
+    await page.evaluate(() => {
+      const w = window as unknown as { __slide: { ran: boolean; ended: boolean } };
+      w.__slide = { ran: false, ended: false };
+      const on = (kind: 'ran' | 'ended') => (e: TransitionEvent) => {
+        if (e.propertyName === 'transform' && (e.target as Element).classList.contains('sheet')) w.__slide[kind] = true;
+      };
+      document.addEventListener('transitionrun', on('ran'), true);
+      document.addEventListener('transitionend', on('ended'), true);
+    });
+    await page.getByTestId('options-button').click();
+    await expect(page.getByTestId('options-sheet')).toBeVisible();
+    // The slide ran to its end: nothing cut it short (a cancelled transition never ends).
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __slide: { ran: boolean; ended: boolean } }).__slide))
+      .toEqual({ ran: true, ended: true });
+  });
+
+  test('coming back to Transactions does not replay the tile label rise', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const label = page.locator('.tile__label-text');
+    await expect(label).not.toHaveClass(/tile__label-text--in/);
+    await save(page, '120', 'Food');
+    // On screen, the label did change ("✓ Saved" and back): that one animates.
+    await expect(label).toHaveClass(/tile__label-text--in/);
+    await nav(page).getByRole('button', { name: 'History' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+    await nav(page).getByRole('button', { name: 'Transactions' }).click();
+    await expect(page.getByTestId('amount-tile')).toBeVisible();
+    await expect(label).not.toHaveClass(/tile__label-text--in/);
+    // Entering Transactions is opacity only: nothing on the screen runs a transform.
+    const moving = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => a.effect instanceof KeyframeEffect && a.effect.target?.closest('.tx') !== null)
+        .flatMap((a) => (a.effect as KeyframeEffect).getKeyframes())
+        .some((k) => 'transform' in k && k['transform'] !== 'none'),
+    );
+    expect(moving).toBe(false);
+  });
+
+  test('Insights: the period thumb can be dragged to another period (I1)', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await nav(page).getByRole('button', { name: 'Insights' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();
+    const group = page.locator('.insights__periods');
+    const on = group.locator('[aria-checked="true"]');
+    await expect(on).toHaveText('M');
+    const b = await on.boundingBox();
+    if (!b) throw new Error('no segment');
+    const y = b.y + b.height / 2;
+    await page.mouse.move(b.x + b.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 - b.width * 2, y, { steps: 10 });
+    await page.waitForTimeout(150); // held still: the place decides, not the speed
+    await page.mouse.up();
+    // Two segments to the left of M (D W 2W M 3M Y), and the click that ends the press does not undo it.
+    await expect(on).toHaveText('W');
+    // The thumb comes to rest under it, back in the stylesheet's hands.
+    const thumb = group.locator('.period-seg__thumb');
+    await expect(group).not.toHaveAttribute('data-drag');
+    await expect.poll(() => thumb.evaluate((el) => (el as HTMLElement).style.transform)).toBe('');
+    const tb = await thumb.boundingBox();
+    const wb = await on.boundingBox();
+    expect(Math.abs((tb?.x ?? 0) + (tb?.width ?? 0) / 2 - ((wb?.x ?? 0) + (wb?.width ?? 0) / 2))).toBeLessThan(3);
+    // A plain tap still chooses.
+    await group.getByRole('radio', { name: 'Year' }).click();
+    await expect(on).toHaveText('Y');
   });
 });
