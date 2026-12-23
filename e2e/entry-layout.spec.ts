@@ -345,10 +345,8 @@ test.describe('⋯ sheet rows', () => {
       // A tap in the empty middle of the row, away from the label text and the pill.
       await row.click({ position: { x: Math.max(120, (c.x - r.x) / 2), y: r.height / 2 } });
       await expect(control).toBeFocused();
-      await page.keyboard.press('Escape').catch(() => undefined);
-      if (!(await sheet.isVisible())) {
-        await page.getByTestId('options-button').click();
-      }
+      // Move focus away without Escape, which closes the sheet on some engines.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await settled(page);
     }
   });
