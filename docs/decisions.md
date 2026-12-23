@@ -76,3 +76,14 @@ They are settled: do not change them without asking the owner.
     brief's "(default today)" (BRIEF §7.5) with the owner's approval. Why:
     with today as the default, a monthly item due on the 1st and edited on
     the 23rd is counted twice that month.
+16. **Landscape phone is designed for** (2026-12-23). The owner confirmed on
+    an iPhone that the installed app rotates (iOS ignores the manifest's
+    `"orientation": "portrait"`, and a web app has no way to lock it), and
+    that in landscape the keypad's last row could not be reached. At short
+    landscape heights (under 500px) the tab bar becomes a rail at the
+    leading edge and Transactions takes two columns (tile, note and chips;
+    keypad), with no scrolling. Why a rail and not a compact bottom bar:
+    a bottom bar costs 72px of a 375–430px height on every screen, while
+    the width beside the safe-area inset is spare. The four tabs stay one
+    tap away; the sidebar was not used because its 248px is too wide for a
+    667px screen (docs/design.md §7).

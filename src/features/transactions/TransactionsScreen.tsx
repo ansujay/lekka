@@ -215,7 +215,7 @@ export function TransactionsScreen() {
               onEditTags={openTags}
             />
           </div>
-          <Keypad submitOnTag={submitOnTag} onCheck={onCheck} />
+          <Keypad submitOnTag={submitOnTag} wide={wide} onCheck={onCheck} />
         </div>
         {wide && <TodayList today={today} symbol={symbol} />}
       </div>
