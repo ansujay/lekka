@@ -31,11 +31,13 @@ export function TagCard({
           {tag.emoji ?? '•'}
         </span>
         <span className="icard__tagtext">
-          <span className="icard__tagname">{tag.name}</span>
+          <span className="icard__tagrow">
+            <span className="icard__tagname">{tag.name}</span>
+            <span className="icard__amount">{formatMoney(card.actual, symbol)}</span>
+            <Chevron />
+          </span>
           <span className="icard__sentence">{line}</span>
         </span>
-        <span className="icard__amount">{formatMoney(card.actual, symbol)}</span>
-        <Chevron />
       </button>
       <Collapse id={id} open={open}>
         <MeasureChart

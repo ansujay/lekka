@@ -77,11 +77,14 @@
   flex: none;
 }
 
+/* Tinted well: the arrow's shape carries direction, the tint says good or bad. */
 .icard__well--good {
+  background: var(--under-tint);
   color: var(--under);
 }
 
 .icard__well--bad {
+  background: var(--over-tint);
   color: var(--over);
 }
 
@@ -103,12 +106,20 @@
 }
 
 .icard__figure {
+  font-family: var(--font-rounded);
   font-size: var(--fs-title-2);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: var(--lh-tight);
   margin-top: var(--sp-1);
   overflow-wrap: anywhere;
+}
+
+/* "under" / "over" sits smaller than the figure so the number leads. */
+.icard__under,
+.icard__over {
+  font-size: 0.72em;
+  font-weight: 600;
 }
 
 .icard__under {
@@ -122,16 +133,34 @@
 .icard__sentence {
   display: block;
   font-size: var(--fs-subhead);
+  line-height: var(--lh-body);
   color: var(--label-2);
+}
+
+/* Half-width summary cards: a footnote sentence keeps the headline dominant. */
+.insights__summary .icard:not(.is-open) .icard__sentence {
+  font-size: var(--fs-footnote);
 }
 
 /* ---------- Tag cards and highlight rows ---------- */
 
 .icard__head--tag {
   flex-direction: row;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--sp-3);
   min-height: 64px;
+}
+
+.icard__tagrow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 36px;
+}
+
+.icard__tagrow .icard__tagname {
+  flex: 1;
+  min-width: 0;
 }
 
 .icard__emoji {
@@ -158,10 +187,11 @@
 }
 
 .icard__amount {
+  flex: none;
+  font-family: var(--font-rounded);
   font-size: var(--fs-body);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--expense);
 }
 
 .insights__highlights {
@@ -179,7 +209,17 @@
   padding: var(--sp-2) var(--sp-4);
 }
 
+/* Hairline inset to the text, as in grouped lists (36 well + 12 gap + 16 pad). */
 .icard__hl + .icard__hl {
+  position: relative;
+}
+
+.icard__hl + .icard__hl::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 64px;
+  right: 0;
   border-top: 0.5px solid var(--separator);
 }
 
@@ -197,6 +237,7 @@
 }
 
 .icard__hlnum {
+  font-family: var(--font-rounded);
   font-weight: 600;
 }
 
@@ -221,15 +262,25 @@
   min-height: 0;
   overflow: hidden;
   padding: 0 var(--sp-4);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-in);
 }
 
 .collapse[data-open='true'] .collapse__inner {
   padding-bottom: var(--sp-4);
+  opacity: 1;
+  transition: opacity var(--dur-base) var(--ease-out);
 }
 
+/* Reduced motion: the height snaps and the chart fades in (docs/design.md §6). */
 @media (prefers-reduced-motion: reduce) {
   .collapse {
     transition: none;
+  }
+
+  .collapse__inner,
+  .collapse[data-open='true'] .collapse__inner {
+    transition: opacity var(--dur-fade) linear;
   }
 }
 
@@ -242,14 +293,19 @@
 
 .chart__readout {
   height: 22px;
-  margin: 0 0 var(--sp-1);
+  margin: var(--sp-1) 0;
   font-size: var(--fs-footnote);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--label-2);
+  color: var(--label-1);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.chart__readout.is-hint {
+  font-weight: 400;
+  color: var(--label-3);
 }
 
 .chart__svg {
@@ -297,6 +353,17 @@
   opacity: var(--projection-alpha);
 }
 
+/* Shrinking projection: a --surface wash over the bar's top, so the part
+   projected to go reads lighter while the bar keeps its true height. */
+.chart__bar .chart__tip--wash {
+  fill: var(--surface);
+  opacity: 0.55;
+}
+
+.chart__bar.is-dim .chart__tip--wash {
+  opacity: 0.55;
+}
+
 .chart__tip-edge {
   stroke: var(--accent);
   stroke-width: 1;
@@ -323,8 +390,9 @@
 }
 
 .chart__avg-label {
-  fill: var(--label-3);
-  font-size: 0.7rem;
+  fill: var(--label-2);
+  font-size: min(var(--fs-caption), 12px);
+  font-weight: 500;
   paint-order: stroke;
   stroke: var(--surface);
   stroke-width: 3px;
@@ -332,7 +400,8 @@
 
 .chart__label {
   fill: var(--label-3);
-  font-size: 0.7rem;
+  font-size: min(var(--fs-caption), 12px);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -344,30 +413,17 @@
 /* ---------- Wide ---------- */
 
 @media (min-width: 900px) and (min-height: 500px) {
-  .insights__summary {
-    grid-template-columns: repeat(4, 1fr);
-  }
-
+  /*
+   * Content is capped at 720px, so four across would be 160px cards with
+   * six-line sentences. Two across keeps the phone rhythm at a larger size;
+   * highlights stay one grouped card (three across clipped their figures).
+   */
   .icard__figure {
     font-size: var(--fs-title-1);
   }
 
-  .insights__highlights {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--sp-3);
-    background: transparent;
-    box-shadow: none;
-    overflow: visible;
-  }
-
-  .icard__hl {
-    background: var(--surface);
-    border-radius: var(--r-lg);
-    box-shadow: var(--shadow-1);
-  }
-
-  .icard__hl + .icard__hl {
-    border-top: 0;
+  .insights__summary .icard .icard__sentence,
+  .insights__summary .icard:not(.is-open) .icard__sentence {
+    font-size: var(--fs-subhead);
   }
 }

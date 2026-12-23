@@ -151,7 +151,7 @@ export function BarChart(props: BarChartProps) {
 
   return (
     <div className="chart" ref={wrapRef} data-testid="chart" data-bars={count} style={{ height: height + 28 }}>
-      <p className="chart__readout" aria-hidden="true" data-testid="chart-readout">
+      <p className={`chart__readout${activeBar ? '' : ' is-hint'}`} aria-hidden="true" data-testid="chart-readout">
         {activeBar ? readout(activeBar, props) : 'Touch and drag across the bars'}
       </p>
       <p className="sr-only" aria-live="polite">
@@ -186,6 +186,9 @@ export function BarChart(props: BarChartProps) {
             const endTip = yFor(projected, domain, TOP, plotBottom);
             // The tip continues the bar unless it crosses zero; then both keep rounded ends.
             const joined = hasTip && startTip === endActual;
+            // A projection that shrinks the bar (Savings being spent down): the bar keeps its
+            // shape and the part projected to go is washed lighter, down to the dashed edge.
+            const shrinks = joined && Math.abs(projected) < Math.abs(b.actual);
             const colour = tone === 'budget' ? (isOver(b.actual) ? 'over' : 'under') : 'accent';
             const dim = hi !== null && hi !== i;
             return (
@@ -194,10 +197,14 @@ export function BarChart(props: BarChartProps) {
                 className={`chart__bar chart__bar--${colour}${dim ? ' is-dim' : ''}${hi === i ? ' is-active' : ''}`}
                 data-testid="chart-bar"
               >
-                <path d={barPath(x, zeroY, endActual, layout.barWidth, joined ? 0 : 4)} />
+                <path d={barPath(x, zeroY, endActual, layout.barWidth, joined && !shrinks ? 0 : 4)} />
                 {hasTip && (
                   <>
-                    <path className="chart__tip" d={barPath(x, startTip, endTip, layout.barWidth, 4)} data-testid="chart-tip" />
+                    <path
+                      className={`chart__tip${shrinks ? ' chart__tip--wash' : ''}`}
+                      d={shrinks ? barPath(x, endTip, endActual, layout.barWidth, 4) : barPath(x, startTip, endTip, layout.barWidth, 4)}
+                      data-testid="chart-tip"
+                    />
                     <line className="chart__tip-edge" x1={x} x2={x + layout.barWidth} y1={endTip} y2={endTip} />
                   </>
                 )}

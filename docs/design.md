@@ -478,32 +478,53 @@ screens chips wrap instead.
 
 - Card: `--surface`, radius `--r-lg`, padding 16, `--shadow-1`. A card that
   expands is a button with `aria-expanded`.
-- **Summary cards** (Budget, Spending, Income, Savings): 2 × 2 grid on phone,
-  gap 12; one row of four on wide. Top row: 28px circle well (`--fill`) with
-  an arrow (up, down, or flat dash when neutral), then the card name
-  `--fs-footnote` 600 `--label-2`. Headline `--fs-title-2` 600 tabular
-  (`--fs-title-1` on wide). Sentence `--fs-subhead` `--label-2`.
-  - Arrow shape = direction against the average; arrow colour = whether
-    that is good (spending up `--over`, income or savings up `--under`,
-    neutral `--label-3`).
-  - Budget headline: amount in `--under` / `--over` followed by the word
-    "under" / "over".
-- **Highlight cards** (Most Spendy, Biggest Drop, Biggest Jump): on phone one
-  grouped card of three rows (36px emoji well, label `--fs-footnote`
-  `--label-2` above tag name `--fs-body` 600, figure trailing); on wide three
-  cards side by side.
-- **Tag cards**: row like a History row (emoji well, name, amount so far
-  trailing), second line with projection and comparison in `--fs-subhead`
-  `--label-2`, chevron rotating 90° when open. Expanding animates
-  `grid-template-rows: 0fr → 1fr` over `--dur-base` (fade only under reduced
-  motion) into a 160px chart.
+- **Summary cards** (Budget, Spending, Income, Savings): 2 × 2 grid, gap 12,
+  on phone and on wide (Insights is capped at 720px, so four across would be
+  160px cards with six-line sentences). An open card spans the full row. Top
+  row: 28px circle well with an arrow (up, down, or flat dash when neutral),
+  then the card name `--fs-footnote` 600 `--label-2`, chevron trailing.
+  Headline `--font-rounded` `--fs-title-2` 600 tabular (`--fs-title-1` on
+  wide). Sentence `--label-2`, `--fs-footnote` in a half-width card on phone,
+  `--fs-subhead` when open or on wide: the headline must always lead.
+  - Arrow shape = direction against the average; well tint and arrow colour
+    = whether that is good: `--under-tint` + `--under` (spending down,
+    income or savings up), `--over-tint` + `--over` (the reverse), `--fill`
+    + `--label-3` when neutral. Shape carries meaning; tint only reinforces.
+  - Budget headline: amount in `--label-1`, then the word "under" / "over"
+    at 0.72em 600 in `--under` / `--over`.
+- **Highlight cards** (Most Spendy, Biggest Drop, Biggest Jump): one grouped
+  card of three rows on phone and wide (three across clipped the figures at
+  720px): 36px emoji well, label `--fs-footnote` `--label-2` above tag name
+  `--fs-body` 600, figure trailing (`--font-rounded` 600) over its detail
+  `--fs-footnote` `--label-2`. Hairlines inset 64px to the text.
+- **Tag cards**: emoji well, then a first line of name (600) with the
+  amount so far trailing (`--font-rounded` 600 `--label-1`, not
+  `--expense`: every card is spending, so red would only add alarm) and the
+  chevron, and a full-width second line with projection and comparison in
+  `--fs-subhead` `--label-2`. Chevron rotates 90° when open. Expanding
+  animates `grid-template-rows: 0fr → 1fr` over `--dur-base` with the
+  content fading in; under reduced motion the height snaps and the content
+  fades over `--dur-fade`. The chart is 160px.
 - **Charts** (SVG): bar width min(28px, slot − 6px), top corners radius 4,
   `--accent`; the current bar's projection tip at `--projection-alpha` with
-  a 1px dashed top edge. Average: 1px dashed `--label-3` line (4 on, 3 off)
-  labelled "avg". Budget chart: zero line `--separator-strong`; under bars
-  up in `--under`, over bars down in `--over`. Labels `--fs-caption`
-  `--label-3`. Scrubbing dims other bars to 40% and shows a value bubble
-  (`--surface`, `--shadow-3`, radius `--r-xs`) above the bar. Charts are
+  a 1px dashed top edge. When the projection is smaller than the actual
+  (Savings that the rest of the period is projected to spend), the bar keeps
+  its true height and the part above the projection is washed lighter
+  (`--surface` at 55% over the bar), the dashed edge marking the projection:
+  the same "lighter = not yet certain" reading as a growing tip, with no new
+  mark to learn. A projection that crosses zero starts its tip at the zero
+  line. Average: 1px dashed `--label-3` line (4 on, 3 off)
+  labelled "avg" (`--label-2` 500, haloed in `--surface`). Budget chart:
+  zero line `--separator-strong`; under bars up in `--under`, over bars down
+  in `--over`; **no average line** (the zero line is its reference, and a
+  dashed average across signed bars reads as a second baseline). No other
+  gridlines or y-axis. Labels `min(--fs-caption, 12px)` 500 `--label-3`,
+  the current period `--label-1` 600. Scrubbing dims other bars to 40% and
+  writes the value in a readout line above the plot (`--fs-footnote` 600
+  `--label-1`, "July 2026: ₹1,10,292, projected …"); with nothing selected
+  it holds the hint "Touch and drag across the bars" in 400 `--label-3`. A
+  fixed line, not a bubble over the bar, so the finger never covers it and
+  the layout never shifts. Charts are
   `role="img"` with a summary `aria-label`; arrow keys step through bars
   when focused.
 
