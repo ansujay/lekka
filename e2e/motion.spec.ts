@@ -207,10 +207,18 @@ test.describe('motion', () => {
     await page.getByTestId('options-button').click();
     const sheet = page.getByTestId('options-sheet');
     await expect(sheet).toBeVisible();
-    await page.waitForTimeout(500);
     const handle = page.locator('.sheet__handle');
-    const hb = await handle.boundingBox();
-    if (!hb) throw new Error('no handle');
+    // The sheet slides in: its resting place is where two readings 80 ms apart agree.
+    const atRest = async (): Promise<{ x: number; y: number; width: number; height: number }> => {
+      for (let i = 0; i < 60; i++) {
+        const a = await handle.boundingBox();
+        await page.waitForTimeout(80);
+        const b = await handle.boundingBox();
+        if (a && b && a.y === b.y) return b;
+      }
+      throw new Error('the sheet never came to rest');
+    };
+    const hb = await atRest();
     const x = hb.x + hb.width / 2;
     const y = hb.y + 10;
     // A slow drag down a little: it springs back to where it was.
@@ -221,8 +229,8 @@ test.describe('motion', () => {
     // which would otherwise read as a flick.
     await page.waitForTimeout(150);
     await page.mouse.up();
-    await page.waitForTimeout(700);
-    expect(Math.abs(((await handle.boundingBox())?.y ?? 0) - hb.y)).toBeLessThan(1.5);
+    // The spring runs on animation frames, which a busy host stretches: wait for rest.
+    await expect.poll(async () => Math.abs(((await handle.boundingBox())?.y ?? 0) - hb.y)).toBeLessThan(1.5);
     // Dragged most of the way down and held still, it springs out on position
     // alone (the flick velocity is covered by the spring unit tests: timing it
     // here is flaky under load).

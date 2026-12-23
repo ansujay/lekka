@@ -156,7 +156,28 @@ test.describe('tags sheet', () => {
     await income.getByRole('button', { name: 'Restore Salary' }).click();
     await expect(income.getByRole('textbox', { name: 'Rename Salary' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(400); // let the last durable write commit before reloading
+    // The last durable write (Salary restored) must have committed before reloading.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            new Promise<boolean>((resolve, reject) => {
+              const req = indexedDB.open('lekka-db');
+              req.onerror = () => reject(req.error);
+              req.onsuccess = () => {
+                const db = req.result;
+                const all = db.transaction('tags', 'readonly').objectStore('tags').getAll();
+                all.onsuccess = () => {
+                  db.close();
+                  const tags = all.result as { name: string; kind: string; archivedAt?: number }[];
+                  resolve(tags.some((t) => t.kind === 'income' && t.name === 'Salary' && t.archivedAt === undefined));
+                };
+                all.onerror = () => reject(all.error);
+              };
+            }),
+        ),
+      )
+      .toBe(true);
 
     // Durable: everything survives a reload.
     await page.reload();
