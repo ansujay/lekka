@@ -46,10 +46,7 @@ function PeriodSelector({ value, onChange }: { readonly value: PeriodType; reado
           aria-label={o.name}
           tabIndex={value === o.type ? 0 : -1}
           className={`segmented__item${value === o.type ? ' is-selected' : ''}`}
-          onClick={() => {
-            lastType = o.type;
-            onChange(o.type);
-          }}
+          onClick={() => onChange(o.type)}
         >
           {o.short}
         </button>
@@ -59,7 +56,12 @@ function PeriodSelector({ value, onChange }: { readonly value: PeriodType; reado
 }
 
 export function InsightsScreen() {
-  const [type, setType] = useState<PeriodType>(lastType);
+  const [type, setTypeState] = useState<PeriodType>(lastType);
+  // Remembered for the session whichever way the period changes (tap or arrow keys).
+  const setType = (t: PeriodType): void => {
+    lastType = t;
+    setTypeState(t);
+  };
   const data = useInsights(type);
   const { model, ix, symbol } = data;
 

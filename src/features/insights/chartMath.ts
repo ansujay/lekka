@@ -2,6 +2,7 @@
 // No money maths happens here: values arrive from core in paise and are only
 // positioned, never recomputed.
 import { ymd } from '../../core/dates';
+import { roundRupees } from '../../core/money';
 import type { Period } from '../../core/periods';
 import type { PeriodType } from '../../core/types';
 
@@ -201,4 +202,39 @@ export function barPath(x: number, base: number, end: number, w: number, r: numb
     return `M${f(x)} ${f(base)}V${f(end + rr)}a${f(rr)} ${f(rr)} 0 0 1 ${f(rr)} ${f(-rr)}H${f(x + w - rr)}a${f(rr)} ${f(rr)} 0 0 1 ${f(rr)} ${f(rr)}V${f(base)}Z`;
   }
   return `M${f(x)} ${f(base)}V${f(end - rr)}a${f(rr)} ${f(rr)} 0 0 0 ${f(rr)} ${f(rr)}H${f(x + w - rr)}a${f(rr)} ${f(rr)} 0 0 0 ${f(rr)} ${f(-rr)}V${f(base)}Z`;
+}
+
+/**
+ * Whether a Budget bar reads "over": signed as displayed, so a bar always
+ * agrees with the Budget headline and the Transactions header (−₹0.40 is ₹0 under).
+ */
+export function isOver(underOver: number): boolean {
+  return roundRupees(underOver) < 0;
+}
+
+/**
+ * Where the lighter projection tip starts. Normally at the end of the actual
+ * bar; when the projection crosses zero (Savings going negative) it starts at
+ * the zero line, so it does not paint over the actual bar.
+ */
+export function tipStart(actual: number, projected: number): number {
+  return (actual > 0 && projected < 0) || (actual < 0 && projected > 0) ? 0 : actual;
+}
+
+/**
+ * x and anchor of an axis label: centred under its bar, shifted only as far
+ * as needed to stay inside the chart, so a label never reads as belonging to
+ * the neighbouring bar.
+ */
+export function labelPlacement(
+  type: PeriodType,
+  i: number,
+  layout: SlotLayout,
+  width: number,
+): { readonly x: number; readonly anchor: 'start' | 'middle' | 'end' } {
+  const centre = layout.x0 + i * layout.slot + layout.slot / 2;
+  const half = labelWidth(type) / 2;
+  if (centre + half > width) return { x: width, anchor: 'end' };
+  if (centre - half < 0) return { x: 0, anchor: 'start' };
+  return { x: centre, anchor: 'middle' };
 }

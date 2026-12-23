@@ -5,6 +5,8 @@ import {
   axisLabel,
   barPath,
   chartDomain,
+  isOver,
+  labelPlacement,
   labelIndices,
   longLabel,
   maxBarsFor,
@@ -16,6 +18,7 @@ import {
   slotAt,
   slotLayout,
   stepIndex,
+  tipStart,
   yFor,
 } from './chartMath';
 
@@ -160,5 +163,35 @@ describe('keyboard stepping', () => {
     expect(stepIndex(2, 'End', 5)).toBe(4);
     expect(stepIndex(2, 'a', 5)).toBeNull();
     expect(stepIndex(null, 'ArrowLeft', 0)).toBeNull();
+  });
+});
+
+describe('budget colour, projection tip and label placement', () => {
+  it('colours a Budget bar by the figure as displayed, like the headline', () => {
+    expect(isOver(-100)).toBe(true);
+    expect(isOver(-50)).toBe(true); // shows "₹1 over"
+    expect(isOver(-49)).toBe(false); // shows "₹0 under"
+    expect(isOver(0)).toBe(false);
+    expect(isOver(250)).toBe(false);
+  });
+
+  it('starts the tip at the actual, or at zero when the projection crosses zero', () => {
+    expect(tipStart(100, 150)).toBe(100);
+    expect(tipStart(-100, -150)).toBe(-100);
+    expect(tipStart(100, 40)).toBe(100);
+    expect(tipStart(100, -50)).toBe(0);
+    expect(tipStart(-100, 50)).toBe(0);
+    expect(tipStart(0, -50)).toBe(0);
+  });
+
+  it('centres labels under their bar, nudging only the edge ones inside', () => {
+    const width = 220;
+    const layout = slotLayout(width, 10); // slot 22, x0 0
+    expect(labelPlacement('M', 4, layout, width)).toEqual({ x: 99, anchor: 'middle' });
+    // "Q4 '26" is wider than the last slot: pinned to the right edge, not centred on the previous bar.
+    expect(labelPlacement('3M', 9, layout, width)).toEqual({ x: width, anchor: 'end' });
+    expect(labelPlacement('3M', 0, layout, width)).toEqual({ x: 0, anchor: 'start' });
+    // A single-letter month fits centred even at the edges.
+    expect(labelPlacement('M', 9, layout, width).anchor).toBe('middle');
   });
 });

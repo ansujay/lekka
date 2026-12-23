@@ -1,7 +1,7 @@
 // Wording for the Insights cards. Pure: every figure comes from core and is
 // only formatted here (BRIEF §7.3, docs/decisions.md #3 and #5).
 import type { Direction } from '../../core/projections';
-import { formatMoney } from '../../core/money';
+import { formatMoney, roundRupees } from '../../core/money';
 import type { Money, PeriodType } from '../../core/types';
 
 export const PERIOD_OPTIONS: readonly { readonly type: PeriodType; readonly short: string; readonly name: string }[] = [
@@ -63,7 +63,8 @@ export function projectionSentence(
 ): string {
   const end = byEnd(type);
   const amount = formatMoney(Math.abs(projected), symbol);
-  const negative = formatMoney(projected, symbol).startsWith('\u2212');
+  // Signed as displayed: −₹0.40 reads as ₹0, not "₹0 over".
+  const negative = roundRupees(projected) < 0;
   switch (measure) {
     case 'budget':
       return `You are projected to finish ${amount} ${negative ? 'over' : 'under'} budget ${end}.`;
@@ -107,5 +108,5 @@ export function percent(share: number): string {
 /** Signed money for a change: "+₹1,000" / "−₹1,000". */
 export function signedMoney(paise: Money, symbol: string): string {
   const s = formatMoney(Math.abs(paise), symbol);
-  return formatMoney(paise, symbol).startsWith('\u2212') ? `\u2212${s}` : `+${s}`;
+  return roundRupees(paise) < 0 ? `\u2212${s}` : `+${s}`;
 }

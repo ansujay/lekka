@@ -8,12 +8,15 @@ import {
   axisLabel,
   barPath,
   chartDomain,
+  isOver,
   labelIndices,
+  labelPlacement,
   longLabel,
   maxBarsFor,
   slotAt,
   slotLayout,
   stepIndex,
+  tipStart,
   yFor,
 } from './chartMath';
 import { unitName } from './wording';
@@ -46,7 +49,7 @@ const TOP = 8;
 const LABEL_BAND = 20;
 
 function valueText(bar: ChartBar, p: BarChartProps): string {
-  const word = p.tone === 'budget' ? (Math.round(bar.actual / 100) < 0 ? ' over' : ' under') : '';
+  const word = p.tone === 'budget' ? (isOver(bar.actual) ? ' over' : ' under') : '';
   return `${p.format(p.tone === 'budget' ? Math.abs(bar.actual) : bar.actual)}${word}`;
 }
 
@@ -114,6 +117,12 @@ export function BarChart(props: BarChartProps) {
     dragging.current = false;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
+  // The browser took the gesture over (a vertical page scroll through
+  // touch-action: pan-y): drop the highlight it started with.
+  const onPointerCancel = (e: PointerEvent<SVGSVGElement>): void => {
+    onPointerUp(e);
+    setActive(null);
+  };
   const onPointerLeave = (e: PointerEvent<SVGSVGElement>): void => {
     if (e.pointerType === 'mouse' && !dragging.current) setActive(null);
   };
@@ -162,7 +171,7 @@ export function BarChart(props: BarChartProps) {
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
+          onPointerCancel={onPointerCancel}
           onPointerLeave={onPointerLeave}
           onKeyDown={onKeyDown}
           onBlur={() => setActive(null)}
@@ -172,8 +181,12 @@ export function BarChart(props: BarChartProps) {
             const x = layout.x0 + i * layout.slot + (layout.slot - layout.barWidth) / 2;
             const endActual = yFor(b.actual, domain, TOP, plotBottom);
             const hasTip = b.tip !== 0;
-            const endTip = yFor(b.actual + b.tip, domain, TOP, plotBottom);
-            const colour = tone === 'budget' ? (Math.round(b.actual / 100) < 0 ? 'over' : 'under') : 'accent';
+            const projected = b.actual + b.tip;
+            const startTip = yFor(tipStart(b.actual, projected), domain, TOP, plotBottom);
+            const endTip = yFor(projected, domain, TOP, plotBottom);
+            // The tip continues the bar unless it crosses zero; then both keep rounded ends.
+            const joined = hasTip && startTip === endActual;
+            const colour = tone === 'budget' ? (isOver(b.actual) ? 'over' : 'under') : 'accent';
             const dim = hi !== null && hi !== i;
             return (
               <g
@@ -181,10 +194,10 @@ export function BarChart(props: BarChartProps) {
                 className={`chart__bar chart__bar--${colour}${dim ? ' is-dim' : ''}${hi === i ? ' is-active' : ''}`}
                 data-testid="chart-bar"
               >
-                <path d={barPath(x, zeroY, endActual, layout.barWidth, hasTip ? 0 : 4)} />
+                <path d={barPath(x, zeroY, endActual, layout.barWidth, joined ? 0 : 4)} />
                 {hasTip && (
                   <>
-                    <path className="chart__tip" d={barPath(x, endActual, endTip, layout.barWidth, 4)} data-testid="chart-tip" />
+                    <path className="chart__tip" d={barPath(x, startTip, endTip, layout.barWidth, 4)} data-testid="chart-tip" />
                     <line className="chart__tip-edge" x1={x} x2={x + layout.barWidth} y1={endTip} y2={endTip} />
                   </>
                 )}
@@ -199,19 +212,21 @@ export function BarChart(props: BarChartProps) {
               </text>
             </g>
           )}
-          {shown.map((b, i) =>
-            labels.has(i) ? (
+          {shown.map((b, i) => {
+            if (!labels.has(i)) return null;
+            const at = labelPlacement(type, i, layout, width);
+            return (
               <text
                 key={b.period.key}
                 className={`chart__label${b.current ? ' is-current' : ''}`}
-                x={layout.x0 + i * layout.slot + layout.slot / 2}
+                x={at.x}
                 y={height - 6}
-                textAnchor={i === 0 ? 'start' : i === count - 1 ? 'end' : 'middle'}
+                textAnchor={at.anchor}
               >
                 {axisLabel(type, b.period)}
               </text>
-            ) : null,
-          )}
+            );
+          })}
         </svg>
       )}
       <table className="sr-only" id={tableId}>
