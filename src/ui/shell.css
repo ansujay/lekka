@@ -417,6 +417,9 @@ select {
 .sheet {
   width: 100%;
   min-height: 50dvh;
+  max-height: calc(100dvh - var(--safe-t) - var(--sp-4));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   margin: var(--sp-2);
   background: var(--sheet);
   border-radius: var(--r-sheet);

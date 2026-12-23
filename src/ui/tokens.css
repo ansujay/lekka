@@ -23,6 +23,7 @@
   --fill: rgb(118 118 128 / 0.12);         /* segmented track, round buttons */
   --fill-selected: rgb(118 118 128 / 0.16); /* tab bar active pill */
   --thumb: #ffffff;                         /* segmented control thumb */
+  --knob: #ffffff;                          /* switch knob, white in both themes */
 
   /* Colour: accent (single) */
   --accent: #4646d2;

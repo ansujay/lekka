@@ -1,24 +1,12 @@
-import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { collectErrors, nav, startFresh } from './helpers.ts';
 
 const TABS = ['Transactions', 'Insights', 'History', 'Settings'] as const;
-
-function collectErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('console', (m: ConsoleMessage) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
-  page.on('pageerror', (e) => errors.push(String(e)));
-  return errors;
-}
-
-/** The visible main navigation: tab bar on phone, sidebar on wide. */
-function nav(page: Page) {
-  return page.getByRole('navigation', { name: 'Main' });
-}
 
 test('loads on Transactions and switches tabs', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/lekka/');
+  await startFresh(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Transactions' })).toBeAttached();
   await expect(nav(page)).toBeVisible();
   await expect(nav(page).getByRole('button', { name: 'Transactions' })).toHaveAttribute('aria-current', 'page');
@@ -36,6 +24,7 @@ test('loads on Transactions and switches tabs', async ({ page }) => {
 test('tab bar is fixed and shrinks on scroll down (phone only)', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phone layout only');
   await page.goto('/lekka/');
+  await startFresh(page);
   await nav(page).getByRole('button', { name: 'History' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   const bar = nav(page);
@@ -51,12 +40,14 @@ test('wide layout shows the sidebar instead of the tab bar', async ({ page, isMo
   test.skip(isMobile, 'wide layout only');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/lekka/');
+  await startFresh(page);
   await expect(page.locator('.sidebar')).toBeVisible();
   await expect(page.locator('.tabbar')).toBeHidden();
 });
 
-test('both themes render', async ({ page }) => {
+test('both themes render, and the chosen theme persists', async ({ page }) => {
   await page.goto('/lekka/');
+  await startFresh(page);
   const bg = (): Promise<string> => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
   await page.emulateMedia({ colorScheme: 'light' });
@@ -69,6 +60,11 @@ test('both themes render', async ({ page }) => {
   await page.getByRole('radio', { name: 'Light' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(await bg()).toBe('rgb(242, 242, 246)');
+  // Stored in settings: a reload keeps it.
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await nav(page).getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('radio', { name: 'System' }).click();
   await expect(page.locator('html')).not.toHaveAttribute('data-theme');
   expect(await bg()).toBe('rgb(10, 10, 12)');
@@ -77,6 +73,7 @@ test('both themes render', async ({ page }) => {
 test('works offline after the first load', async ({ page, context }) => {
   const errors = collectErrors(page);
   await page.goto('/lekka/');
+  await startFresh(page);
   // Wait for the service worker to install and take control.
   await page.evaluate(async () => {
     const reg = await navigator.serviceWorker.ready;
@@ -93,7 +90,9 @@ test('works offline after the first load', async ({ page, context }) => {
 
   await context.setOffline(true);
   await page.reload();
+  // Data (the seeded tags) is still there: no first-run screen.
   await expect(page.getByText('Quick entry arrives')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Lekka' })).toHaveCount(0);
   // A lazily loaded tab chunk also comes from the precache.
   await nav(page).getByRole('button', { name: 'Insights' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();

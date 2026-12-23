@@ -1,5 +1,17 @@
+import { useEffect, useId, useState } from 'react';
+import '../../ui/controls.css';
+import type { Settings } from '../../core/types';
+import { useApp, useAppState, useNow } from '../../state/react';
+import { lastBackupText, selectBackupStatus } from '../../state/selectors';
+import { persistenceStatus, type PersistStatus } from '../../storage/persist';
 import { LargeTitle } from '../../ui/LargeTitle';
-import { setTheme, useTheme, type ThemeChoice } from '../../state/theme';
+import { Sheet } from '../../ui/Sheet';
+import { InstallNotice } from '../data/InstallNotice';
+import { backUpNow, backupOutcomeMessage, csvOutcomeMessage, exportCsv } from '../data/operations';
+import { RestoreButton } from '../data/RestoreButton';
+import { SnapshotList } from '../data/SnapshotList';
+
+type ThemeChoice = Settings['theme'];
 
 const THEMES: readonly { id: ThemeChoice; label: string }[] = [
   { id: 'system', label: 'System' },
@@ -7,11 +19,248 @@ const THEMES: readonly { id: ThemeChoice; label: string }[] = [
   { id: 'dark', label: 'Dark' },
 ];
 
+const PERSIST_TEXT: Record<PersistStatus, string> = {
+  protected: 'Protected',
+  'not-protected': 'Not protected (back up regularly)',
+  unknown: 'Unknown',
+};
+
+function usePersistStatus(): PersistStatus | null {
+  const [status, setStatus] = useState<PersistStatus | null>(null);
+  useEffect(() => {
+    let live = true;
+    void persistenceStatus().then((s) => {
+      if (live) setStatus(s);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return status;
+}
+
+function CurrencyRow() {
+  const app = useApp();
+  const symbol = useAppState((s) => s.settings.currencySymbol);
+  const [draft, setDraft] = useState<string | null>(null);
+  const id = useId();
+  const commit = (): void => {
+    const v = (draft ?? symbol).trim();
+    setDraft(null);
+    if (v && v !== symbol) void app.updateSettings({ currencySymbol: v });
+  };
+  return (
+    <li className="group__row">
+      <label htmlFor={id}>Currency symbol</label>
+      <input
+        id={id}
+        className="inline-input"
+        type="text"
+        maxLength={4}
+        autoComplete="off"
+        spellCheck={false}
+        value={draft ?? symbol}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+      />
+    </li>
+  );
+}
+
+function DeleteAllSheet({
+  open,
+  onClose,
+  onBackup,
+  onDone,
+}: {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly onBackup: () => Promise<string>;
+  readonly onDone: (message: string) => void;
+}) {
+  const app = useApp();
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const id = useId();
+  const confirmed = typed.trim().toLowerCase() === 'delete';
+  const close = (): void => {
+    if (busy) return;
+    setTyped('');
+    setNote('');
+    onClose();
+  };
+  const run = (): void => {
+    if (!confirmed) return;
+    setBusy(true);
+    app.deleteAll().then(
+      () => {
+        setBusy(false);
+        setTyped('');
+        onClose();
+      },
+      () => {
+        setBusy(false);
+        onDone('Could not delete the data. Nothing was changed.');
+      },
+    );
+  };
+  return (
+    <Sheet open={open} title="Delete all data" onClose={close}>
+      <p className="sheet-text">
+        This removes every entry, repeating item and tag from this device, and resets settings.
+      </p>
+      <p className="sheet-text sheet-text--secondary">
+        Back up first if you may want this data again. Internal snapshots are kept, so a mistake can still be undone
+        from Restore an internal snapshot.
+      </p>
+      <button
+        type="button"
+        className="btn btn--secondary btn--large"
+        onClick={() => void onBackup().then(setNote)}
+      >
+        Back up first
+      </button>
+      <p className="status-line" role="status" aria-live="polite">
+        {note}
+      </p>
+      <label className="field-label" htmlFor={id}>
+        Type “delete” to confirm
+      </label>
+      <input
+        id={id}
+        className="text-input"
+        type="text"
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') run();
+        }}
+      />
+      <div className="sheet-actions">
+        <button
+          type="button"
+          className="btn btn--destructive btn--large"
+          disabled={!confirmed || busy}
+          onClick={run}
+        >
+          {busy ? 'Deleting…' : 'Delete all data'}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
 export function SettingsScreen() {
-  const theme = useTheme();
+  const app = useApp();
+  const now = useNow();
+  const ready = useAppState((s) => s.status === 'ready');
+  const theme = useAppState((s) => s.settings.theme);
+  const submitOnTag = useAppState((s) => s.settings.submitOnTag);
+  const backup = useAppState((s) => selectBackupStatus(s, now));
+  const persist = usePersistStatus();
+  const [message, setMessage] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const submitId = useId();
+
+  // Synchronous from the tap to share(): the file is built from memory inside backUpNow.
+  const backupMessage = (): Promise<string> => backUpNow(app).then(backupOutcomeMessage);
+  const onBackup = (): void => {
+    void backupMessage().then(setMessage);
+  };
+  const onCsv = (): void => {
+    void exportCsv(app).then((o) => setMessage(csvOutcomeMessage(o)));
+  };
+
   return (
     <section className="screen">
       <LargeTitle title="Settings" />
+
+      {ready && backup.due && (
+        <div className="callout" role="note">
+          <p>
+            {backup.daysSinceBackup === null
+              ? 'You have not backed up yet.'
+              : `Your last backup was ${lastBackupText(backup.daysSinceBackup).toLowerCase()}.`}{' '}
+            {backup.newEntries > 0 &&
+              `${backup.newEntries.toLocaleString('en-IN')} ${backup.newEntries === 1 ? 'entry is' : 'entries are'} not in a backup.`}
+          </p>
+          <button type="button" className="btn btn--primary" onClick={onBackup}>
+            Back up now
+          </button>
+        </div>
+      )}
+
+      <h2 className="group-title">Data</h2>
+      <ul className="group">
+        <li className="group__row group__row--action">
+          <button type="button" className="row-action" disabled={!ready} onClick={onBackup}>
+            <span>Back up now</span>
+            <span className="row-action__value">Last: {lastBackupText(backup.daysSinceBackup)}</span>
+          </button>
+        </li>
+        <li className="group__row group__row--action">
+          <RestoreButton className="row-action" onDone={setMessage}>
+            <span>Restore from backup</span>
+          </RestoreButton>
+        </li>
+        <li className="group__row group__row--action">
+          <button type="button" className="row-action" disabled={!ready} onClick={onCsv}>
+            <span>Export CSV</span>
+          </button>
+        </li>
+        <li className="group__row group__row--action">
+          <button type="button" className="row-action" disabled aria-describedby="import-soon">
+            <span>Import from Nudget</span>
+            <span className="row-action__value" id="import-soon">
+              Coming soon
+            </span>
+          </button>
+        </li>
+      </ul>
+      <p className="status-line" role="status" aria-live="polite">
+        {message}
+      </p>
+      <ul className="group">
+        <li className="group__row">
+          <span>Last backup</span>
+          <span className="group__value" data-testid="last-backup">
+            {lastBackupText(backup.daysSinceBackup)}
+          </span>
+        </li>
+        <li className="group__row">
+          <span>Persistent storage</span>
+          <span className="group__value" data-testid="persist-status">
+            {persist ? PERSIST_TEXT[persist] : '…'}
+          </span>
+        </li>
+      </ul>
+
+      <h2 className="group-title">Snapshots</h2>
+      <SnapshotList onDone={setMessage} />
+      <p className="group-footer">
+        Snapshots guard against mistakes. They live on this device, so only a backup protects against losing it.
+      </p>
+
+      <ul className="group">
+        <li className="group__row group__row--action">
+          <button
+            type="button"
+            className="row-action row-action--destructive"
+            disabled={!ready}
+            onClick={() => setDeleteOpen(true)}
+          >
+            Delete all data…
+          </button>
+        </li>
+      </ul>
+
       <h2 className="group-title">Appearance</h2>
       <div className="group group--pad">
         <div className="segmented" role="radiogroup" aria-label="Theme">
@@ -22,21 +271,54 @@ export function SettingsScreen() {
               role="radio"
               aria-checked={theme === t.id}
               className={`segmented__item${theme === t.id ? ' is-selected' : ''}`}
-              onClick={() => setTheme(t.id)}
+              onClick={() => void app.updateSettings({ theme: t.id })}
             >
               {t.label}
             </button>
           ))}
         </div>
       </div>
+      <ul className="group">
+        <CurrencyRow />
+      </ul>
+
+      <h2 className="group-title">Entry</h2>
+      <ul className="group">
+        <li className="group__row">
+          <label className="toggle-row" htmlFor={submitId}>
+            Submit expense when tagged
+          </label>
+          <input
+            id={submitId}
+            className="switch"
+            type="checkbox"
+            role="switch"
+            checked={submitOnTag}
+            onChange={(e) => void app.updateSettings({ submitOnTag: e.target.checked })}
+          />
+        </li>
+      </ul>
+      <p className="group-footer">When off, tapping a tag selects it and ✓ saves.</p>
+
       <h2 className="group-title">About</h2>
       <ul className="group">
         <li className="group__row">
           <span>Version</span>
           <span className="group__value">{__APP_VERSION__}</span>
         </li>
+        <li className="group__row">
+          <span>Build date</span>
+          <span className="group__value">{__BUILD_DATE__}</span>
+        </li>
       </ul>
-      <p className="note">Data, backup and entry settings arrive in later phases.</p>
+      <InstallNotice />
+
+      <DeleteAllSheet
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onBackup={backupMessage}
+        onDone={setMessage}
+      />
     </section>
   );
 }
