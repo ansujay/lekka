@@ -27,6 +27,20 @@ async function resting(read: () => Promise<number>): Promise<number> {
   return last;
 }
 
+/**
+ * The top edge of the half detent for this viewport, from the live geometry:
+ * half shows max(360, 50% of the viewport), capped at the panel's full height
+ * (src/ui/sheetMath.ts). Hard-coded pixels only fit one device: on the
+ * iPhone 15 profile (393x659) half sits at y=299, on 393x852 at y=426.
+ */
+async function halfTop(dialog: Locator): Promise<number> {
+  return dialog.evaluate((el) => {
+    const vh = window.innerHeight;
+    const full = (el as HTMLElement).offsetHeight;
+    return vh - Math.min(full, Math.max(360, vh * 0.5));
+  });
+}
+
 async function names(page: Page): Promise<string[]> {
   return page
     .getByRole('dialog')
@@ -270,9 +284,12 @@ test.describe('sheet', () => {
     };
     const grab = (await top()) + 12;
 
+    const halfY = await halfTop(dialog);
+    expect(halfY).toBeGreaterThan(250); // a real move away from full, on any phone
+
     await drag(grab, 260); // slow, beyond halfway to half
-    await expect.poll(top).toBeGreaterThan(300); // half detent
-    await expect.poll(top).toBeLessThan(520);
+    await expect.poll(top).toBeGreaterThan(halfY - 2); // half detent
+    await expect.poll(top).toBeLessThan(halfY + 2);
     const half = await resting(top);
     await drag(half + 12, 40); // small slow pull stays at half
     await expect.poll(top).toBeCloseTo(half, -1);
@@ -296,8 +313,12 @@ test.describe('sheet', () => {
       await page.mouse.move(196, fromY + 200); // one jump: a flick however loaded the machine is
       await page.mouse.up();
     };
+    const halfY = await halfTop(dialog);
+    expect(halfY).toBeGreaterThan(250);
     await flick((await top()) + 12);
-    await expect.poll(top).toBeGreaterThan(300);
+    await expect.poll(top).toBeGreaterThan(halfY - 2); // half, not dismissed
+    await expect.poll(top).toBeLessThan(halfY + 2);
+    await expect(dialog).toBeVisible();
     await flick((await resting(top)) + 12);
     await expect(dialog).toBeHidden();
   });
