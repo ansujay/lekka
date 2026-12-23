@@ -1,0 +1,373 @@
+/* Insights screen (docs/design.md §8.8). Tokens only; no inline styles. */
+
+.insights__periods {
+  margin: var(--sp-2) 0 var(--sp-3);
+}
+
+.insights__skeleton {
+  height: 240px;
+  border-radius: var(--r-lg);
+  margin-top: var(--sp-3);
+  background: var(--fill);
+}
+
+.insights__empty {
+  margin: var(--sp-2) var(--sp-4);
+}
+
+/* ---------- Summary ---------- */
+
+.insights__summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+  align-items: start;
+}
+
+.insights__tags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.icard {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.insights__summary .icard.is-open {
+  grid-column: 1 / -1;
+}
+
+.icard__head {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1);
+  width: 100%;
+  padding: var(--sp-4);
+  text-align: left;
+  color: inherit;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.icard__head:active {
+  background: var(--fill);
+}
+
+.icard__top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.icard__well {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-full);
+  background: var(--fill);
+  color: var(--label-3);
+  flex: none;
+}
+
+.icard__well--good {
+  color: var(--under);
+}
+
+.icard__well--bad {
+  color: var(--over);
+}
+
+.icard__name {
+  flex: 1;
+  font-size: var(--fs-footnote);
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.icard__chevron {
+  flex: none;
+  color: var(--label-3);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.icard.is-open .icard__chevron {
+  transform: rotate(90deg);
+}
+
+.icard__figure {
+  font-size: var(--fs-title-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-tight);
+  margin-top: var(--sp-1);
+  overflow-wrap: anywhere;
+}
+
+.icard__under {
+  color: var(--under);
+}
+
+.icard__over {
+  color: var(--over);
+}
+
+.icard__sentence {
+  display: block;
+  font-size: var(--fs-subhead);
+  color: var(--label-2);
+}
+
+/* ---------- Tag cards and highlight rows ---------- */
+
+.icard__head--tag {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 64px;
+}
+
+.icard__emoji {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: 1.1rem;
+}
+
+.icard__tagtext {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.icard__tagname {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.icard__amount {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--expense);
+}
+
+.insights__highlights {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+
+.icard__hl {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 64px;
+  padding: var(--sp-2) var(--sp-4);
+}
+
+.icard__hl + .icard__hl {
+  border-top: 0.5px solid var(--separator);
+}
+
+.icard__hllabel {
+  font-size: var(--fs-footnote);
+  color: var(--label-2);
+}
+
+.icard__hlfig {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.icard__hlnum {
+  font-weight: 600;
+}
+
+.icard__hldetail {
+  font-size: var(--fs-footnote);
+  color: var(--label-2);
+}
+
+/* ---------- Expansion ---------- */
+
+.collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-base) var(--ease-out);
+}
+
+.collapse[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.collapse__inner {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 var(--sp-4);
+}
+
+.collapse[data-open='true'] .collapse__inner {
+  padding-bottom: var(--sp-4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapse {
+    transition: none;
+  }
+}
+
+/* ---------- Chart ---------- */
+
+.chart {
+  position: relative;
+  width: 100%;
+}
+
+.chart__readout {
+  height: 22px;
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-footnote);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart__svg {
+  display: block;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: var(--r-xs);
+}
+
+.chart__svg:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.chart__bar path {
+  transition: opacity var(--dur-fast) var(--ease-in-out);
+}
+
+.chart__bar--accent path:not(.chart__tip) {
+  fill: var(--accent);
+}
+
+.chart__bar--under path:not(.chart__tip) {
+  fill: var(--under);
+}
+
+.chart__bar--over path:not(.chart__tip) {
+  fill: var(--over);
+}
+
+.chart__bar--accent .chart__tip {
+  fill: var(--accent);
+}
+
+.chart__bar--under .chart__tip {
+  fill: var(--under);
+}
+
+.chart__bar--over .chart__tip {
+  fill: var(--over);
+}
+
+.chart__tip {
+  opacity: var(--projection-alpha);
+}
+
+.chart__tip-edge {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+
+.chart__bar.is-dim path {
+  opacity: 0.4;
+}
+
+.chart__bar.is-dim .chart__tip {
+  opacity: calc(var(--projection-alpha) * 0.4);
+}
+
+.chart__zero {
+  stroke: var(--separator-strong);
+  stroke-width: 1;
+}
+
+.chart__avg {
+  stroke: var(--label-3);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.chart__avg-label {
+  fill: var(--label-3);
+  font-size: 0.7rem;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+}
+
+.chart__label {
+  fill: var(--label-3);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__label.is-current {
+  fill: var(--label-1);
+  font-weight: 600;
+}
+
+/* ---------- Wide ---------- */
+
+@media (min-width: 900px) and (min-height: 500px) {
+  .insights__summary {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .icard__figure {
+    font-size: var(--fs-title-1);
+  }
+
+  .insights__highlights {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--sp-3);
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .icard__hl {
+    background: var(--surface);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-1);
+  }
+
+  .icard__hl + .icard__hl {
+    border-top: 0;
+  }
+}

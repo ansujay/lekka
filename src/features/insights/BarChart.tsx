@@ -1,0 +1,238 @@
+// Hand-written SVG bar chart for Insights (BRIEF §7.3, docs/design.md §8.8).
+// It positions values it is given; all money maths is done by core.
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent, PointerEvent } from 'react';
+import type { Period } from '../../core/periods';
+import type { PeriodType } from '../../core/types';
+import {
+  axisLabel,
+  barPath,
+  chartDomain,
+  labelIndices,
+  longLabel,
+  maxBarsFor,
+  slotAt,
+  slotLayout,
+  stepIndex,
+  yFor,
+} from './chartMath';
+import { unitName } from './wording';
+
+export interface ChartBar {
+  readonly period: Period;
+  /** Value so far, in paise (signed for the Budget and Savings charts). */
+  readonly actual: number;
+  /** Projection minus actual, drawn as the lighter tip; 0 for past periods. */
+  readonly tip: number;
+  readonly current: boolean;
+}
+
+export interface BarChartProps {
+  readonly type: PeriodType;
+  /** Ascending, newest last. The chart draws as many of the newest as fit. */
+  readonly bars: readonly ChartBar[];
+  /** Dashed average line, or null for none. */
+  readonly average: number | null;
+  /** 'budget' colours bars by under/over and words the value so; others use the accent. */
+  readonly tone: 'budget' | 'plain';
+  /** Values can be negative (Budget, Savings): a zero baseline sits inside the plot. */
+  readonly signed: boolean;
+  readonly title: string;
+  readonly format: (paise: number) => string;
+  readonly height?: number;
+}
+
+const TOP = 8;
+const LABEL_BAND = 20;
+
+function valueText(bar: ChartBar, p: BarChartProps): string {
+  const word = p.tone === 'budget' ? (Math.round(bar.actual / 100) < 0 ? ' over' : ' under') : '';
+  return `${p.format(p.tone === 'budget' ? Math.abs(bar.actual) : bar.actual)}${word}`;
+}
+
+function readout(bar: ChartBar, p: BarChartProps): string {
+  const proj = bar.tip !== 0 ? `, projected ${p.format(bar.actual + bar.tip)}` : '';
+  return `${longLabel(p.type, bar.period)}: ${valueText(bar, p)}${proj}`;
+}
+
+export function BarChart(props: BarChartProps) {
+  const { type, bars, average, tone, signed, title, format, height = 160 } = props;
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [width, setWidth] = useState(0);
+  const [active, setActive] = useState<number | null>(null);
+  const dragging = useRef(false);
+  const tableId = useId();
+
+  useLayoutEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const read = (): void => {
+      const w = Math.floor(el.getBoundingClientRect().width);
+      if (w > 0) setWidth(w);
+    };
+    read();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const shown = useMemo(() => bars.slice(-maxBarsFor(width)), [bars, width]);
+  const count = shown.length;
+  const layout = slotLayout(width, count);
+
+  const { domain, plotBottom } = useMemo(() => {
+    const values: number[] = [];
+    for (const b of shown) values.push(b.actual, b.actual + b.tip);
+    if (average !== null) values.push(average);
+    return { domain: chartDomain(values, signed), plotBottom: height - LABEL_BAND };
+  }, [shown, average, signed, height]);
+
+  // A data or width change can leave the highlight past the end.
+  const hi = active !== null && active < count ? active : null;
+
+  const indexAt = useCallback(
+    (clientX: number): number | null => {
+      const svg = svgRef.current;
+      if (!svg) return null;
+      const rect = svg.getBoundingClientRect();
+      return slotAt(clientX - rect.left, layout, count);
+    },
+    [layout, count],
+  );
+
+  const onPointerDown = (e: PointerEvent<SVGSVGElement>): void => {
+    dragging.current = true;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setActive(indexAt(e.clientX));
+  };
+  const onPointerMove = (e: PointerEvent<SVGSVGElement>): void => {
+    if (dragging.current || e.pointerType === 'mouse') setActive(indexAt(e.clientX));
+  };
+  const onPointerUp = (e: PointerEvent<SVGSVGElement>): void => {
+    dragging.current = false;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
+  const onPointerLeave = (e: PointerEvent<SVGSVGElement>): void => {
+    if (e.pointerType === 'mouse' && !dragging.current) setActive(null);
+  };
+  const onKeyDown = (e: KeyboardEvent<SVGSVGElement>): void => {
+    if (e.key === 'Escape') {
+      setActive(null);
+      return;
+    }
+    const next = stepIndex(hi, e.key, count);
+    if (next !== null) {
+      e.preventDefault();
+      setActive(next);
+    }
+  };
+
+  const zeroY = yFor(0, domain, TOP, plotBottom);
+  const labels = new Set(labelIndices(type, count, layout.slot));
+  const latest = shown[count - 1];
+  const summary = latest
+    ? `${title}. ${count} ${unitName(type)}${count === 1 ? '' : 's'}, newest ${readout(latest, props)}.${
+        average !== null ? ` Average ${format(average)}.` : ''
+      } Use the arrow keys to step through the bars.`
+    : title;
+  const avgY = average === null ? null : yFor(average, domain, TOP, plotBottom);
+  const activeBar = hi === null ? undefined : shown[hi];
+
+  return (
+    <div className="chart" ref={wrapRef} data-testid="chart" data-bars={count} style={{ height: height + 28 }}>
+      <p className="chart__readout" aria-hidden="true" data-testid="chart-readout">
+        {activeBar ? readout(activeBar, props) : 'Touch and drag across the bars'}
+      </p>
+      <p className="sr-only" aria-live="polite">
+        {activeBar ? readout(activeBar, props) : ''}
+      </p>
+      {width > 0 && (
+        <svg
+          ref={svgRef}
+          className="chart__svg"
+          width={width}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label={summary}
+          aria-describedby={tableId}
+          tabIndex={0}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onPointerLeave={onPointerLeave}
+          onKeyDown={onKeyDown}
+          onBlur={() => setActive(null)}
+        >
+          <line className="chart__zero" x1={0} x2={width} y1={zeroY} y2={zeroY} />
+          {shown.map((b, i) => {
+            const x = layout.x0 + i * layout.slot + (layout.slot - layout.barWidth) / 2;
+            const endActual = yFor(b.actual, domain, TOP, plotBottom);
+            const hasTip = b.tip !== 0;
+            const endTip = yFor(b.actual + b.tip, domain, TOP, plotBottom);
+            const colour = tone === 'budget' ? (Math.round(b.actual / 100) < 0 ? 'over' : 'under') : 'accent';
+            const dim = hi !== null && hi !== i;
+            return (
+              <g
+                key={b.period.key}
+                className={`chart__bar chart__bar--${colour}${dim ? ' is-dim' : ''}${hi === i ? ' is-active' : ''}`}
+                data-testid="chart-bar"
+              >
+                <path d={barPath(x, zeroY, endActual, layout.barWidth, hasTip ? 0 : 4)} />
+                {hasTip && (
+                  <>
+                    <path className="chart__tip" d={barPath(x, endActual, endTip, layout.barWidth, 4)} data-testid="chart-tip" />
+                    <line className="chart__tip-edge" x1={x} x2={x + layout.barWidth} y1={endTip} y2={endTip} />
+                  </>
+                )}
+              </g>
+            );
+          })}
+          {avgY !== null && (
+            <g data-testid="chart-average">
+              <line className="chart__avg" x1={0} x2={width} y1={avgY} y2={avgY} />
+              <text className="chart__avg-label" x={2} y={avgY - 4}>
+                avg
+              </text>
+            </g>
+          )}
+          {shown.map((b, i) =>
+            labels.has(i) ? (
+              <text
+                key={b.period.key}
+                className={`chart__label${b.current ? ' is-current' : ''}`}
+                x={layout.x0 + i * layout.slot + layout.slot / 2}
+                y={height - 6}
+                textAnchor={i === 0 ? 'start' : i === count - 1 ? 'end' : 'middle'}
+              >
+                {axisLabel(type, b.period)}
+              </text>
+            ) : null,
+          )}
+        </svg>
+      )}
+      <table className="sr-only" id={tableId}>
+        <caption>{title}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Period</th>
+            <th scope="col">{tone === 'budget' ? 'Under or over budget' : 'Amount'}</th>
+            <th scope="col">Projected</th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((b) => (
+            <tr key={b.period.key}>
+              <th scope="row">{longLabel(type, b.period)}</th>
+              <td>{valueText(b, props)}</td>
+              <td>{b.tip !== 0 ? format(b.actual + b.tip) : ''}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
