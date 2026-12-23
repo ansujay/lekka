@@ -1,0 +1,91 @@
+// Small shared pieces of the Insights cards.
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import type { Direction } from '../../core/projections';
+import type { ChartPoint } from '../../core/insights';
+import type { PeriodType } from '../../core/types';
+import { formatMoney } from '../../core/money';
+import { BarChart, type ChartBar } from './BarChart';
+
+export function Arrow({ dir }: { readonly dir: Direction }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d={dir === 'up' ? 'M12 19V5M6 11l6-6 6 6' : dir === 'down' ? 'M12 5v14M6 13l6 6 6-6' : 'M6 12h12'}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function Chevron() {
+  return (
+    <svg className="icard__chevron" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/**
+ * In-place expansion: grid rows 0fr to 1fr (docs/design.md §8.8). Content is
+ * built on first open and kept, and is inert while collapsed so it cannot be
+ * focused or read.
+ */
+export function Collapse({ id, open, children }: { readonly id: string; readonly open: boolean; readonly children: ReactNode }) {
+  const [seen, setSeen] = useState(open);
+  if (open && !seen) setSeen(true);
+  return (
+    <div id={id} className="collapse" data-open={open}>
+      <div className="collapse__inner" inert={!open}>
+        {seen && children}
+      </div>
+    </div>
+  );
+}
+
+export interface PickedValue {
+  readonly actual: number;
+  readonly tip: number;
+}
+
+/** A chart for one measure: points from core are turned into bars, nothing recomputed. */
+export function MeasureChart({
+  type,
+  points,
+  pick,
+  average,
+  tone,
+  signed,
+  title,
+  symbol,
+}: {
+  readonly type: PeriodType;
+  readonly points: () => readonly ChartPoint[];
+  readonly pick: (p: ChartPoint) => PickedValue;
+  readonly average: number | null;
+  readonly tone: 'budget' | 'plain';
+  readonly signed: boolean;
+  readonly title: string;
+  readonly symbol: string;
+}) {
+  const all = points();
+  const bars: ChartBar[] = all.map((p) => {
+    const v = pick(p);
+    return { period: p.period, actual: v.actual, tip: p.projection ? v.tip : 0, current: p.projection !== undefined };
+  });
+  return (
+    <BarChart
+      type={type}
+      bars={bars}
+      average={average}
+      tone={tone}
+      signed={signed}
+      title={title}
+      format={(n) => formatMoney(n, symbol)}
+    />
+  );
+}
