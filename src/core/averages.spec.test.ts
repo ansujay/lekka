@@ -227,11 +227,11 @@ describe('projections (§9, §16.4)', () => {
     expectMoney(projectTag(cur, averages(ix, '3M', TODAY), 'food', 'expense', 0.3), 285000);
   });
 
-  it('property: projected spending = actual + avg variable × fraction, for any fraction', () => {
+  it('property: projected spending = actual + avg variable × fraction, for any fraction', async () => {
     const p = periodFromKey('W:2026-12-21');
     const cur = figuresForPeriod(ix, p);
     const avg: Averages = averages(ix, 'W', TODAY);
-    fc.assert(fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (fr) => {
+    await fc.assert(fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (fr) => {
       const pr = project(cur, avg, fr);
       expectMoney(pr.spending, cur.spending + 25250 * fr);
       expectMoney(pr.underOver, pr.budget - pr.spending);

@@ -21,8 +21,8 @@ describe('savings split', () => {
     expect(spendingPortion(500, 100)).toBe(0);
     expectMoney(spendingPortion(6000000 * 12 / 365, 20), 157808.219178082); // = 6000000 × 12 / 365 × 0.8 // §16.3 budget for the day
   });
-  it('property: portions sum to the amount', () => {
-    fc.assert(fc.property(fc.double({ min: 0, max: 1e9, noNaN: true }), fc.integer({ min: 0, max: 100 }), (a, p) => {
+  it('property: portions sum to the amount', async () => {
+    await fc.assert(fc.property(fc.double({ min: 0, max: 1e9, noNaN: true }), fc.integer({ min: 0, max: 100 }), (a, p) => {
       expect(Math.abs(spendingPortion(a, p) + savingsPortion(a, p) - a)).toBeLessThanOrEqual(1e-6);
     }));
   });
@@ -105,8 +105,8 @@ describe('parseDecimalToPaise (no floating point)', () => {
     expect(parseDecimalToPaise(text)).toBe(want);
   });
 
-  it('property: agrees with exact integer arithmetic on generated digit strings', () => {
-    fc.assert(fc.property(
+  it('property: agrees with exact integer arithmetic on generated digit strings', async () => {
+    await fc.assert(fc.property(
       fc.integer({ min: 0, max: 10_000_000 }), fc.string({ unit: fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'), minLength: 0, maxLength: 30 }),
       (intPart, frac) => {
         const text = frac === '' ? String(intPart) : `${intPart}.${frac}`;

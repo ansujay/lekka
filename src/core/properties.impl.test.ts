@@ -125,8 +125,8 @@ describe('merge properties', () => {
     })
     .map((r) => ({ tags: r.tags, entries: r.entries, series: r.series }));
 
-  it('is idempotent', () => {
-    fc.assert(
+  it('is idempotent', async () => {
+    await fc.assert(
       fc.property(smallDs, smallDs, (a, b) => {
         const aa = mergeDatasets(a, a).dataset;
         expect(mergeDatasets(aa, aa).dataset).toEqual(aa);
@@ -137,8 +137,8 @@ describe('merge properties', () => {
     );
   });
 
-  it('is commutative', () => {
-    fc.assert(
+  it('is commutative', async () => {
+    await fc.assert(
       fc.property(smallDs, smallDs, (a, b) => {
         expect(asSet(mergeDatasets(a, b).dataset)).toEqual(asSet(mergeDatasets(b, a).dataset));
       }),
@@ -146,8 +146,8 @@ describe('merge properties', () => {
     );
   });
 
-  it('is associative', () => {
-    fc.assert(
+  it('is associative', async () => {
+    await fc.assert(
       fc.property(smallDs, smallDs, smallDs, (a, b, c) => {
         const left = mergeDatasets(mergeDatasets(a, b).dataset, c).dataset;
         const right = mergeDatasets(a, mergeDatasets(b, c).dataset).dataset;
@@ -157,8 +157,8 @@ describe('merge properties', () => {
     );
   });
 
-  it('never loses or duplicates ids; phone → laptop → phone', () => {
-    fc.assert(
+  it('never loses or duplicates ids; phone → laptop → phone', async () => {
+    await fc.assert(
       fc.property(smallDs, smallDs, (p, l) => {
         const m = mergeDatasets(p, l).dataset;
         for (const k of ['tags', 'entries', 'series'] as const) {
@@ -173,8 +173,8 @@ describe('merge properties', () => {
 });
 
 describe('history invariants §11.3 on generated datasets', () => {
-  it('rows sum to card totals and agree with figures for every period type and filter', () => {
-    fc.assert(
+  it('rows sum to card totals and agree with figures for every period type and filter', async () => {
+    await fc.assert(
       fc.property(datasetArb, dateArb(1000), queryArb, (ds, day, query) => {
         const ix = buildIndex(ds);
         for (const t of PERIOD_TYPES) {
@@ -220,8 +220,8 @@ describe('history invariants §11.3 on generated datasets', () => {
     );
   });
 
-  it('historySummaries lists exactly the non-empty cards (invariant 6)', () => {
-    fc.assert(
+  it('historySummaries lists exactly the non-empty cards (invariant 6)', async () => {
+    await fc.assert(
       fc.property(datasetArb, dateArb(1000), queryArb, fc.constantFrom(...PERIOD_TYPES), (ds, today, query, t) => {
         const ix = buildIndex(ds);
         const q: HistoryQuery = { ...query, grouping: 'date' };
@@ -250,8 +250,8 @@ describe('month-end clamping never drifts', () => {
     .record({ y: fc.integer({ min: 1950, max: 2700 }), m: fc.integer({ min: 1, max: 12 }), d: fc.integer({ min: 1, max: 31 }) })
     .map(({ y, m, d }) => fromYmd(y, m, Math.min(d, daysInMonth(y, m))));
 
-  it('addMonthsClamped keeps the anchor day where the month allows', () => {
-    fc.assert(
+  it('addMonthsClamped keeps the anchor day where the month allows', async () => {
+    await fc.assert(
       fc.property(anchorArb, fc.integer({ min: -600, max: 2400 }), (a, n) => {
         const r = ymd(addMonthsClamped(a, n));
         const A = ymd(a);
@@ -264,8 +264,8 @@ describe('month-end clamping never drifts', () => {
     );
   });
 
-  it('monthly/quarterly/yearly occurrences are always computed from the anchor', () => {
-    fc.assert(
+  it('monthly/quarterly/yearly occurrences are always computed from the anchor', async () => {
+    await fc.assert(
       fc.property(
         anchorArb.filter((a) => a < '2600-01-01'),
         fc.constantFrom('monthly' as const, 'quarterly' as const, 'yearly' as const),
@@ -293,8 +293,8 @@ describe('month-end clamping never drifts', () => {
 });
 
 describe('fast contribution path agrees with the date-string path', () => {
-  it('occurrence-mode contribution = amount × countOccurrences; share > 0 iff active', () => {
-    fc.assert(
+  it('occurrence-mode contribution = amount × countOccurrences; share > 0 iff active', async () => {
+    await fc.assert(
       fc.property(seriesArb, dateArb(1200), fc.constantFrom(...PERIOD_TYPES), (s, day, t) => {
         const p = periodContaining(t, day);
         const c = seriesContribution(s, p);

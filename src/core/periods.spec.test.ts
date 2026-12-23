@@ -260,12 +260,13 @@ describe('fractionRemaining at fixedClock(2026-12-23, 0.5) (§16.1)', () => {
 
 describe('period properties (fast-check)', () => {
   const dateArb = fc
-    .integer({ min: Date.UTC(1901, 0, 1) / 86_400_000, max: Date.UTC(2998, 11, 31) / 86_400_000 })
+    // Well inside the supported range (1900–2999) so that neighbours and `from + 800 days` stay in it.
+    .integer({ min: Date.UTC(1901, 0, 1) / 86_400_000, max: Date.UTC(2990, 11, 31) / 86_400_000 })
     .map((n) => fromEpochDay(n));
   const typeArb = fc.constantFrom<PeriodType>('D', 'W', '2W', 'M', '3M', 'Y');
 
-  it('contains the date, round-trips its key, and links to neighbours', () => {
-    fc.assert(
+  it('contains the date, round-trips its key, and links to neighbours', async () => {
+    await fc.assert(
       fc.property(typeArb, dateArb, (t, date) => {
         const p = periodContaining(t, date);
         expect(p.start <= date && date <= p.end).toBe(true);
@@ -291,8 +292,8 @@ describe('period properties (fast-check)', () => {
     );
   });
 
-  it('a 2W stub only ever starts on 30 or 31 December of a 53-Monday-week year', () => {
-    fc.assert(
+  it('a 2W stub only ever starts on 30 or 31 December of a 53-Monday-week year', async () => {
+    await fc.assert(
       fc.property(dateArb, (date) => {
         const p = periodContaining('2W', date);
         if (periodDays(p) === 7) {
@@ -307,8 +308,8 @@ describe('period properties (fast-check)', () => {
     );
   });
 
-  it('periodsBetween is contiguous and ascending', () => {
-    fc.assert(
+  it('periodsBetween is contiguous and ascending', async () => {
+    await fc.assert(
       fc.property(typeArb, dateArb, fc.integer({ min: 0, max: 800 }), (t, from, len) => {
         const to = addDays(from, len);
         const ps = periodsBetween(t, from, to);

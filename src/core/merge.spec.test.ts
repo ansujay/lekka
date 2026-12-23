@@ -195,8 +195,8 @@ const datasetArb: fc.Arbitrary<Dataset> = fc
 const merged = (a: Dataset, b: Dataset): Dataset => mergeDatasets(a, b).dataset;
 
 describe('merge properties (fast-check)', () => {
-  it('idempotent: merge(A, A) = A and merge(merge(A, B), B) = merge(A, B)', () => {
-    fc.assert(fc.property(datasetArb, datasetArb, (a, b) => {
+  it('idempotent: merge(A, A) = A and merge(merge(A, B), B) = merge(A, B)', async () => {
+    await fc.assert(fc.property(datasetArb, datasetArb, (a, b) => {
       expect(norm(merged(a, a))).toEqual(norm(a));
       const ab = merged(a, b);
       expect(norm(merged(ab, b))).toEqual(norm(ab));
@@ -204,20 +204,20 @@ describe('merge properties (fast-check)', () => {
     }), { numRuns: 300 });
   });
 
-  it('commutative: merge(A, B) and merge(B, A) contain the same records', () => {
-    fc.assert(fc.property(datasetArb, datasetArb, (a, b) => {
+  it('commutative: merge(A, B) and merge(B, A) contain the same records', async () => {
+    await fc.assert(fc.property(datasetArb, datasetArb, (a, b) => {
       expect(norm(merged(a, b))).toEqual(norm(merged(b, a)));
     }), { numRuns: 500 });
   });
 
-  it('associative', () => {
-    fc.assert(fc.property(datasetArb, datasetArb, datasetArb, (a, b, c) => {
+  it('associative', async () => {
+    await fc.assert(fc.property(datasetArb, datasetArb, datasetArb, (a, b, c) => {
       expect(norm(merged(merged(a, b), c))).toEqual(norm(merged(a, merged(b, c))));
     }), { numRuns: 500 });
   });
 
-  it('pickRecord is commutative and selects the max of (updatedAt, deleted, canonicalJson)', () => {
-    fc.assert(fc.property(entryArb, entryArb, (x0, y0) => {
+  it('pickRecord is commutative and selects the max of (updatedAt, deleted, canonicalJson)', async () => {
+    await fc.assert(fc.property(entryArb, entryArb, (x0, y0) => {
       const x = { ...x0, id: 'same' };
       const y = { ...y0, id: 'same' };
       expect(pickRecord(x, y)).toEqual(pickRecord(y, x));
@@ -229,8 +229,8 @@ describe('merge properties (fast-check)', () => {
     }), { numRuns: 500 });
   });
 
-  it('phone → laptop → phone: no duplicates, no loss, same as a direct merge', () => {
-    fc.assert(fc.property(datasetArb, datasetArb, (phone, laptop) => {
+  it('phone → laptop → phone: no duplicates, no loss, same as a direct merge', async () => {
+    await fc.assert(fc.property(datasetArb, datasetArb, (phone, laptop) => {
       const laptopAfter = merged(laptop, phone); // phone backup restored on laptop
       const phoneAfter = merged(phone, laptopAfter); // laptop backup restored on phone
       for (const k of ['tags', 'entries', 'series'] as const) {
@@ -246,8 +246,8 @@ describe('merge properties (fast-check)', () => {
     }), { numRuns: 400 });
   });
 
-  it('never removes a record; the winner always has the max updatedAt', () => {
-    fc.assert(fc.property(datasetArb, datasetArb, (a, b) => {
+  it('never removes a record; the winner always has the max updatedAt', async () => {
+    await fc.assert(fc.property(datasetArb, datasetArb, (a, b) => {
       const m = merged(a, b);
       for (const k of ['tags', 'entries', 'series'] as const) {
         const out = new Map<string, { updatedAt: number }>(m[k].map((r) => [r.id, r]));
@@ -260,8 +260,8 @@ describe('merge properties (fast-check)', () => {
     }), { numRuns: 300 });
   });
 
-  it('counts: added = ids new to local; updated + unchanged covers the shared ids', () => {
-    fc.assert(fc.property(datasetArb, datasetArb, (local, incoming) => {
+  it('counts: added = ids new to local; updated + unchanged covers the shared ids', async () => {
+    await fc.assert(fc.property(datasetArb, datasetArb, (local, incoming) => {
       const r = mergeDatasets(local, incoming);
       for (const k of ['tags', 'entries', 'series'] as const) {
         const localIds = new Set(local[k].map((x) => x.id));

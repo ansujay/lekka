@@ -253,8 +253,8 @@ describe('recurrence properties (fast-check)', () => {
     return out;
   };
 
-  it('occurrencesBetween matches a brute-force walk from the anchor', () => {
-    fc.assert(
+  it('occurrencesBetween matches a brute-force walk from the anchor', async () => {
+    await fc.assert(
       fc.property(
         freqArb, dayArb, fc.option(fc.integer({ min: -10, max: 900 }), { nil: undefined }),
         fc.integer({ min: -400, max: 900 }), fc.integer({ min: 0, max: 400 }),
@@ -273,8 +273,8 @@ describe('recurrence properties (fast-check)', () => {
     );
   });
 
-  it('a share over a period is the nominal share × weight × active fraction, never negative', () => {
-    fc.assert(
+  it('a share over a period is the nominal share × weight × active fraction, never negative', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom<Frequency>('weekly', 'monthly', 'quarterly', 'yearly'), dayArb,
         fc.integer({ min: 0, max: 400 }), fc.integer({ min: -60, max: 60 }),

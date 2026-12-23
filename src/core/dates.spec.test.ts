@@ -139,8 +139,8 @@ describe('addMonthsClamped', () => {
     expect(addMonthsClamped(d(a), n)).toBe(want);
   });
 
-  it('property: day is min(anchor day, days in target month); month index moves by n', () => {
-    fc.assert(
+  it('property: day is min(anchor day, days in target month); month index moves by n', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1950, max: 2900 }), fc.integer({ min: 1, max: 12 }), fc.integer({ min: 1, max: 31 }),
         fc.integer({ min: -600, max: 600 }),
@@ -163,8 +163,8 @@ describe('date properties', () => {
     return Date.UTC(y, m - 1, dd) / 86_400_000;
   }
 
-  it('fromEpochDay/epochDay round trip and agree with Date.UTC', () => {
-    fc.assert(
+  it('fromEpochDay/epochDay round trip and agree with Date.UTC', async () => {
+    await fc.assert(
       fc.property(dayArb, (n) => {
         const s = fromEpochDay(n);
         expect(isLocalDate(s)).toBe(true);
@@ -174,8 +174,8 @@ describe('date properties', () => {
     );
   });
 
-  it('addDays/diffDays are consistent and string order equals day order', () => {
-    fc.assert(
+  it('addDays/diffDays are consistent and string order equals day order', async () => {
+    await fc.assert(
       fc.property(dayArb, fc.integer({ min: -5000, max: 5000 }), (n, k) => {
         const a = fromEpochDay(n);
         const m = n + k;
