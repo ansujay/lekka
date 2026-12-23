@@ -1,0 +1,18 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Local environment
+.env
+.env.*
+.DS_Store
+
+# Personal financial data: never commit real exports or backups.
+# Synthetic fixtures live under tests/fixtures/ and are re-included below.
+*.csv
+lekka-backup-*.json
+/private/
+!tests/fixtures/**/*.csv
