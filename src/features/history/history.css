@@ -451,6 +451,22 @@
 /* C1: at large text a row is narrow in rem terms: the amount drops under the
    name (iOS accessibility layout). Names stay whole words with an ellipsis. */
 @container hi (max-width: 17rem) {
+  /* The card's totals go under its title, left-aligned, so long figures
+     never run past the card edge. */
+  .hcard-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 2px;
+  }
+
+  .hcard-head__totals {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: var(--sp-3);
+    align-items: baseline;
+  }
+
   .hrow {
     flex-wrap: wrap;
     row-gap: 0;
