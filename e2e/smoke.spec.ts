@@ -1,0 +1,116 @@
+import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+
+const TABS = ['Transactions', 'Insights', 'History', 'Settings'] as const;
+
+function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (m: ConsoleMessage) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  return errors;
+}
+
+/** The visible main navigation: tab bar on phone, sidebar on wide. */
+function nav(page: Page) {
+  return page.getByRole('navigation', { name: 'Main' });
+}
+
+test('loads on Transactions and switches tabs', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/lekka/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Transactions' })).toBeAttached();
+  await expect(nav(page)).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Transactions' })).toHaveAttribute('aria-current', 'page');
+
+  for (const name of TABS.slice(1)) {
+    await nav(page).getByRole('button', { name }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(nav(page).getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
+  }
+  await nav(page).getByRole('button', { name: 'Transactions' }).click();
+  await expect(page.getByText('Quick entry arrives')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('tab bar is fixed and shrinks on scroll down (phone only)', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phone layout only');
+  await page.goto('/lekka/');
+  await nav(page).getByRole('button', { name: 'History' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+  const bar = nav(page);
+  await expect(bar).toHaveCSS('position', 'fixed');
+  const before = (await bar.boundingBox())?.height ?? 0;
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect.poll(async () => (await bar.boundingBox())?.height ?? 0).toBeLessThan(before);
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect.poll(async () => (await bar.boundingBox())?.height ?? 0).toBe(before);
+});
+
+test('wide layout shows the sidebar instead of the tab bar', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'wide layout only');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/lekka/');
+  await expect(page.locator('.sidebar')).toBeVisible();
+  await expect(page.locator('.tabbar')).toBeHidden();
+});
+
+test('both themes render', async ({ page }) => {
+  await page.goto('/lekka/');
+  const bg = (): Promise<string> => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  expect(await bg()).toBe('rgb(242, 242, 246)');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await bg()).toBe('rgb(10, 10, 12)');
+
+  // Manual override beats the system scheme.
+  await nav(page).getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('radio', { name: 'Light' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await bg()).toBe('rgb(242, 242, 246)');
+  await page.getByRole('radio', { name: 'System' }).click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+  expect(await bg()).toBe('rgb(10, 10, 12)');
+});
+
+test('works offline after the first load', async ({ page, context }) => {
+  const errors = collectErrors(page);
+  await page.goto('/lekka/');
+  // Wait for the service worker to install and take control.
+  await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise<void>((resolve) => {
+        navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true });
+        void reg.active;
+      });
+    }
+  });
+  await expect
+    .poll(async () => page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('lekka-')).length))
+    .toBeGreaterThan(0);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByText('Quick entry arrives')).toBeVisible();
+  // A lazily loaded tab chunk also comes from the precache.
+  await nav(page).getByRole('button', { name: 'Insights' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();
+  // diag page is precached too.
+  await page.goto('/lekka/diag.html');
+  await expect(page.getByRole('heading', { name: 'Lekka diagnostics' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('manifest and diag page', async ({ page, request }) => {
+  const res = await request.get('/lekka/manifest.webmanifest');
+  const m = (await res.json()) as Record<string, unknown>;
+  expect([m['id'], m['start_url'], m['scope']]).toEqual(['/lekka/', '/lekka/', '/lekka/']);
+  const errors = collectErrors(page);
+  await page.goto('/lekka/diag.html');
+  await expect(page.getByText('crypto.randomUUID: true')).toBeVisible();
+  await page.getByRole('button', { name: /Run commit latency/ }).click();
+  await expect(page.getByText(/^idb read-back: 40 records/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
