@@ -154,9 +154,25 @@ Six period types, all calendar-aligned:
 
 ### 6.2 Spreading repeating items
 
-A repeating item is spread evenly, in both directions. A monthly item
-contributes a daily share to each day; a yearly item contributes one-twelfth
-to each month.
+How a repeating item counts toward a period depends on whether the period is
+shorter than the item's repeat interval. Order of lengths: day < week <
+fortnight < month < quarter < year.
+
+**Period at least as long as the interval: count the actual occurrences.**
+A monthly item in a month, quarter or year; a yearly item in a year; a weekly
+item in a week or anything longer. The item contributes its full amount once
+for each occurrence dated inside the period, including occurrences later in
+the current period that are not yet due. A year therefore holds twelve
+separate occurrences of a monthly item.
+
+Occurrences fall on the series' start date and then every interval after it,
+up to the end date. A monthly, quarterly or yearly item that started on the
+29th–31st falls on the last day of shorter months.
+
+**Period shorter than the interval: spread a proportional share.** A monthly
+item in a day, week or fortnight; a yearly item in a month or quarter. This
+keeps short periods comparable: a salary does not make one day hugely under
+budget and the rest over.
 
 ```
 share(series, periodType) =
@@ -164,23 +180,24 @@ share(series, periodType) =
 ```
 
 `occurrencesPerYear`: daily 365, weekly 365/7, monthly 12, quarterly 4,
-yearly 1. So a monthly item counts in full in a month, and a monthly ₹60,000
-income gives a day a budget of 60,000 × 12 / 365 = ₹1,972.60.
-
-If a series starts or ends inside a period, multiply its share by the
+yearly 1. So a yearly ₹499 item contributes ₹41.58 to each month, and a
+monthly ₹60,000 income gives a day a budget of 60,000 × 12 / 365 = ₹1,972.60.
+If a series starts or ends inside such a period, multiply its share by the
 fraction of that period's days on which it is active.
 
 Keep full precision through the calculation and round only for display.
 
+Below, "a series' contribution" to a period means whichever of these applies.
+
 ### 6.3 Figures for a period
 
-- **Income** = shares of all income series + one-off incomes dated in the
-  period.
+- **Income** = contributions of all income series + one-off incomes dated in
+  the period.
 - **Budget (allotted)** = income after each item's savings split is removed
   (`amount × (100 − savingsPct) / 100`).
-- **Spending** = shares of all expense series + one-off expenses dated in the
-  period. For the current period this already includes the full-period share
-  of repeating expenses, not a to-date portion.
+- **Spending** = contributions of all expense series + one-off expenses dated
+  in the period. For the current period this already includes the whole
+  period's repeating expenses, not a to-date portion.
 - **Variable spending** = the one-off expenses only.
 - **Under/over budget** = budget − spending.
 - **Savings** = income − spending (the explicitly saved split plus whatever
@@ -283,7 +300,7 @@ Opened from "Edit Tags"; manages the tags of the current mode.
     variable spending.
   - Biggest Drop: largest fall against the tag's own average.
   - Biggest Jump: largest rise against the tag's own average.
-  Use each tag's total for the period (repeating shares included) for Drop
+  Use each tag's total for the period (repeating contributions included) for Drop
   and Jump.
 - **One card per expense tag with activity**, in tag order: amount so far,
   projection, comparison with its average.
@@ -318,12 +335,18 @@ Opened from "Edit Tags"; manages the tags of the current mode.
   "N% of earnings" (percentages of the totals currently shown). Income tags
   first, then expense tags, each sorted by amount. A chevron expands the tag
   in place to list its entries (date, memo, amount). Several can be open.
-- **Repeating items in History**: a series appears once in each period card,
-  as its share for that period, marked as repeating and showing the real
-  amount and frequency on the second line (for example "₹499 yearly"). In
-  Group by Date they sit in a single collapsed "Repeating" row at the top of
-  the card (count and total) that expands in place. This keeps listed rows
-  and card totals consistent.
+- **Repeating items in History** follow the two cases of section 6.2, so the
+  listed rows always add up to the card's totals:
+  - *Period at least as long as the interval*: every occurrence is its own
+    row, on its own date, at its full amount, marked as repeating. Do not
+    combine them. In Y view a monthly item is twelve rows across the year; in
+    M view it is one row on its day.
+  - *Period shorter than the interval*: the series appears once in the card
+    as its share for that period, showing the real amount and frequency on
+    the second line (for example "₹499 yearly"). In Group by Date these share
+    rows sit in a single collapsed "Repeating" row at the top of the card
+    (count and total) that expands in place, so that D view is not buried
+    under a share row for every monthly item.
 - **Tap a row** to open Edit Transaction. No swipe actions.
 - Virtualise the list; scrolling through years of data must stay smooth.
 
@@ -453,9 +476,16 @@ Nothing is written until the user confirms a review screen showing:
 - Monthly income and spending totals for the last several months, so the
   user can compare against the old app before committing.
 
-Because of the spreading rule, a correctly imported dataset reproduces the old
-app's monthly totals whether a yearly item is stored as yearly or as its
-monthly equivalent. Use that as the acceptance test for the importer.
+Because a yearly item is spread across months, a correctly imported dataset
+reproduces the old app's monthly totals whether that item is stored as yearly
+or as its monthly equivalent. Use that as the acceptance test for the
+importer.
+
+The export loses each item's real due date: everything is stamped the 1st,
+and a yearly item's due month is unknown. Imported series therefore start on
+the 1st of their first month. The user can correct the due date of an active
+series afterwards with "From a date onward" in Edit Transaction, which keeps
+earlier history intact.
 
 The import is committed in one transaction, after taking a snapshot. Running
 it twice must not duplicate data: derive stable ids from row content, or
