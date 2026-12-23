@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { importAdditions, planNudgetImport, priorImportCount } from '../core/import';
+import expensesCsv from '../../tests/fixtures/nudget/expenses.csv?raw';
+import incomesCsv from '../../tests/fixtures/nudget/incomes.csv?raw';
 import { parseBackup, serializeBackup } from '../core/backup';
 import { canonicalJson } from '../core/merge';
 import type { Dataset, LocalDate } from '../core/types';
@@ -609,5 +612,79 @@ describe('backup reminder', () => {
     const ds = { tags: [], entries: entries(3, T0), series: [] };
     expect(backupStatus(ds, settings(null), T0 - 6 * DAY, T0)).toMatchObject({ due: false, daysSinceBackup: null, newEntries: 3 });
     expect(backupStatus(ds, settings(null), T0 - 7 * DAY, T0).due).toBe(true);
+  });
+});
+
+describe('Nudget import', () => {
+  const files = [expensesCsv, incomesCsv];
+  const reviewFor = (tags: Dataset['tags']) =>
+    planNudgetImport(files, { tz: 'Asia/Kolkata', existingTags: tags, today: D('2026-12-23') });
+
+  it('on an empty device: a pre-import snapshot (even of nothing), one relaxed write sealed strict, first run ends', async () => {
+    const factory = freshFactory();
+    const t = await started(factory);
+    const db = await t.app.db();
+    const log = spyTransactions(db);
+    const review = reviewFor([]);
+    const res = await t.app.commitImport((existing, now) => importAdditions(review, existing, now));
+    expect(res.refused).toBe(false);
+    const s = t.app.getState();
+    expect(s.firstRun).toBe(false);
+    expect(s.dataset.entries).toHaveLength(review.counts.entries);
+    expect(s.dataset.series).toHaveLength(review.counts.series);
+    expect(s.dataset.tags).toHaveLength(review.tags.length);
+    const snaps = await listSnapshots(db);
+    expect(snaps.map((x) => x.reason)).toEqual(['pre-import']);
+    expect(snaps[0]?.counts.entries).toBe(0);
+    // The records go in one transaction (relaxed), then the strict seal.
+    const writes = log.filter((w) => w.stores.includes('entries'));
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.durability).toBe('relaxed');
+    expect(log[log.length - 1]).toEqual({ stores: ['meta'], durability: 'strict' });
+    // What memory shows is what is stored.
+    expect(sortedJson(await loadDataset(db))).toEqual(sortedJson(s.dataset));
+  });
+
+  it('a second import is refused and writes nothing; restoring the pre-import snapshot allows it again', async () => {
+    const t = await freshWithTags();
+    const first = reviewFor(t.app.getState().dataset.tags);
+    await t.app.commitImport((existing, now) => importAdditions(first, existing, now));
+    const db = await t.app.db();
+    const before = sortedJson(await loadDataset(db));
+    const snapsBefore = await listSnapshots(db);
+    const again = reviewFor(t.app.getState().dataset.tags);
+    const res = await t.app.commitImport((existing, now) => importAdditions(again, existing, now));
+    expect(res.refused).toBe(true);
+    expect(res.priorImport).toBeGreaterThan(0);
+    expect(sortedJson(await loadDataset(db))).toEqual(before);
+    // Refused before any snapshot was taken.
+    expect(await listSnapshots(db)).toHaveLength(snapsBefore.length);
+
+    const pre = snapsBefore.find((x) => x.reason === 'pre-import');
+    if (!pre) throw new Error('no pre-import snapshot');
+    await t.app.restoreSnapshot(pre.id);
+    expect(priorImportCount(t.app.getState().dataset)).toBe(0);
+    // Seed tags are back; the imported records are gone.
+    expect(t.app.getState().dataset.entries).toHaveLength(0);
+  });
+
+  it('a failed write leaves the data untouched and rejects', async () => {
+    const factory = freshFactory();
+    const t = await freshWithTags(factory);
+    const db = await t.app.db();
+    const before = sortedJson(await loadDataset(db));
+    const review = reviewFor(t.app.getState().dataset.tags);
+    let undo: (() => void) | null = null;
+    // Fail writes only after the snapshot is taken (the plan's second call).
+    let calls = 0;
+    await expect(
+      t.app.commitImport((existing, now) => {
+        if (++calls === 2) undo = failWrites(db);
+        return importAdditions(review, existing, now);
+      }),
+    ).rejects.toBeDefined();
+    (undo as (() => void) | null)?.();
+    expect(sortedJson(t.app.getState().dataset)).toEqual(before);
+    expect(sortedJson(await loadDataset(db))).toEqual(before);
   });
 });

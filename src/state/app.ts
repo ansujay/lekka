@@ -685,6 +685,51 @@ export function createApp(deps: AppDeps) {
     });
   }
 
+  /**
+   * Commits a reviewed Nudget import (BRIEF §9.3). `plan` is the import's
+   * commit plan (core importAdditions, passed in so the importer stays out of
+   * the initial bundle). It is called against the data as it stands: first to
+   * refuse a repeat before anything is written, then again after the
+   * pre-import snapshot, immediately before the write. The snapshot is taken
+   * even when the device holds no data, so "restore the pre-import snapshot"
+   * is always the way to undo or redo an import. The additions are written in
+   * one relaxed transaction sealed by a strict one, so a failure leaves the
+   * data untouched.
+   */
+  function commitImport<P extends { readonly additions: Dataset; readonly refused: boolean }>(
+    plan: (existing: Dataset, now: number) => P,
+  ): Promise<P> {
+    return serial(async () => {
+      await readyPromise;
+      const now = clock.now();
+      const first = plan(state.dataset, now);
+      if (first.refused) return first;
+      await snapshot('pre-import', state.dataset, state.settings);
+      const db = await dbPromise;
+      const result = plan(state.dataset, now);
+      if (result.refused) return result;
+      const meta = firstRunMeta();
+      const next = upsert(state.dataset, result.additions);
+      const log = openLog(false);
+      try {
+        await bulkWrite(db, { changes: result.additions, meta }, now);
+      } catch (e) {
+        log.replay(EMPTY_DATASET);
+        throw e;
+      }
+      const dataset = log.replay(next);
+      set({
+        dataset,
+        meta,
+        firstRun: isEmpty(dataset),
+        revision: state.revision + 1,
+      });
+      broadcast();
+      void deps.requestPersistence?.();
+      return result;
+    });
+  }
+
   /** Records a choice on the first-run screen that adds no data (kept for the reminder baseline). */
   async function noteFirstRun(): Promise<void> {
     const meta = firstRunMeta();
@@ -733,7 +778,8 @@ export function createApp(deps: AppDeps) {
     restoreSnapshot,
     deleteAll,
     noteFirstRun,
-    /** Takes an operation snapshot now (the importer will use 'pre-import'). */
+    commitImport,
+    /** Takes an operation snapshot now, unless there is no data. */
     opSnapshot,
   };
 }

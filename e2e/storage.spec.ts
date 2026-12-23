@@ -26,7 +26,7 @@ test.describe('storage and safety', () => {
     const choices = page.locator('.choice');
     await expect(choices.nth(0)).toContainText('Restore from backup');
     await expect(choices.nth(1)).toContainText('Import from Nudget');
-    await expect(choices.nth(1)).toBeDisabled();
+    await expect(choices.nth(1)).toBeEnabled();
     await expect(choices.nth(2)).toContainText('Start fresh');
     // The install-time notice.
     await expect(page.getByRole('heading', { name: 'Your data lives only on this device' })).toBeVisible();

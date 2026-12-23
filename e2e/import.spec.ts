@@ -1,0 +1,285 @@
+// Import and review (BRIEF §9, §11): from first run, pick the synthetic
+// Nudget export pair, review, edit, confirm, and check the figures against
+// the file. Expected values come from the core module run here in Node and
+// from an independent sum of the fixture rows; no real data.
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { generateNudgetFixture } from '../scripts/gen-nudget-fixture.mjs';
+import { figuresForPeriod } from '../src/core/figures.ts';
+import { planNudgetImport, type ImportReview } from '../src/core/import/index.ts';
+import { buildIndex } from '../src/core/index-data.ts';
+import { formatMoney, rescaleAmount } from '../src/core/money.ts';
+import { periodContaining } from '../src/core/periods.ts';
+import type { Dataset, Entry, LocalDate, Series, Tag } from '../src/core/types.ts';
+import { moneyExact, rupeesText } from '../src/features/import/importView.ts';
+import { collectErrors, nav, openSettings, watchCsp } from './helpers.ts';
+
+const TZ = 'Asia/Kolkata';
+/** Chromium lists this zone under its legacy name. */
+const KOLKATA = /Asia \/ (Kolkata|Calcutta)/;
+/** 2026-04-18 12:00 in Asia/Kolkata: the fixture's newest month is the current one. */
+const NOW = Date.UTC(2026, 3, 18, 6, 30);
+const TODAY = '2026-04-18' as LocalDate;
+
+const FIX = new URL('../tests/fixtures/nudget/', import.meta.url);
+const EXPENSES = readFileSync(new URL('expenses.csv', FIX), 'utf8');
+const INCOMES = readFileSync(new URL('incomes.csv', FIX), 'utf8');
+
+test.use({ timezoneId: TZ });
+
+const dataLines = (t: string): number => t.split(/\r?\n/).filter((l) => l.trim() !== '').length - 1;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthLabel = (d: string): string => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+
+function plan(files: string[], tz = TZ): ImportReview {
+  return planNudgetImport(files, { tz, existingTags: [], today: TODAY, months: 6 });
+}
+
+/** The file's own sum for a local month, worked independently of the importer (fixed +05:30 zone). */
+function fileSum(text: string, month: string): number {
+  let paise = 0;
+  for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/).slice(1)) {
+    const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}) \+0000,([^,]+),/.exec(line);
+    if (!m) continue;
+    const t = Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!) + 330 * 60_000;
+    if (new Date(t).toISOString().slice(0, 7) !== month) continue;
+    const [int, frac = ''] = m[7]!.split('.');
+    paise += Number(int) * 100 + Math.round(Number(`0.${frac || '0'}`) * 100);
+  }
+  return paise;
+}
+
+function readDb(page: Page): Promise<Dataset> {
+  return page.evaluate(
+    () =>
+      new Promise<Dataset>((resolve, reject) => {
+        const req = indexedDB.open('lekka-db');
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction(['tags', 'entries', 'series'], 'readonly');
+          const out: { tags: Tag[]; entries: Entry[]; series: Series[] } = { tags: [], entries: [], series: [] };
+          for (const s of ['tags', 'entries', 'series'] as const) {
+            const r = tx.objectStore(s).getAll();
+            r.onsuccess = () => {
+              (out as unknown as Record<string, unknown>)[s] = r.result;
+            };
+          }
+          tx.oncomplete = () => {
+            db.close();
+            resolve(out);
+          };
+        };
+      }),
+  );
+}
+
+async function openImportFromFirstRun(page: Page): Promise<void> {
+  await page.clock.install({ time: NOW });
+  await page.goto('/lekka/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Lekka' })).toBeVisible();
+  await page.getByRole('button', { name: /Import from Nudget/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Import from Nudget' })).toBeVisible();
+}
+
+async function pickFiles(page: Page, files: { name: string; text: string }[]): Promise<void> {
+  await page.getByTestId('import-files').setInputFiles(
+    files.map((f) => ({ name: f.name, mimeType: 'text/csv', buffer: Buffer.from(f.text, 'utf8') })),
+  );
+}
+
+const shot = (page: Page, name: string, fullPage = false) =>
+  process.env['P7_SHOTS'] ? page.screenshot({ path: `${process.env['P7_SHOTS']}/${name}.png`, fullPage }) : Promise.resolve();
+
+test('import and review: pick, edit, confirm, figures match the file; a repeat is refused', async ({ page }, info) => {
+  test.setTimeout(60_000);
+  const errors = collectErrors(page);
+  const csp = await watchCsp(page);
+  const mobile = info.project.name.includes('mobile');
+  await openImportFromFirstRun(page);
+  // Incomes first: the order does not matter.
+  await pickFiles(page, [
+    { name: 'incomes.csv', text: INCOMES },
+    { name: 'expenses.csv', text: EXPENSES },
+  ]);
+  const files = page.getByRole('list', { name: 'Chosen files' });
+  await expect(files.getByRole('listitem')).toHaveText([
+    new RegExp(`expenses\\.csv.*Expenses · ${dataLines(EXPENSES)} rows`),
+    new RegExp(`incomes\\.csv.*Incomes · ${dataLines(INCOMES)} rows`),
+  ]);
+  await expect(page.getByTestId('import-zone')).toContainText(KOLKATA);
+  await expect(page.getByTestId('import-zone')).toContainText('UTC+05:30');
+  const review = page.getByRole('button', { name: 'Review import' });
+  await expect(review).toBeEnabled();
+  if (!mobile) await shot(page, 'file-pick');
+  else await shot(page, 'file-pick-phone');
+  await review.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Review import' })).toBeVisible();
+
+  // Counts, warnings and the series list match the core's own review.
+  const expected = plan([EXPENSES, INCOMES]);
+  const counts = page.getByTestId('import-counts');
+  await expect(counts).toContainText(`Entries${expected.counts.entries}`);
+  await expect(counts).toContainText(`Repeating${expected.counts.series}${expected.counts.activeSeries} running`);
+  await expect(counts).toContainText(`${monthLabel(expected.firstDate!)} – ${monthLabel(expected.lastDate!)}`);
+  await expect(page.getByTestId('import-flagged')).toContainText(`${expected.flagged.length} entries to check`);
+  await expect(page.getByTestId('import-tz-warning')).toHaveCount(0);
+  await expect(page.getByTestId('import-skipped')).toHaveCount(0);
+  const running = page.getByRole('list', { name: 'Repeating items still running' });
+  await expect(running.getByTestId('import-series')).toHaveCount(expected.counts.activeSeries);
+  await shot(page, mobile ? 'review-top-phone' : 'review-top');
+
+  // A spread item, pre-filled yearly, changed to quarterly: the amount rescales.
+  const spread = expected.series.find((s) => s.spread && s.memo === 'Streaming');
+  if (!spread) throw new Error('fixture has no spread series');
+  const quarterly = rescaleAmount(spread.monthlyAmountMinor, 'monthly', 'quarterly');
+  const row = running.getByTestId('import-series').filter({ hasText: 'Streaming' });
+  await expect(row.getByTestId('import-series-amount')).toHaveText('₹499');
+  await row.getByRole('button', { name: /Streaming/ }).click();
+  await row.getByLabel('Repeats').selectOption('quarterly');
+  await expect(row.getByTestId('import-series-amount')).toHaveText(moneyExact(quarterly, '₹'));
+  await expect(row.getByLabel(/^Amount/)).toHaveValue(rupeesText(quarterly));
+  await shot(page, mobile ? 'series-phone' : 'series-list');
+
+  // A savings split on the running income series.
+  const salary = running.getByTestId('import-series').filter({ hasText: 'Monthly pay' });
+  await salary.getByRole('button', { name: /Salary/ }).click();
+  await salary.getByRole('button', { name: 'Set savings split' }).click();
+  await salary.getByLabel('Savings (%)').fill('20');
+  await salary.getByLabel('Savings (%)').press('Enter');
+  await expect(salary).toContainText('20% saved');
+
+  // Monthly totals: Lekka's figure next to the file's, ✓ on every row.
+  const months = page.getByTestId('import-months');
+  await expect(months.locator('tbody tr')).toHaveCount(6);
+  await expect(months.locator('td[data-ok="true"]')).toHaveCount(12);
+  await expect(months.getByLabel('matches')).toHaveCount(12);
+  await months.scrollIntoViewIfNeeded();
+  await shot(page, mobile ? 'monthly-totals-phone' : 'monthly-totals');
+
+  await page.getByTestId('import-confirm').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Import complete' })).toBeVisible();
+  await expect(page.getByTestId('import-done')).toContainText(`Imported ${expected.counts.entries} entries`);
+  await shot(page, mobile ? 'done-phone' : 'done');
+  await page.getByRole('button', { name: 'Go to Transactions' }).click();
+  await expect(nav(page)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Transactions' })).toBeAttached();
+
+  // Stored as reviewed: the edits were kept.
+  const ds = await readDb(page);
+  expect(ds.entries).toHaveLength(expected.counts.entries);
+  expect(ds.series).toHaveLength(expected.counts.series);
+  expect(ds.series.find((s) => s.id === spread.id)).toMatchObject({ frequency: 'quarterly', amountMinor: quarterly });
+  expect(ds.series.find((s) => s.memo === 'Monthly pay')?.savingsPct).toBe(20);
+
+  // History, March 2026: the screen shows the stored figures, and they match the file within ₹1.
+  await nav(page).getByRole('button', { name: 'History' }).click();
+  const list = page.getByTestId('history-list');
+  await expect(list).toBeVisible();
+  await page.getByRole('radiogroup', { name: 'Period' }).getByRole('radio', { name: 'Month' }).click();
+  const march = periodContaining('M', '2026-03-15' as LocalDate);
+  const f = figuresForPeriod(buildIndex(ds), march);
+  const fileSpending = fileSum(EXPENSES, '2026-03');
+  const fileIncome = fileSum(INCOMES, '2026-03');
+  expect(Math.abs(f.spending - fileSpending)).toBeLessThanOrEqual(100);
+  expect(Math.abs(f.income - fileIncome)).toBeLessThanOrEqual(100);
+  const head = list.locator('.hcard-head').filter({ has: page.getByRole('heading', { level: 2, name: 'March', exact: true }) });
+  await head.scrollIntoViewIfNeeded();
+  await expect(head.locator('.hcard-head__totals')).toHaveText(
+    `+${formatMoney(f.income, '₹')}−${formatMoney(f.spending, '₹')}`,
+  );
+
+  // A pre-import snapshot is listed in Settings.
+  await openSettings(page);
+  await expect(page.getByRole('list', { name: 'Snapshots' }).getByText('Before import')).toBeVisible();
+
+  // A second import is not offered: restore the pre-import snapshot instead.
+  await page.getByRole('button', { name: 'Import from Nudget' }).click();
+  await expect(page.getByTestId('import-prior')).toContainText('Already imported');
+  await expect(page.getByTestId('import-files')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Restore the pre-import snapshot' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Restore snapshot' });
+  await dialog.getByRole('button', { name: 'Restore snapshot' }).click();
+  await expect(dialog).toBeHidden();
+  // The import is gone; the file picker is offered again. Cancel goes back to first run (nothing on the device).
+  await expect(page.getByRole('button', { name: /Choose files/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Lekka' })).toBeVisible();
+  expect((await readDb(page)).entries).toHaveLength(0);
+
+  expect(await csp()).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a wrong time zone is warned about, blocks Import until acknowledged, and one tap fixes it', async ({ page }, info) => {
+  const errors = collectErrors(page);
+  await openImportFromFirstRun(page);
+  await pickFiles(page, [{ name: 'expenses.csv', text: EXPENSES }]);
+  await page.getByTestId('import-zone').click();
+  const sheet = page.getByRole('dialog', { name: 'Time zone' });
+  await sheet.getByRole('searchbox', { name: 'Search time zones' }).fill('new york');
+  await sheet.getByRole('button', { name: /America \/ New York/ }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByTestId('import-zone')).toContainText('America / New York');
+  await page.getByRole('button', { name: 'Review import' }).click();
+
+  const warning = page.getByTestId('import-tz-warning');
+  await expect(warning).toContainText('The time zone looks wrong');
+  await expect(warning).toContainText('UTC+05:30');
+  const confirm = page.getByTestId('import-confirm');
+  await expect(confirm).toBeDisabled();
+  if (process.env['P7_SHOTS']) {
+    const tag = info.project.name.includes('mobile') ? '-phone' : '';
+    await shot(page, `review-warnings${tag}`);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await shot(page, `review-warnings-dark${tag}`);
+    await page.emulateMedia({ colorScheme: 'light' });
+  }
+  await page.getByLabel(/Import in America \/ New York anyway/).check();
+  await expect(confirm).toBeEnabled();
+
+  // The suggested zone re-reads the files: the warning goes and series are found.
+  await warning.getByRole('button', { name: /Use Asia \/ (Kolkata|Calcutta)/ }).click();
+  await expect(page.getByTestId('import-tz-warning')).toHaveCount(0);
+  await expect(page.getByTestId('import-zone')).toContainText(KOLKATA);
+  const expected = plan([EXPENSES]);
+  await expect(page.getByTestId('import-counts')).toContainText(`Repeating${expected.counts.series}`);
+  await expect(confirm).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('skipped lines are shown above the totals, negative amounts by name', async ({ page }) => {
+  await openImportFromFirstRun(page);
+  const bad = `${EXPENSES.trimEnd()}\n2026-03-05 10:00:00 +0000,-120.50,Fun ,Refund\n2026-03-06 10:00:00 +0000,abc,Fun ,Typo\n`;
+  await pickFiles(page, [{ name: 'expenses.csv', text: bad }, { name: 'incomes.csv', text: INCOMES }]);
+  await page.getByRole('button', { name: 'Review import' }).click();
+  const skipped = page.getByTestId('import-skipped');
+  await expect(skipped).toContainText('2 lines will not be imported');
+  await expect(skipped).toContainText('-120.50');
+  await skipped.getByText('Show the lines').click();
+  await expect(skipped).toContainText(`expenses file, line ${EXPENSES.trimEnd().split('\n').length + 1}`);
+  // Above the monthly totals.
+  const a = await skipped.boundingBox();
+  const b = await page.getByTestId('import-months').boundingBox();
+  expect(a && b && a.y < b.y).toBe(true);
+});
+
+test('perf: a 5,500-row export plans off the main thread, quickly', async ({ page }, info) => {
+  test.skip(info.project.name !== 'chromium', 'one measurement is enough');
+  const gen = generateNudgetFixture({ rows: 5500, seed: 7, tzOffsetMinutes: 330 });
+  await openImportFromFirstRun(page);
+  const t0 = Date.now();
+  await pickFiles(page, [
+    { name: 'expenses.csv', text: gen.expenses },
+    { name: 'incomes.csv', text: gen.incomes },
+  ]);
+  await expect(page.getByRole('button', { name: 'Review import' })).toBeEnabled({ timeout: 10_000 });
+  const wall = Date.now() - t0;
+  await page.getByRole('button', { name: 'Review import' }).click();
+  const root = page.locator('.import-review');
+  const ms = Number(await root.getAttribute('data-plan-ms'));
+  const where = await root.getAttribute('data-plan-where');
+  console.log(`[perf] planNudgetImport ${gen.rowCount} rows: ${ms} ms in ${where}; pick → reviewable ${wall} ms`);
+  expect(where).toBe('worker');
+  expect(ms).toBeLessThan(1000);
+});
