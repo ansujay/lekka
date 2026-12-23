@@ -50,3 +50,16 @@ export const EditLayer = lazyChunk(() => import('./EditLayer'));
 export function preloadEdit(): void {
   EditLayer.preload();
 }
+
+// The record an Undo just brought back, so History can show where it went
+// (docs/motion.md H2: the row grows back in and flashes).
+let restored: { readonly id: string; readonly at: number } | null = null;
+
+export function noteRestored(id: string): void {
+  restored = { id, at: performance.now() };
+}
+
+/** True for a record restored by Undo in the last second and a half. */
+export function wasRestored(id: string): boolean {
+  return restored !== null && restored.id === id && performance.now() - restored.at < 1500;
+}

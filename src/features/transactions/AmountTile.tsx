@@ -4,6 +4,7 @@ import { SwapGlyph } from './glyphs';
 import { entryStore, groupRupees, useEntry } from './useEntry';
 
 const SAVED_LABEL_MS = 900;
+const CLEAR_MS = 600;
 
 function sizeClass(text: string): string {
   if (text.length >= 10) return ' tile__num--xs';
@@ -13,6 +14,8 @@ function sizeClass(text: string): string {
 
 interface ResetAnim {
   readonly n: number;
+  /** 'save': up and out with "✓ Saved" (T4); 'clear': a long-press clear, down and out (T8). */
+  readonly kind: 'save' | 'clear';
   /** The digits that were saved (the numeral that leaves). */
   readonly old: string;
   /** What the tile shows when the reset happens; a key press changes it and cancels the animation. */
@@ -49,15 +52,37 @@ export const AmountTile = memo(function AmountTile({
   const [seenSaved, setSeenSaved] = useState(saved);
   if (seenSaved !== saved) {
     setSeenSaved(saved);
-    setAnim({ n: saved, old: lastDigits, startDigits: digits });
+    setAnim({ n: saved, kind: 'save', old: lastDigits, startDigits: digits });
   }
+  // T8: digits cleared at once (long press on ⌫, or Escape) roll out downwards.
+  // Watched on the store, outside render, so a key press costs no extra render.
+  useEffect(() => {
+    let prev = entryStore.getState();
+    let n = 0;
+    return entryStore.subscribe(() => {
+      const s = entryStore.getState();
+      const was = prev;
+      prev = s;
+      if (
+        s.draft.digits === '' &&
+        was.draft.digits.length >= 2 &&
+        s.inflight.length === was.inflight.length &&
+        s.saved === was.saved
+      ) {
+        n += 1;
+        setAnim({ n: -n, kind: 'clear', old: was.draft.digits, startDigits: '' });
+      }
+    });
+  }, []);
   useEffect(() => {
     if (!anim) return;
-    const t = window.setTimeout(() => setAnim(null), SAVED_LABEL_MS);
+    const t = window.setTimeout(() => setAnim(null), anim.kind === 'save' ? SAVED_LABEL_MS : CLEAR_MS);
     return () => window.clearTimeout(t);
   }, [anim]);
   // A key press during the animation cancels it and shows the digit at once.
   const animating = anim !== null && anim.startDigits === digits;
+  const saving = animating && anim.kind === 'save';
+  const up = !animating || anim.kind === 'save';
 
   const amount = amountOf(digits);
   const text = groupRupees(amount);
@@ -76,8 +101,12 @@ export const AmountTile = memo(function AmountTile({
       data-mode={mode}
     >
       <span className="tile__label" aria-hidden="true">
-        <span key={flips} className={flips > 0 ? 'tile__label-text tile__label-text--in' : 'tile__label-text'}>
-          {animating ? '✓ Saved' : (hint ?? (income ? '+ Income' : '− Expense'))}
+        {/* The label slides in on a mode flip, on "✓ Saved" and on its return (never on first paint). */}
+        <span
+          key={saving ? `saved-${anim.n}` : `${flips}-${seenSaved}`}
+          className={flips > 0 || seenSaved > 0 ? 'tile__label-text tile__label-text--in' : 'tile__label-text'}
+        >
+          {saving ? '✓ Saved' : (hint ?? (income ? '+ Income' : '− Expense'))}
         </span>
       </span>
       <span className="tile__swap" aria-hidden="true">
@@ -87,7 +116,7 @@ export const AmountTile = memo(function AmountTile({
         {animating && anim.old !== '' && (
           <span
             key={`old-${anim.n}`}
-            className={`tile__num tile__num--exit${sizeClass(groupRupees(amountOf(anim.old)))}`}
+            className={`tile__num ${up ? 'tile__num--exit' : 'tile__num--drop'}${sizeClass(groupRupees(amountOf(anim.old)))}`}
           >
             <span className="tile__sym">{symbol}</span>
             {groupRupees(amountOf(anim.old))}
@@ -95,7 +124,7 @@ export const AmountTile = memo(function AmountTile({
         )}
         <span
           key={animating ? `new-${anim.n}` : 'num'}
-          className={`tile__num${amount === 0 ? ' tile__num--zero' : ''}${animating ? ' tile__num--enter' : ''}${sizeClass(text)}`}
+          className={`tile__num${amount === 0 ? ' tile__num--zero' : ''}${animating ? (up ? ' tile__num--enter' : ' tile__num--from-top') : ''}${sizeClass(text)}`}
           data-testid="amount"
         >
           <span className="tile__sym">{symbol}</span>

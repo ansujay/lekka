@@ -1,4 +1,4 @@
-import { memo, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Kind, Tag } from '../../core/types';
 import { PencilGlyph, CheckGlyph } from './glyphs';
 import { useEntry } from './useEntry';
@@ -25,6 +25,22 @@ interface Props {
  * with a roving focus: arrow keys move, Enter / Space saves or selects, and a
  * letter jumps to the first tag starting with it.
  */
+/**
+ * T2: the pressed look (scale and a faint fill) follows the finger through a
+ * data attribute, set on pointerdown and cleared on release, cancel (the row
+ * started scrolling) or leave. It changes no box and handles no action: the
+ * chip still acts on click.
+ */
+function onChipDown(e: PointerEvent<HTMLDivElement>): void {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const chip = (e.target as Element).closest<HTMLElement>('.chip');
+  if (chip) chip.dataset['pressed'] = '';
+}
+
+function onChipUp(e: PointerEvent<HTMLDivElement>): void {
+  for (const el of e.currentTarget.querySelectorAll<HTMLElement>('.chip[data-pressed]')) delete el.dataset['pressed'];
+}
+
 export const TagChips = memo(function TagChips({ tags, kind, loading, submitOnTag, flash, onTag, onEditTags }: Props) {
   const selected = useEntry((s) => (submitOnTag ? null : s.draft.tagId));
   const [focusIndex, setFocusIndex] = useState(0);
@@ -137,6 +153,11 @@ export const TagChips = memo(function TagChips({ tags, kind, loading, submitOnTa
       aria-label={kind === 'expense' ? 'Expense tags' : 'Income tags'}
       aria-busy={loading || undefined}
       onKeyDown={onKeyDown}
+      onPointerDown={onChipDown}
+      onPointerUp={onChipUp}
+      onPointerCancel={onChipUp}
+      onPointerLeave={onChipUp}
+      onLostPointerCapture={onChipUp}
       data-testid="chips"
     >
       <span id="chip-hint" hidden>

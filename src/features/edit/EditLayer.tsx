@@ -1,7 +1,7 @@
 // Edit Transaction (BRIEF §7.5): one sheet, four variants (one-off or
 // repeating, expense or income), plus the Undo banner for deletes. Loaded on
 // first use by EditHost.
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import '../../ui/controls.css';
 import '../transactions/transactions.css';
 import './edit.css';
@@ -13,7 +13,7 @@ import { nextSegment } from '../../ui/PeriodSelector';
 import { Sheet } from '../../ui/Sheet';
 import { UpDownGlyph } from '../transactions/glyphs';
 import { groupRupees } from '../transactions/useEntry';
-import { closeEdit, useEditTarget, type EditTarget } from './editTarget';
+import { closeEdit, noteRestored, useEditTarget, type EditTarget } from './editTarget';
 import {
   cleanAmount,
   clampFrom,
@@ -259,7 +259,10 @@ function EditSheet({
     if (record.type === 'entry') {
       const id = record.entry.id;
       app.deleteEntry(id);
-      onUndoable('Transaction deleted', () => void app.restoreEntry(id));
+      onUndoable('Transaction deleted', () => {
+        noteRestored(id);
+        void app.restoreEntry(id);
+      });
       finish();
     } else {
       setConfirm('deleteSeries');
@@ -270,7 +273,10 @@ function EditSheet({
     if (record.type !== 'series' || !live) return;
     const id = record.series.id;
     app.deleteSeries(id);
-    onUndoable('Repeating item deleted', () => void app.restoreSeries(id));
+    onUndoable('Repeating item deleted', () => {
+      noteRestored(id);
+      void app.restoreSeries(id);
+    });
     finish();
   };
 
@@ -747,8 +753,8 @@ function ConfirmSheet({
 // ---------------------------------------------------------------------------
 
 const UNDO_MS = 5000;
-/** After the sheet's exit (Sheet.tsx unmounts at 260 ms). */
-const ANNOUNCE_MS = 320;
+/** After the sheet's exit (Sheet.tsx unmounts once its spring is 95% of the way, about 300 ms). */
+const ANNOUNCE_MS = 360;
 
 /**
  * Undo banner (docs/design.md §8.13): fixed glass capsule above the tab bar,
@@ -772,6 +778,7 @@ function UndoBanner({
   const [leaving, setLeaving] = useState(false);
   const [paused, setPaused] = useState(false);
   const done = useRef(false);
+  const swipe = useRef<{ id: number; y: number; dy: number } | null>(null);
 
   const leave = useCallback(() => {
     if (done.current) return;
@@ -812,11 +819,41 @@ function UndoBanner({
     return () => window.removeEventListener('keydown', onKey);
   }, [undo]);
 
+  // S4: a swipe down follows the finger (transform only), then dismisses;
+  // a short one springs back. A tap on Undo is not a swipe.
+  const onSwipeEnd = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    const sw = swipe.current;
+    swipe.current = null;
+    if (!sw) return;
+    const el = e.currentTarget;
+    if (sw.dy > 24) {
+      el.style.setProperty('--undo-drag', `${sw.dy}px`);
+      el.style.transition = '';
+      leave();
+    } else if (sw.dy > 0) {
+      el.style.transition = 'transform var(--spring-snappy-dur) var(--spring-snappy)';
+    }
+    el.style.transform = '';
+  };
+
   return (
     <div
-      className={`undo glass${leaving ? ' is-leaving' : ''}`}
+      className={`undo glass glass-spec${leaving ? ' is-leaving' : ''}`}
       role="group"
       aria-label={message}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'mouse' || (e.target as Element).closest('button')) return;
+        swipe.current = { id: e.pointerId, y: e.clientY, dy: 0 };
+      }}
+      onPointerMove={(e) => {
+        const sw = swipe.current;
+        if (!sw || sw.id !== e.pointerId) return;
+        sw.dy = Math.max(0, e.clientY - sw.y);
+        e.currentTarget.style.transition = 'none';
+        e.currentTarget.style.transform = `translateY(${sw.dy}px)`;
+      }}
+      onPointerUp={onSwipeEnd}
+      onPointerCancel={onSwipeEnd}
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}

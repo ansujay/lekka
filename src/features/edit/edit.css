@@ -249,12 +249,14 @@
   gap: var(--sp-3);
   padding: 0 var(--sp-2) 0 var(--sp-5);
   border-radius: var(--r-full);
-  animation: undo-in var(--dur-base) var(--ease-spring);
+  /* S4: rises 16px with a slight overshoot (spring-pop). A swipe down follows the finger. */
+  animation: undo-in var(--spring-pop-dur) var(--spring-pop);
+  touch-action: none;
 }
 
 .undo.is-leaving {
   opacity: 0;
-  transform: translateY(16px);
+  transform: translateY(calc(var(--undo-drag, 0px) + 12px));
   transition: opacity var(--dur-fast) var(--ease-in), transform var(--dur-fast) var(--ease-in);
 }
 
