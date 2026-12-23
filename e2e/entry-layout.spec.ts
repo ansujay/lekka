@@ -314,12 +314,26 @@ test.describe('Wide window', () => {
 });
 
 test.describe('⋯ sheet rows', () => {
+  /** The sheet slides (phone) or scales (wide) in: wait until it stops moving. */
+  async function settled(page: Page): Promise<void> {
+    const sheet = page.getByTestId('options-sheet');
+    await expect(sheet).toBeVisible();
+    await expect
+      .poll(async () => {
+        const a = await sheet.boundingBox();
+        await page.waitForTimeout(80);
+        const b = await sheet.boundingBox();
+        return !!a && !!b && a.y === b.y && a.height === b.height && a.width === b.width;
+      })
+      .toBe(true);
+  }
+
   test('Date and Repeat: the whole row opens its control, and the control is 44px tall', async ({ page }) => {
     await page.goto('/lekka/');
     await startFresh(page);
     await page.getByTestId('options-button').click();
     const sheet = page.getByTestId('options-sheet');
-    await expect(sheet).toBeVisible();
+    await settled(page);
     const date = sheet.getByLabel('Date');
     const repeat = sheet.getByLabel('Repeat');
     for (const control of [date, repeat]) {
@@ -334,8 +348,8 @@ test.describe('⋯ sheet rows', () => {
       await page.keyboard.press('Escape').catch(() => undefined);
       if (!(await sheet.isVisible())) {
         await page.getByTestId('options-button').click();
-        await expect(sheet).toBeVisible();
       }
+      await settled(page);
     }
   });
 });
