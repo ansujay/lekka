@@ -47,6 +47,7 @@ export interface BarChartProps {
 
 const TOP = 8;
 const LABEL_BAND = 20;
+const LEGEND_H = 24;
 
 function valueText(bar: ChartBar, p: BarChartProps): string {
   const word = p.tone === 'budget' ? (isOver(bar.actual) ? ' over' : ' under') : '';
@@ -106,6 +107,8 @@ export function BarChart(props: BarChartProps) {
   );
 
   const onPointerDown = (e: PointerEvent<SVGSVGElement>): void => {
+    // A touch or click focuses the chart; the focus ring is for the keyboard only.
+    e.currentTarget.dataset['pointer'] = '';
     dragging.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
     setActive(indexAt(e.clientX));
@@ -127,6 +130,7 @@ export function BarChart(props: BarChartProps) {
     if (e.pointerType === 'mouse' && !dragging.current) setActive(null);
   };
   const onKeyDown = (e: KeyboardEvent<SVGSVGElement>): void => {
+    delete e.currentTarget.dataset['pointer'];
     if (e.key === 'Escape') {
       setActive(null);
       return;
@@ -148,9 +152,12 @@ export function BarChart(props: BarChartProps) {
     : title;
   const avgY = average === null ? null : yFor(average, domain, TOP, plotBottom);
   const activeBar = hi === null ? undefined : shown[hi];
+  // The key sits under the axis labels, so it never collides with a bar.
+  const anyTip = shown.some((b) => b.tip !== 0);
+  const legend = average !== null || anyTip;
 
   return (
-    <div className="chart" ref={wrapRef} data-testid="chart" data-bars={count} style={{ height: height + 28 }}>
+    <div className="chart" ref={wrapRef} data-testid="chart" data-bars={count} style={{ height: height + 28 + (legend ? LEGEND_H : 0) }}>
       <p className={`chart__readout${activeBar ? '' : ' is-hint'}`} aria-hidden="true" data-testid="chart-readout">
         {activeBar ? readout(activeBar, props) : 'Touch and drag across the bars'}
       </p>
@@ -174,7 +181,10 @@ export function BarChart(props: BarChartProps) {
           onPointerCancel={onPointerCancel}
           onPointerLeave={onPointerLeave}
           onKeyDown={onKeyDown}
-          onBlur={() => setActive(null)}
+          onBlur={(e) => {
+            delete e.currentTarget.dataset['pointer'];
+            setActive(null);
+          }}
         >
           <line className="chart__zero" x1={0} x2={width} y1={zeroY} y2={zeroY} />
           {shown.map((b, i) => {
@@ -205,7 +215,10 @@ export function BarChart(props: BarChartProps) {
                       d={shrinks ? barPath(x, endTip, endActual, layout.barWidth, 4) : barPath(x, startTip, endTip, layout.barWidth, 4)}
                       data-testid="chart-tip"
                     />
-                    <line className="chart__tip-edge" x1={x} x2={x + layout.barWidth} y1={endTip} y2={endTip} />
+                    {/* A growing tip is outlined dashed; a shrinking one marks its end with a dashed edge. */}
+                    {shrinks && (
+                      <line className="chart__tip-edge" x1={x} x2={x + layout.barWidth} y1={endTip} y2={endTip} />
+                    )}
                   </>
                 )}
               </g>
@@ -214,9 +227,6 @@ export function BarChart(props: BarChartProps) {
           {avgY !== null && (
             <g data-testid="chart-average">
               <line className="chart__avg" x1={0} x2={width} y1={avgY} y2={avgY} />
-              <text className="chart__avg-label" x={2} y={avgY - 4}>
-                avg
-              </text>
             </g>
           )}
           {shown.map((b, i) => {
@@ -235,6 +245,22 @@ export function BarChart(props: BarChartProps) {
             );
           })}
         </svg>
+      )}
+      {legend && width > 0 && (
+        <p className="chart__legend" aria-hidden="true" data-testid="chart-legend">
+          {average !== null && (
+            <span className="chart__key">
+              <span className="chart__swatch chart__swatch--avg" />
+              Avg {format(average)}
+            </span>
+          )}
+          {anyTip && (
+            <span className="chart__key">
+              <span className="chart__swatch chart__swatch--tip" />
+              Projected
+            </span>
+          )}
+        </p>
       )}
       <table className="sr-only" id={tableId}>
         <caption>{title}</caption>

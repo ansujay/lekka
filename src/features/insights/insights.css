@@ -38,7 +38,13 @@
   min-width: 0;
 }
 
-.insights__summary .icard.is-open {
+/*
+ * An open card spans the row, and so does its row partner (cards pair 1+2,
+ * 3+4), so the grid never leaves a half-empty row and reading order holds.
+ */
+.insights__summary .icard.is-open,
+.insights__summary .icard:nth-child(odd):has(+ .icard.is-open),
+.insights__summary .icard.is-open:nth-child(odd) + .icard {
   grid-column: 1 / -1;
 }
 
@@ -138,8 +144,14 @@
 }
 
 /* Half-width summary cards: a footnote sentence keeps the headline dominant. */
-.insights__summary .icard:not(.is-open) .icard__sentence {
+.insights__summary .icard .icard__sentence {
   font-size: var(--fs-footnote);
+}
+
+.insights__summary .icard.is-open .icard__sentence,
+.insights__summary .icard:nth-child(odd):has(+ .icard.is-open) .icard__sentence,
+.insights__summary .icard.is-open:nth-child(odd) + .icard .icard__sentence {
+  font-size: var(--fs-subhead);
 }
 
 /* ---------- Tag cards and highlight rows ---------- */
@@ -316,66 +328,65 @@
   border-radius: var(--r-xs);
 }
 
-.chart__svg:focus-visible {
+.chart__svg:focus {
+  outline: none;
+}
+
+/* Keyboard only: a tap or click marks the chart data-pointer until it blurs. */
+.chart__svg:focus-visible:not([data-pointer]) {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-.chart__bar path {
+.chart__bar {
   transition: opacity var(--dur-fast) var(--ease-in-out);
 }
 
-.chart__bar--accent path:not(.chart__tip) {
-  fill: var(--accent);
+/* Scrubbing dims whole bars, so a dimmed tip keeps its contrast with its bar. */
+.chart__bar.is-dim {
+  opacity: 0.4;
 }
 
-.chart__bar--under path:not(.chart__tip) {
-  fill: var(--under);
+.chart__bar--accent {
+  color: var(--accent);
 }
 
-.chart__bar--over path:not(.chart__tip) {
-  fill: var(--over);
+.chart__bar--under {
+  color: var(--under);
 }
 
-.chart__bar--accent .chart__tip {
-  fill: var(--accent);
+.chart__bar--over {
+  color: var(--over);
 }
 
-.chart__bar--under .chart__tip {
-  fill: var(--under);
+.chart__bar path {
+  fill: currentColor;
 }
 
-.chart__bar--over .chart__tip {
-  fill: var(--over);
-}
-
-.chart__tip {
-  opacity: var(--projection-alpha);
+/*
+ * Projection tip: the bar's colour, lighter, outlined with a dashed edge, so
+ * "not yet certain" reads in both themes (a fill alone sank into the dark
+ * surface). The dashed foot marks where the actual figure ends.
+ */
+.chart__bar .chart__tip {
+  fill-opacity: var(--projection-alpha);
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-dasharray: 3 2;
 }
 
 /* Shrinking projection: a --surface wash over the bar's top, so the part
    projected to go reads lighter while the bar keeps its true height. */
 .chart__bar .chart__tip--wash {
   fill: var(--surface);
-  opacity: 0.55;
-}
-
-.chart__bar.is-dim .chart__tip--wash {
-  opacity: 0.55;
+  fill-opacity: 0.55;
+  stroke: none;
 }
 
 .chart__tip-edge {
-  stroke: var(--accent);
-  stroke-width: 1;
+  stroke: currentColor;
+  stroke-width: 1.25;
   stroke-dasharray: 3 2;
-}
-
-.chart__bar.is-dim path {
-  opacity: 0.4;
-}
-
-.chart__bar.is-dim .chart__tip {
-  opacity: calc(var(--projection-alpha) * 0.4);
 }
 
 .chart__zero {
@@ -389,13 +400,53 @@
   stroke-dasharray: 4 3;
 }
 
-.chart__avg-label {
-  fill: var(--label-2);
+.chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--sp-4);
+  height: 24px;
+  margin: 0;
+  padding-top: var(--sp-1);
+  overflow: hidden;
   font-size: min(var(--fs-caption), 12px);
   font-weight: 500;
-  paint-order: stroke;
-  stroke: var(--surface);
-  stroke-width: 3px;
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+
+.chart__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.chart__swatch {
+  display: block;
+  flex: none;
+}
+
+.chart__swatch--avg {
+  width: 16px;
+  border-top: 1px dashed var(--label-3);
+}
+
+/* The tip in miniature: lighter accent fill inside a dashed accent outline. */
+.chart__swatch--tip {
+  position: relative;
+  width: 10px;
+  height: 12px;
+  border: 1.25px dashed var(--accent);
+  border-radius: 2px;
+}
+
+.chart__swatch--tip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  opacity: var(--projection-alpha);
 }
 
 .chart__label {

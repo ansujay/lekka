@@ -488,7 +488,11 @@ screens chips wrap instead.
   expands is a button with `aria-expanded`.
 - **Summary cards** (Budget, Spending, Income, Savings): 2 × 2 grid, gap 12,
   on phone and on wide (Insights is capped at 720px, so four across would be
-  160px cards with six-line sentences). An open card spans the full row. Top
+  160px cards with six-line sentences). An open card spans the full row,
+  and so does its row partner (cards pair 1+2 and 3+4), collapsed: the grid
+  never leaves a half-empty row and the reading order never changes (dense
+  packing was rejected because it moves cards). A full-width card uses the
+  `--fs-subhead` sentence. Top
   row: 28px circle well with an arrow (up, down, or flat dash when neutral),
   then the card name `--fs-footnote` 600 `--label-2`, chevron trailing.
   Headline `--font-rounded` `--fs-title-2` 600 tabular (`--fs-title-1` on
@@ -514,15 +518,21 @@ screens chips wrap instead.
   content fading in; under reduced motion the height snaps and the content
   fades over `--dur-fade`. The chart is 160px.
 - **Charts** (SVG): bar width min(28px, slot − 6px), top corners radius 4,
-  `--accent`; the current bar's projection tip at `--projection-alpha` with
-  a 1px dashed top edge. When the projection is smaller than the actual
+  `--accent`; the current bar's projection tip is the bar's colour at
+  `--projection-alpha` fill, outlined 1.25px dashed (3 on, 2 off) in the
+  bar's colour, so it reads as "projected" in dark too (a fill alone sank
+  into the dark surface). Scrubbing dims the whole bar group, so a dimmed
+  tip keeps its contrast with its bar. When the projection is smaller than the actual
   (Savings that the rest of the period is projected to spend), the bar keeps
   its true height and the part above the projection is washed lighter
-  (`--surface` at 55% over the bar), the dashed edge marking the projection:
+  (`--surface` at 55% over the bar), a 1.25px dashed edge marking the projection:
   the same "lighter = not yet certain" reading as a growing tip, with no new
   mark to learn. A projection that crosses zero starts its tip at the zero
-  line. Average: 1px dashed `--label-3` line (4 on, 3 off)
-  labelled "avg" (`--label-2` 500, haloed in `--surface`). Budget chart:
+  line. Average: 1px dashed `--label-3` line (4 on, 3 off), not labelled in
+  the plot (an in-plot "avg" collided with the first bar). Instead a key
+  line under the axis labels, right-aligned, `min(--fs-caption, 12px)` 500
+  `--label-2`: "‒ ‒ Avg ₹84,167" and, when a tip is shown, a dashed tip
+  swatch "Projected". 24px, only when there is something to key. Budget chart:
   zero line `--separator-strong`; under bars up in `--under`, over bars down
   in `--over`; **no average line** (the zero line is its reference, and a
   dashed average across signed bars reads as a second baseline). No other
@@ -534,7 +544,9 @@ screens chips wrap instead.
   fixed line, not a bubble over the bar, so the finger never covers it and
   the layout never shifts. Charts are
   `role="img"` with a summary `aria-label`; arrow keys step through bars
-  when focused.
+  when focused. The focus ring shows only for keyboard focus: a tap or
+  click marks the chart `data-pointer` until blur (Chrome reported a tapped
+  SVG as `:focus-visible`).
 
 ### 8.9 History list rows
 
@@ -566,7 +578,13 @@ screens chips wrap instead.
 - **Header** (Phase 5): the round filter button sits in the action row
   (`LargeTitle` `trailing`), fixed on phone; under it the period selector and
   a search field (`--fill`, radius `--r-sm`, 40px). A filter other than View
-  All fills the round button with `--accent`.
+  All fills the round button with `--accent`. The search field shows focus
+  as a 1.5px inset `--focus-ring` in its own shape, not the 3px outer ring;
+  its clear button is a `--label-3` circled cross (not WebKit's blue).
+- Slices are absolutely placed, so each draws a 1px `--surface` shadow
+  below itself to cover sub-pixel seams (visible in dark).
+- The filter menu uses the thicker material: `--glass-solid` at 92%, since
+  at the bar's 72–78% the rows beneath stayed legible through it.
 
 ### 8.10 Buttons
 
@@ -625,12 +643,16 @@ control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
   `--income` from the left up to the thumb, spending `--accent` after it,
   28px white knob with a shadow.
 - Delete is a separate group: one centred `--expense` text row.
+- Choice sheets (Apply change): radio options are grouped rows, padding
+  12 / 16, the sub-line under the title, a hairline between options inset
+  to the text (16 + 22 + 12).
 
 ### 8.13 Undo banner
 
 - `.glass` capsule, 48px tall, padding 0 8px 0 20px, max-width 420px,
   centred. Phone: `position: fixed`, `bottom: calc(var(--tab-bottom) +
-  var(--tab-h) + 8px)`. Wide: 24px above the bottom of the content area.
+  var(--tab-h) + 8px)`. Wide: bottom-right, 24px in from the window edges,
+  max-width 360px; centred it covered the Transactions keypad's Save key.
 - Message `--fs-subhead` 500 `--label-1` ("Transaction deleted"); trailing
   Plain "Undo" (600, 44px hit).
 - In: rise 16px + fade, `--dur-base` `--ease-spring`. Out after 5s or on a

@@ -198,6 +198,25 @@
   padding: 0;
 }
 
+/* Two options as grouped rows: even padding, a hairline inset to the text. */
+.apply .choice-row {
+  position: relative;
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.apply .choice-row .row-text {
+  padding: 0;
+}
+
+.apply .choice-row + .choice-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--sp-4) + 22px + var(--sp-3));
+  right: 0;
+  border-top: 0.5px solid var(--separator);
+}
+
 .apply__from {
   border-top: 0.5px solid var(--separator);
 }
@@ -251,9 +270,13 @@
 }
 
 @media (min-width: 900px) and (min-height: 500px) {
+  /* Bottom-right, clear of the Transactions keypad (left column) and its Save key. */
   .undo {
-    left: var(--sidebar-w);
-    bottom: 24px;
+    left: auto;
+    right: var(--sp-6);
+    bottom: var(--sp-6);
+    width: min(360px, calc(100vw - var(--sidebar-w) - 2 * var(--sp-6)));
+    margin: 0;
   }
 }
 

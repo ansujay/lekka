@@ -191,7 +191,9 @@ test.describe('Insights', () => {
     const months = (ymd(t).y - first.y) * 12 + ymd(t).m - first.m + 1;
     await expect(chart.getByTestId('chart-bar')).toHaveCount(months);
     await expect(chart.getByTestId('chart-tip')).toHaveCount(1);
-    await expect(chart.getByTestId('chart-average')).toBeVisible();
+    // The average line is keyed under the axis, not labelled in the plot.
+    await expect(chart.getByTestId('chart-average')).toHaveCount(1);
+    await expect(chart.getByTestId('chart-legend')).toContainText('Avg');
     // The current bar is the last one and carries the tip.
     await expect(chart.getByTestId('chart-bar').last().getByTestId('chart-tip')).toHaveCount(1);
     // Month initials: single letters.
