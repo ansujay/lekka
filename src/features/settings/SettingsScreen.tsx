@@ -331,6 +331,11 @@ export function SettingsScreen() {
           <span>Build date</span>
           <span className="group__value">{__BUILD_DATE__}</span>
         </li>
+        <li className="group__row group__row--action">
+          <a className="row-action" href={`${import.meta.env.BASE_URL}diag.html`}>
+            <span>Device diagnostics</span>
+          </a>
+        </li>
       </ul>
       <InstallNotice />
 
