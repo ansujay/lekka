@@ -266,9 +266,12 @@ Dimensions are CSS px (= iOS points).
   - **Insights**: three vertical rounded bars of rising height (centres
     x = 6, 12, 18; heights 6, 11, 16; width 3.5, radius 1.75) standing on
     y = 20. Active: filled bars.
-  - **History**: clock face (circle r=9) with hands to 12 and 4 o'clock, the
-    circle broken at 9 o'clock by a small counter-clockwise arrowhead.
-    Active: filled face, hands knocked out.
+  - **History**: clock face (circle r=9) with hands to 12 and 4 o'clock,
+    drawn counter-clockwise from 9 o'clock round to 10:30 so the ring is
+    open between them; the stroke ends at the tip of a right-angle chevron
+    whose bisector is the arc's tangent (pointing down-left). Active: ring
+    and arrow unchanged plus a solid inner face (r=6.25), hands knocked out
+    (filling the whole ring would swallow the arrowhead).
   - **Settings**: three horizontal lines (y = 6, 12, 18, x 4–20) each with a
     round knob r=2.5 at x = 8, 16, 11 (a slider stack: simpler and crisper
     than a gear at 24px). Active: knobs filled.
@@ -537,7 +540,8 @@ control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
   phone; 360px on wide.
 - Six equal segments: D, W, 2W, M, 3M, Y in `--fs-footnote` 600
   `--label-1`.
-- Thumb: `--surface` (dark: `--surface-2`), radius full, `--shadow-1`,
+- Thumb: `--thumb` (light `#FFFFFF`, dark `#636366`; `--surface-2` would
+  sit darker than the track), radius full, `--shadow-1`,
   slides with `--ease-spring-soft` over `--dur-base` (transform only).
 - `role="radiogroup"`; segments `role="radio"` with full names as labels
   ("Fortnight", "Quarter"); arrow keys move.

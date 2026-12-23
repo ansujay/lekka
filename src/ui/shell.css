@@ -160,6 +160,11 @@ select {
   transition: opacity var(--dur-fast) var(--ease-out);
 }
 
+.tabbar__tab:focus-visible {
+  /* Keep the ring inside the capsule, tracing the pill's shape. */
+  outline-offset: -3px;
+}
+
 .tabbar__tab.is-active {
   color: var(--accent);
 }
@@ -179,7 +184,8 @@ select {
 }
 
 .sidebar__brand {
-  padding: var(--sp-4);
+  /* 20px left = item margin 8 + padding 12, so brand and icons share an edge. */
+  padding: var(--sp-4) var(--sp-5) var(--sp-3);
   font-size: var(--fs-title-3);
   font-weight: 700;
 }
@@ -194,6 +200,10 @@ select {
   border-radius: var(--r-sm);
   text-align: left;
   font-size: var(--fs-body);
+}
+
+.sidebar__item + .sidebar__item {
+  margin-top: 2px;
 }
 
 .sidebar__item:hover {
@@ -343,7 +353,17 @@ select {
   padding: 0 var(--sp-4);
 }
 
-.group__row + .group__row {
+.group__row {
+  position: relative;
+}
+
+/* Hairline inset to the text, none above the first row (iOS inset grouped). */
+.group__row + .group__row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--sp-4);
+  right: 0;
   border-top: 0.5px solid var(--separator);
 }
 
@@ -354,22 +374,32 @@ select {
 
 .segmented {
   display: flex;
+  height: 36px;
+  margin: var(--sp-1) 0;
   padding: 2px;
   border-radius: var(--r-full);
   background: var(--fill);
 }
 
 .segmented__item {
+  position: relative;
   flex: 1;
-  min-height: var(--hit);
   border-radius: var(--r-full);
   font-size: var(--fs-footnote);
   font-weight: 600;
+  color: var(--label-1);
+}
+
+/* 32px visual segment; extend the hit area to 44px (2px track + 4px margin). */
+.segmented__item::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
 }
 
 .segmented__item.is-selected {
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
+  background: var(--thumb);
+  box-shadow: var(--shadow-1), 0 0 0 0.5px rgb(0 0 0 / 0.04);
 }
 
 /* ---------- Sheet stub ---------- */

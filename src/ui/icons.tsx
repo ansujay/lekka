@@ -70,24 +70,31 @@ function InsightsIcon({ active, size }: IconProps) {
 
 function HistoryIcon({ active, size }: IconProps) {
   const id = useId();
-  const hands = 'M12 7v5l3.5 2';
+  // Clock face r=9 drawn counter-clockwise from 9 o'clock round to 10:30, so
+  // the break sits at 9-10:30 and the stroke ends exactly at the arrow's tip.
+  // The arrowhead is a right-angle chevron whose bisector is the arc's
+  // tangent at that point (pointing down-left, i.e. "back in time").
+  const face = 'M3 12a9 9 0 1 0 2.64-6.36';
+  const arrow = 'M5.64 2.14v3.5h3.5';
+  const hands = 'M12 7.5V12l3 1.75';
+  // Active keeps the arc and arrow intact and adds a solid face inside them
+  // (r=6.25, ~1.9px clear of the ring) with the hands knocked out; filling
+  // the whole ring would swallow the arrowhead.
   return (
     <Svg size={size}>
+      <path d={face} {...stroke} />
+      <path d={arrow} {...stroke} />
       {active ? (
         <>
           <mask id={id}>
             <rect width="24" height="24" fill="#fff" />
             <path d={hands} stroke="#000" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" fill="none" />
           </mask>
-          <circle cx="12" cy="12" r="9" fill="currentColor" mask={`url(#${id})`} />
+          <circle cx="12" cy="12" r="6.25" fill="currentColor" mask={`url(#${id})`} />
         </>
       ) : (
-        <>
-          <path d="M3.35 9.5A9 9 0 1 1 3.35 14.5" {...stroke} />
-          <path d={hands} {...stroke} />
-        </>
+        <path d={hands} {...stroke} />
       )}
-      <path d="M3.3 5.6v4.1h4.1" {...stroke} />
     </Svg>
   );
 }

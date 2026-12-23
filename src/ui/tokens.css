@@ -22,6 +22,7 @@
   --separator-strong: rgb(60 60 70 / 0.36);
   --fill: rgb(118 118 128 / 0.12);         /* segmented track, round buttons */
   --fill-selected: rgb(118 118 128 / 0.16); /* tab bar active pill */
+  --thumb: #ffffff;                         /* segmented control thumb */
 
   /* Colour: accent (single) */
   --accent: #4646d2;
@@ -155,6 +156,7 @@
     --separator-strong: rgb(255 255 255 / 0.26);
     --fill: rgb(118 118 128 / 0.24);
     --fill-selected: rgb(255 255 255 / 0.12);
+    --thumb: #636366;
     --accent: #a0a0ff;
     --accent-pressed: #8686f0;
     --accent-tint: #393950;
@@ -191,6 +193,7 @@
   --separator-strong: rgb(255 255 255 / 0.26);
   --fill: rgb(118 118 128 / 0.24);
   --fill-selected: rgb(255 255 255 / 0.12);
+  --thumb: #636366;
   --accent: #a0a0ff;
   --accent-pressed: #8686f0;
   --accent-tint: #393950;
