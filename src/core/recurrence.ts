@@ -38,6 +38,16 @@ function firstIndexOnOrAfter(s: Series, lo: LocalDate): number {
   return n;
 }
 
+/**
+ * The first occurrence on or after `date` (an occurrence falling on `date`
+ * counts), or null when the series has none: it ends before `date`.
+ * Month-end clamping follows `occurrenceDate`.
+ */
+export function nextOccurrenceOnOrAfter(s: Series, date: LocalDate): LocalDate | null {
+  const d = occurrenceDate(s, firstIndexOnOrAfter(s, date > s.startDate ? date : s.startDate));
+  return s.endDate !== undefined && d > s.endDate ? null : d;
+}
+
 /** All occurrence dates d with from <= d <= to (and d <= endDate), ascending. */
 export function occurrencesBetween(s: Series, from: LocalDate, to: LocalDate): LocalDate[] {
   const w = activeWindow(s, from, to);

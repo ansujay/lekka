@@ -289,7 +289,9 @@ test.describe('Edit Transaction', () => {
     const ask = page.getByRole('dialog', { name: 'Apply change' });
     await expect(ask).toBeVisible();
     await expect(ask.getByRole('radio', { name: /From a date onward/ })).toBeChecked();
-    await expect(ask.getByLabel('From', { exact: true })).toHaveValue(TODAY);
+    // Decisions #15: the default is the next due date (5 Jan), not today.
+    await expect(ask.getByLabel('From', { exact: true })).toHaveValue('2027-01-05');
+    await expect(ask.getByRole('button', { name: 'Today' })).toBeVisible();
     await ask.getByLabel('From', { exact: true }).fill('2026-12-01');
     await expect(ask.getByRole('alert')).toContainText('ends 30 Nov 2026');
     await ask.getByRole('button', { name: 'Save' }).click();
@@ -311,6 +313,29 @@ test.describe('Edit Transaction', () => {
     await expect(list.getByRole('heading', { level: 2, name: '2026' })).toBeVisible();
     expect(await collectRows(page, /^Home, repeating monthly, ₹20,000, /)).toHaveLength(6);
     expect(await collectRows(page, /^Home, repeating monthly, ₹22,000, /)).toEqual(['Home, repeating monthly, ₹22,000, 1 Dec, note: Rent']);
+  });
+
+  test('edit a series from a date onward: the Today shortcut replaces the next-due default (decisions #15)', async ({ page }) => {
+    await boot(page, smallBackup());
+    const list = await openHistory(page);
+    await list.getByRole('button', { name: /^Home, repeating monthly, ₹20,000, 5 Dec, note: Rent$/ }).click();
+    const dlg = sheet(page);
+    await dlg.getByTestId('edit-amount').fill('22000');
+    await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+
+    const ask = page.getByRole('dialog', { name: 'Apply change' });
+    const from = ask.getByLabel('From', { exact: true });
+    await expect(from).toHaveValue('2027-01-05');
+    await ask.getByRole('button', { name: 'Today' }).click();
+    await expect(from).toHaveValue(TODAY);
+    await expect(ask.getByRole('button', { name: 'Today' })).toBeHidden();
+    await expect(ask.getByRole('alert')).toContainText('ends 22 Dec 2026');
+    await ask.getByRole('button', { name: 'Save' }).click();
+    await expect(dlg).toBeHidden();
+
+    const series = (await readDb(page)).series.filter((s) => s.tagId === 'seed-expense-home' && !s.deletedAt);
+    expect(series.find((s) => s.id === 's-s-rent')).toMatchObject({ amountMinor: 2_000_000, endDate: '2026-12-22' });
+    expect(series.find((s) => s.id !== 's-s-rent')).toMatchObject({ amountMinor: 2_200_000, startDate: TODAY });
   });
 
   test('delete a series asks first and offers an End Date instead', async ({ page }) => {
