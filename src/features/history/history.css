@@ -1,0 +1,433 @@
+/* History (BRIEF §7.4, docs/design.md §8.9, §8.11). Loaded with the History chunk. */
+
+/* ---------- Header controls ---------- */
+
+.history__controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.hist-round {
+  position: relative;
+  width: var(--hit);
+  height: var(--hit);
+  display: grid;
+  place-items: center;
+  color: var(--label-1);
+  border-radius: 50%;
+}
+
+.hist-round::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--fill);
+  transition: background-color var(--dur-fast) var(--ease-in-out);
+}
+
+.hist-round > svg {
+  position: relative;
+}
+
+.hist-round:active::before {
+  filter: brightness(0.9);
+}
+
+/* A filter other than View All is on: accent fill (shape cue: the dot). */
+.hist-round--on {
+  color: var(--on-accent);
+}
+
+.hist-round--on::before {
+  background: var(--accent);
+}
+
+.hist-round:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Segmented control with a sliding thumb (transform only). */
+.period-seg {
+  position: relative;
+  isolation: isolate;
+}
+
+.period-seg__thumb {
+  position: absolute;
+  z-index: -1;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / var(--seg-n));
+  border-radius: var(--r-full);
+  background: var(--thumb);
+  box-shadow: var(--shadow-1), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+  transform: translateX(calc(100% * var(--seg-i)));
+  transition: transform var(--dur-base) var(--ease-spring-soft);
+}
+
+.period-seg__item {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.period-seg__item:focus-visible {
+  outline-offset: -2px;
+}
+
+.hsearch {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.hsearch__glyph {
+  position: absolute;
+  left: 10px;
+  color: var(--label-3);
+  pointer-events: none;
+}
+
+.hsearch__input {
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--sp-3) 0 34px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  color: var(--label-1);
+  font-size: var(--fs-input);
+}
+
+.hsearch__input::placeholder {
+  color: var(--label-3);
+}
+
+/* ---------- Filter menu (popover, docs/design.md §8.4) ---------- */
+
+.fmenu-anchor {
+  position: relative;
+}
+
+.fmenu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 240px;
+  padding: var(--sp-1) 0;
+  border-radius: var(--r-md);
+  transform-origin: top right;
+  animation: hist-pop var(--dur-fast) var(--ease-out);
+}
+
+.fmenu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--sp-4) 0 var(--sp-3);
+  color: var(--label-1);
+  font-size: var(--fs-body);
+  text-align: left;
+}
+
+.fmenu__item:hover,
+.fmenu__item:focus-visible {
+  background: var(--fill);
+}
+
+.fmenu__item:focus-visible {
+  outline-offset: -3px;
+}
+
+.fmenu__check {
+  flex: none;
+  color: var(--accent);
+}
+
+.fmenu__sep {
+  height: 6px;
+  margin: var(--sp-1) 0;
+  background: var(--separator);
+  opacity: 0.6;
+}
+
+@keyframes hist-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* ---------- The list ---------- */
+
+.history__body {
+  transition: opacity var(--dur-fast) var(--ease-in-out);
+}
+
+/* The search is being applied (deferred render): dim, do not hide. */
+.history__body.is-stale {
+  opacity: 0.6;
+}
+
+.history__loading {
+  height: 60vh;
+}
+
+.history__empty {
+  padding-top: var(--sp-10);
+}
+
+.hlist {
+  position: relative;
+  overflow-anchor: none;
+  contain: layout style;
+}
+
+/* Each item is one horizontal slice of a card, absolutely placed. */
+.hi {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  contain: layout style paint;
+}
+
+.hi--gap,
+.hi--pending {
+  background: transparent;
+}
+
+.hi--pending {
+  /* Never meant to be seen; a plain card body if it ever is. */
+  background: var(--surface);
+}
+
+.hi--head {
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+
+/* The gap after a card draws the card's rounded foot (10px), then 12px of page. */
+.hi--gap {
+  height: 22px;
+  pointer-events: none;
+}
+
+.hi--gap::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+  background: var(--surface);
+}
+
+.hcard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 56px;
+  padding: var(--sp-2) var(--sp-4);
+}
+
+.hcard-head__title {
+  margin: 0;
+  font-size: var(--fs-title-3);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+}
+
+.hcard-head__totals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: 0;
+  font-size: var(--fs-subhead);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-tight);
+}
+
+.hdiv {
+  display: flex;
+  align-items: flex-end;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 var(--sp-4) 4px;
+  color: var(--label-2);
+  font-size: var(--fs-footnote);
+  font-weight: 600;
+}
+
+.amount--income {
+  color: var(--income);
+}
+
+.amount--expense {
+  color: var(--expense);
+}
+
+/* ---------- Rows (docs/design.md §8.9) ---------- */
+
+.hrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--sp-2) var(--sp-4);
+  color: var(--label-1);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.hrow:active {
+  background: var(--fill);
+}
+
+.hrow:focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--r-sm);
+}
+
+/* Hairline inset 60px (aligned with the text), none above the first row. */
+.hrow--sep::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 60px;
+  right: 0;
+  border-top: 0.5px solid var(--separator);
+}
+
+.hrow--nested {
+  padding-left: calc(var(--sp-4) + var(--sp-4));
+}
+
+.hrow--nested.hrow--sep::before {
+  left: calc(60px + var(--sp-4));
+}
+
+.hrow--entry.hrow--sep::before {
+  left: calc(var(--sp-4) + var(--sp-4));
+}
+
+.hrow__well {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.hrow__well--rep {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.hrow__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hrow__name {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  overflow-wrap: anywhere;
+}
+
+.hrow__rep {
+  display: inline-block;
+  font-size: 12px;
+  color: var(--label-2);
+  vertical-align: 1px;
+}
+
+.hrow__sub {
+  overflow: hidden;
+  color: var(--label-2);
+  font-size: var(--fs-subhead);
+  line-height: var(--lh-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hrow__amount {
+  flex: none;
+  font-size: var(--fs-body);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.hrow__totals {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: var(--fs-subhead);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-tight);
+}
+
+.hrow__chev {
+  flex: none;
+  color: var(--label-3);
+  transition: transform var(--dur-base) var(--ease-spring-soft);
+}
+
+.hrow__chev.is-open {
+  transform: rotate(90deg);
+}
+
+@media (min-width: 900px) and (min-height: 500px) {
+  .history__controls {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--sp-3);
+  }
+
+  .period-seg {
+    flex: none;
+    width: 360px;
+  }
+
+  .hsearch {
+    flex: 1;
+  }
+
+  .hrow {
+    min-height: 48px;
+  }
+
+  .hrow:hover {
+    background: var(--fill);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .period-seg__thumb,
+  .hrow__chev,
+  .fmenu {
+    transition-duration: var(--dur-fade);
+    animation: none;
+  }
+}

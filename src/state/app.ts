@@ -448,6 +448,25 @@ export function createApp(deps: AppDeps) {
     return saving(r, commit({ series: list }));
   }
 
+  /**
+   * Edit Transaction's "From a date onward" (BRIEF §7.5): `patch` holds the
+   * edits that apply to the whole series (tag, memo, split, dates) and
+   * `changes` the amount/frequency that apply from `from`. One commit, so the
+   * old series' end and the new series arrive together.
+   */
+  function editSeriesFrom(
+    id: string,
+    patch: Patch<Omit<SeriesInput, 'kind' | 'amountMinor' | 'frequency'>>,
+    from: LocalDate,
+    changes: { amountMinor?: Paise; frequency?: Frequency },
+  ): Saving<{ ended: Series | null; created: Series | null; edited?: Series }> {
+    const now = clock.now();
+    const whole = editSeriesOp(find(state.dataset.series, id), patch, now);
+    const r = splitSeriesOp(whole, from, changes, now, ids);
+    const list = [r.ended, r.created, r.edited].filter((x): x is Series => !!x);
+    return saving(r, commit({ series: list }));
+  }
+
   // ---------- tags ----------
 
   function addTag(input: { name: string; kind: Kind; emoji?: string }): Saving<Tag> {
@@ -688,6 +707,7 @@ export function createApp(deps: AppDeps) {
     deleteSeries,
     restoreSeries,
     splitSeries,
+    editSeriesFrom,
     addTag,
     editTag,
     archiveTag,

@@ -20,7 +20,17 @@ export interface SheetProps {
   readonly title?: string;
   readonly detents?: readonly Detent[];
   readonly initialDetent?: Detent;
+  /** Leading header button text (default "Close"). It calls onClose. */
+  readonly closeLabel?: string;
+  /** Optional trailing header button, e.g. Save (docs/design.md 8.4: Plain, 600). */
+  readonly action?: SheetAction;
   readonly children: ReactNode;
+}
+
+export interface SheetAction {
+  readonly label: string;
+  readonly onClick: () => void;
+  readonly disabled?: boolean;
 }
 
 const WIDE = '(min-width: 900px) and (min-height: 500px)';
@@ -83,7 +93,16 @@ interface DragState {
   samples: { t: number; y: number }[];
 }
 
-export function Sheet({ open, onClose, title, detents = ['half', 'full'], initialDetent = 'half', children }: SheetProps) {
+export function Sheet({
+  open,
+  onClose,
+  title,
+  detents = ['half', 'full'],
+  initialDetent = 'half',
+  closeLabel = 'Close',
+  action,
+  children,
+}: SheetProps) {
   const titleId = useId();
   const wide = useMedia(WIDE);
   const [phase, setPhase] = useState<Phase>(open ? 'enter' : 'closed');
@@ -363,10 +382,23 @@ export function Sheet({ open, onClose, title, detents = ['half', 'full'], initia
           <div className="sheet__grabber" aria-hidden="true" />
           <div className="sheet__header">
             <button type="button" className="btn-plain" onClick={onClose}>
-              Close
+              {closeLabel}
             </button>
             {title ? <h2 id={titleId}>{title}</h2> : <span />}
-            <span />
+            {action ? (
+              <button
+                type="button"
+                className="btn-plain btn-plain--strong sheet__action"
+                aria-disabled={action.disabled ? 'true' : undefined}
+                onClick={() => {
+                  if (!action.disabled) action.onClick();
+                }}
+              >
+                {action.label}
+              </button>
+            ) : (
+              <span />
+            )}
           </div>
         </div>
         <div ref={bodyRef} className="sheet__body">

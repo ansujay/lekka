@@ -6,6 +6,7 @@ import type { Kind, LocalDate } from '../../core/types';
 import type { AppState } from '../../state/app';
 import { useAppState } from '../../state/react';
 import { selectIndex } from '../../state/selectors';
+import { openEdit } from '../edit/editTarget';
 
 interface Row {
   readonly id: string;
@@ -22,7 +23,7 @@ const identity = (s: AppState): AppState => s;
 
 /**
  * Wide screens: today's entries and repeating occurrences, newest first
- * (docs/design.md §8.14). Rows open nothing yet (Edit Transaction comes later).
+ * (docs/design.md §8.14). A row opens Edit Transaction (a repeating row edits its series).
  */
 export const TodayList = memo(function TodayList({
   today,
@@ -95,26 +96,33 @@ export const TodayList = memo(function TodayList({
         <ul className="today__list" data-testid="today-list">
           {rows.map((r) => (
             <li key={r.id} className={`today-row${r.at > shownAt ? ' today-row--new' : ''}`}>
-              <span className="today-row__well" aria-hidden="true">
-                {r.emoji ?? ''}
-              </span>
-              <span className="today-row__text">
-                <span className="today-row__name">
-                  {r.name}
-                  {r.repeating && (
-                    <>
-                      {' '}
-                      <span aria-hidden="true">↻</span>
-                      <span className="sr-only">repeating</span>
-                    </>
-                  )}
+              <button
+                type="button"
+                className="today-row__btn"
+                aria-label={`${r.name}${r.repeating ? ', repeating' : ''}, ${r.kind === 'income' ? 'income ' : ''}${formatMoney(r.amount, symbol)}${r.memo ? `, note: ${r.memo}` : ''}`}
+                onClick={() => openEdit({ type: r.repeating ? 'series' : 'entry', id: r.id })}
+              >
+                <span className="today-row__well" aria-hidden="true">
+                  {r.emoji ?? ''}
                 </span>
-                {r.memo && <span className="today-row__memo">{r.memo}</span>}
-              </span>
-              <span className={`today-row__amount amount--${r.kind}`}>
-                {r.kind === 'income' ? '+' : '−'}
-                {formatMoney(r.amount, symbol)}
-              </span>
+                <span className="today-row__text">
+                  <span className="today-row__name">
+                    {r.name}
+                    {r.repeating && (
+                      <>
+                        {' '}
+                        <span aria-hidden="true">↻</span>
+                        <span className="sr-only">repeating</span>
+                      </>
+                    )}
+                  </span>
+                  {r.memo && <span className="today-row__memo">{r.memo}</span>}
+                </span>
+                <span className={`today-row__amount amount--${r.kind}`}>
+                  {r.kind === 'income' ? '+' : '−'}
+                  {formatMoney(r.amount, symbol)}
+                </span>
+              </button>
             </li>
           ))}
         </ul>
