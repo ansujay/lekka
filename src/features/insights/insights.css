@@ -19,7 +19,9 @@
 
 .insights__summary {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Two columns until large text makes a half-width card too narrow for its
+     figure (about 125% on a phone): then one column, in rem so it follows the text. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: var(--sp-3);
   align-items: start;
 }
@@ -207,16 +209,43 @@
 }
 
 .icard__tagname {
+  overflow: hidden;
   font-size: var(--fs-body);
   font-weight: 600;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .icard__amount {
   flex: none;
+  white-space: nowrap;
   font-family: var(--font-rounded);
   font-size: var(--fs-body);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* C1: at large text the amount drops under the tag name (chevron stays beside the name). */
+.icard--tag {
+  container: tagcard / inline-size;
+}
+
+@container tagcard (max-width: 17rem) {
+  .icard__tagrow {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .icard__tagrow .icard__tagname {
+    flex: 1 1 0;
+  }
+
+  .icard__tagrow .icard__amount {
+    order: 3;
+    flex: none;
+    width: 100%;
+  }
 }
 
 .insights__highlights {

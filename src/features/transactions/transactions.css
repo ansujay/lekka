@@ -565,6 +565,8 @@
 
 .today-row {
   position: relative;
+  /* C1: restack by the row's own width, in rem, so large text moves the amount under the name. */
+  container: today-row / inline-size;
 }
 
 /* The whole row is a button opening Edit Transaction. */
@@ -622,7 +624,11 @@
 }
 
 .today-row__name {
+  overflow: hidden;
   font-size: var(--fs-body);
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .today-row__memo {
@@ -638,6 +644,23 @@
   font-size: var(--fs-body);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@container today-row (max-width: 17rem) {
+  .today-row__btn {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .today-row__text {
+    flex: 1 1 0;
+  }
+
+  .today-row__amount {
+    order: 3;
+    width: calc(100% - 32px - var(--sp-3));
+  }
 }
 
 /* ---------- ⋯ sheet ---------- */

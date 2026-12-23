@@ -200,8 +200,15 @@ async function readCards(page: Page, targets: readonly string[]): Promise<Map<st
       // An opened group pushes the rest of its card down, perhaps out of the
       // rendered window: a card's end seen before that proves nothing.
       for (const t of step.opened) pieces.delete(`g|${t}`);
-      // Let the opened groups render before reading on (no scroll yet).
-      await page.waitForTimeout(60);
+      // Let the opened groups finish expanding (they animate) before reading
+      // on: wait until the list's height holds still (no scroll yet).
+      let last = -1;
+      for (let k = 0; k < 40; k++) {
+        await page.waitForTimeout(60);
+        const h = await page.evaluate(() => document.documentElement.scrollHeight);
+        if (h === last) break;
+        last = h;
+      }
       continue;
     }
     const done = targets.every((t) => pieces.has(`g|${t}`));

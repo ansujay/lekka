@@ -8,8 +8,10 @@ import { buildIndex } from '../src/core/index-data.ts';
 import { formatMoney } from '../src/core/money.ts';
 import { periodContaining } from '../src/core/periods.ts';
 import type { Dataset, Entry, LocalDate, Series, Tag } from '../src/core/types.ts';
+import { serializeBackup } from '../src/core/backup.ts';
+import { defaultSettings } from '../src/core/types.ts';
 import { collectErrors, nav, restoreFile } from './helpers.ts';
-import { historyBackup, NOW, smallBackup, TODAY, TZ } from './history-fixture.ts';
+import { historyBackup, NOW, smallBackup, smallDataset, TODAY, TZ } from './history-fixture.ts';
 
 test.use({ timezoneId: TZ });
 
@@ -540,7 +542,170 @@ test.describe('Edit Transaction', () => {
   });
 });
 
+/** smallDataset with one tag renamed to a long single word, and a big amount on it today. */
+function longNameBackup(): string {
+  const d = smallDataset();
+  const tags = d.tags.map((t) => (t.id === 'seed-expense-groceries' ? { ...t, name: 'Pneumonoultramicroscopic' } : t));
+  const at = Date.UTC(2026, 11, 23, 8);
+  const entries = [
+    ...d.entries,
+    {
+      id: 's-e-big',
+      kind: 'expense' as const,
+      tagId: 'seed-expense-groceries',
+      amountMinor: 123_456_700,
+      date: TODAY,
+      createdAt: at,
+      updatedAt: at,
+      memo: 'a memo long enough that it has to be cut with an ellipsis at large text sizes',
+    },
+  ];
+  return serializeBackup({ ...d, tags, entries }, defaultSettings('synthetic-device'), NOW);
+}
+
+async function textSize(page: Page, pct: number): Promise<void> {
+  await page.evaluate((v) => {
+    document.documentElement.style.fontSize = `${v}%`;
+  }, pct);
+}
+
+/** Every named element is one line (no word broken) and its amount sits fully inside its row. */
+async function expectRowsIntact(scope: Locator, nameSel: string, amountSel: string): Promise<void> {
+  await expect(scope.locator(nameSel).first()).toBeVisible();
+  const bad = await scope.evaluate(
+    (root, [n, a]) => {
+      const out: string[] = [];
+      for (const name of Array.from(root.querySelectorAll<HTMLElement>(n!))) {
+        const cs = getComputedStyle(name);
+        const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
+        const oneLine = name.getBoundingClientRect().height <= lh * 1.5;
+        const ellipsis = cs.textOverflow === 'ellipsis' && cs.whiteSpace === 'nowrap';
+        if (!oneLine && !ellipsis) out.push(`name wraps: ${name.textContent}`);
+        if (!ellipsis && name.scrollWidth > name.clientWidth + 1) out.push(`name overflows: ${name.textContent}`);
+        const row = name.closest<HTMLElement>('button, [role="listitem"], .today-row') ?? name;
+        const amount = row.querySelector<HTMLElement>(a!);
+        if (amount) {
+          const ar = amount.getBoundingClientRect();
+          const rr = row.getBoundingClientRect();
+          if (ar.right > rr.right + 0.5 || ar.left < rr.left - 0.5) out.push(`amount outside row: ${amount.textContent}`);
+          if (amount.scrollWidth > amount.clientWidth + 1) out.push(`amount clipped: ${amount.textContent}`);
+        }
+      }
+      return out;
+    },
+    [nameSel, amountSel],
+  );
+  expect(bad).toEqual([]);
+}
+
+test.describe('History at large text sizes (C1)', () => {
+  for (const pct of [150, 200]) {
+    test(`${pct}%: tag names stay whole words with an ellipsis and the amount stacks under the name`, async ({ page }, info) => {
+      await boot(page, longNameBackup());
+      await textSize(page, pct);
+      const list = await openHistory(page);
+      await expect(list.getByRole('heading', { level: 2, name: 'December' })).toBeVisible();
+      const long = list.getByRole('button', { name: /^Pneumonoultramicroscopic, ₹12,34,567/ });
+      await expect(long).toBeVisible();
+      await expectRowsIntact(list, '.hrow__name', '.hrow__amount');
+      const geo = await long.evaluate((b) => {
+        const n = b.querySelector('.hrow__name')!.getBoundingClientRect();
+        const a = b.querySelector('.hrow__amount')!.getBoundingClientRect();
+        return { nameBottom: n.bottom, amountTop: a.top, nameRight: n.right, amountLeft: a.left };
+      });
+      // Narrow (phone): the amount starts below the name, not beside it. On the
+      // wide layout the row is wide enough in rem terms to stay in one line.
+      if (info.project.use.isMobile) expect(geo.amountTop).toBeGreaterThanOrEqual(geo.nameBottom - 1);
+      else expect(geo.amountLeft).toBeGreaterThanOrEqual(geo.nameRight);
+      await page.screenshot({ path: `test-results/hist-${pct}-${info.project.name}.png` });
+      // The virtualiser measured the stacked rows: the list is as tall as its rows (no overlap).
+      const overlap = await list.evaluate((l) => {
+        const items = Array.from(l.querySelectorAll<HTMLElement>('.hi')).map((e) => e.getBoundingClientRect());
+        items.sort((x, y) => x.top - y.top);
+        return items.slice(1).filter((r, i) => r.top < items[i]!.bottom - 1.5).length;
+      });
+      expect(overlap).toBe(0);
+    });
+  }
+
+  test('200% D view with a Repeating group open: no clipping, no overlap', async ({ page }) => {
+    await boot(page, longNameBackup());
+    await textSize(page, 200);
+    const list = await openHistory(page);
+    await period(page, 'Day').click();
+    await expect(list.getByTestId('repeating-group').first()).toBeVisible();
+    await list.getByTestId('repeating-group').first().click();
+    await expectRowsIntact(list, '.hrow__name', '.hrow__amount, .hrow__totals');
+    await page.waitForTimeout(800);
+    const overlap = await list.evaluate((l) => {
+      const items = Array.from(l.querySelectorAll<HTMLElement>('.hi')).map((e) => e.getBoundingClientRect());
+      items.sort((x, y) => x.top - y.top);
+      return items.slice(1).map((r, i) => [Math.round(r.top), Math.round(items[i]!.bottom)]).filter(([t, b]) => t! < b! - 1.5);
+    });
+    expect(overlap).toEqual([]);
+  });
+
+  test('wide: Today rows at 200% keep names whole', async ({ page }, info) => {
+    test.skip(info.project.name !== 'chromium', 'Today list is a wide-screen feature');
+    await boot(page, longNameBackup());
+    await textSize(page, 200);
+    await expect(nav(page)).toBeVisible();
+    const today = page.getByTestId('today-list');
+    await expect(today).toBeVisible();
+    await expectRowsIntact(today, '.today-row__name', '.today-row__amount');
+  });
+});
+
+test.describe('History search', () => {
+  test('field is at least 44 px tall (C2)', async ({ page }) => {
+    await boot(page, smallBackup());
+    await openHistory(page);
+    const box = await page.getByTestId('history-search').boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  });
+
+  test('"/" and Cmd/Ctrl+F focus it; not while typing in a field; Escape clears (C5)', async ({ page }) => {
+    await boot(page, smallBackup());
+    await openHistory(page);
+    const search = page.getByTestId('history-search');
+    await expect(search).not.toBeFocused();
+    await page.keyboard.press('/');
+    await expect(search).toBeFocused();
+    // The slash itself is not typed into the field.
+    await expect(search).toHaveValue('');
+    await page.keyboard.type('a/b');
+    await expect(search).toHaveValue('a/b');
+    await page.keyboard.press('Escape');
+    await expect(search).toHaveValue('');
+    await search.evaluate((e) => (e as HTMLInputElement).blur());
+    await expect(search).not.toBeFocused();
+    await page.keyboard.press('ControlOrMeta+f');
+    await expect(search).toBeFocused();
+    // Focus is in a text field: the shortcut leaves the keystroke alone.
+    const prevented = await page.evaluate(() => {
+      const e = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true });
+      document.activeElement?.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    expect(prevented).toBe(false);
+  });
+
+  test('the shortcut does nothing on another tab', async ({ page }) => {
+    await boot(page, smallBackup());
+    await nav(page).getByRole('button', { name: 'Insights' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();
+    const prevented = await page.evaluate(() => {
+      const e = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
+      document.body.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    expect(prevented).toBe(false);
+  });
+});
+
 test.describe('History at scale', () => {
+  // Timing tests: one at a time, so a neighbour's CPU burst does not land in a frame.
+  test.describe.configure({ mode: 'serial' });
   test('5,500 entries over six years: renders fast and scrolls to the oldest card without long tasks', async ({ page }, info) => {
     test.setTimeout(120_000);
     await boot(page, historyBackup());
@@ -569,25 +734,56 @@ test.describe('History at scale', () => {
     const s = historySummaries(ix, 'M', ALL, TODAY);
     expect(s[s.length - 1]?.period.start).toBe('2021-01-01');
     await page.evaluate(() => (window as unknown as { __long: number[] }).__long.splice(0));
-    // Scroll to the very bottom in steps, one per frame, as a fling would.
-    const scrolled = await page.evaluate(async () => {
-      const frames: number[] = [];
-      let last = performance.now();
-      for (let i = 0; i < 2000; i++) {
-        const max = document.documentElement.scrollHeight - innerHeight;
-        if (scrollY >= max - 1) break;
-        scrollBy(0, 1500);
-        await new Promise((r) => requestAnimationFrame(r));
-        const now = performance.now();
-        frames.push(now - last);
-        last = now;
+    // Scroll to the very bottom in steps, one per frame, as a fling would. Two
+    // passes (down, back up, down again); the verdicts use the median of the
+    // two so one burst of load from a neighbouring worker cannot fail the run.
+    const pass = () =>
+      page.evaluate(async () => {
+        const frames: number[] = [];
+        let last = performance.now();
+        for (let i = 0; i < 2000; i++) {
+          const max = document.documentElement.scrollHeight - innerHeight;
+          if (scrollY >= max - 1) break;
+          scrollBy(0, 1500);
+          await new Promise((r) => requestAnimationFrame(r));
+          const now = performance.now();
+          frames.push(now - last);
+          last = now;
+        }
+        frames.sort((a, b) => a - b);
+        const long = (window as unknown as { __long: number[] }).__long.splice(0);
+        return {
+          frames: frames.length,
+          p95: frames[Math.floor(frames.length * 0.95)] ?? 0,
+          max: frames[frames.length - 1] ?? 0,
+          long,
+        };
+      });
+    const frameLimit = process.env['CI'] ? 100 : 50;
+    const longLimit = process.env['CI'] ? 300 : 150;
+    const median = (xs: number[]) => {
+      const v = [...xs].sort((a, b) => a - b);
+      return v.length % 2 ? (v[(v.length - 1) / 2] ?? 0) : ((v[v.length / 2 - 1] ?? 0) + (v[v.length / 2] ?? 0)) / 2;
+    };
+    const passes: Awaited<ReturnType<typeof pass>>[] = [];
+    const ok = () => median(passes.map((x) => x.p95)) < frameLimit && median(passes.map((x) => Math.max(0, ...x.long))) < longLimit;
+    // Two passes; on a busy host a verdict that fails gets two more before it stands.
+    for (let i = 0; i < 4 && (i < 2 || !ok()); i++) {
+      if (i > 0) {
+        await page.evaluate(() => scrollTo(0, 0));
+        await expect(list.getByRole('heading', { level: 2, name: 'December' })).toBeVisible();
+        await page.waitForTimeout(300);
+        await page.evaluate(() => (window as unknown as { __long: number[] }).__long.splice(0));
       }
-      frames.sort((a, b) => a - b);
-      return { frames: frames.length, p95: frames[Math.floor(frames.length * 0.95)] ?? 0, max: frames[frames.length - 1] ?? 0 };
-    });
-    // The bottom of the oldest card: its first day.
+      passes.push(await pass());
+    }
+    const scrolled = {
+      frames: passes[0]?.frames ?? 0,
+      p95: median(passes.map((x) => x.p95)),
+      max: median(passes.map((x) => x.max)),
+    };
+    const longDuringScroll = passes.map((x) => Math.max(0, ...x.long));
     await expect(list.getByRole('heading', { level: 3, name: 'Fri 1 Jan 2021' })).toBeVisible();
-    const longDuringScroll = await page.evaluate(() => (window as unknown as { __long: number[] }).__long.splice(0));
 
     // D view: about 2,200 cards, back to the first day.
     await page.evaluate(() => scrollTo(0, 0));
@@ -613,6 +809,7 @@ test.describe('History at scale', () => {
       frameMaxMs: Math.round(scrolled.max),
       longTasksOpen: longDuringOpen.map(Math.round),
       longTasksScrollM: longDuringScroll.map(Math.round),
+      frameP95Passes: passes.map((x) => Math.round(x.p95)),
       longTasksScrollD: longDuringD.map(Math.round),
       renderedItems: rendered,
     };
@@ -621,12 +818,15 @@ test.describe('History at scale', () => {
     // A window, not the whole list, is in the DOM.
     expect(rendered).toBeLessThan(200);
     expect(firstPaint).toBeLessThan(1500);
-    // Smoke thresholds. Run alone on a laptop this records no long task at all
-    // (see the perf annotation); with every worker busy a CPU-starved frame can
-    // pass 50 ms, so the hard limit only catches real stalls, such as building
-    // every card at once (hundreds of ms).
-    expect(Math.max(0, ...longDuringScroll, ...longDuringD)).toBeLessThan(400);
-    expect(Math.max(0, ...longDuringOpen)).toBeLessThan(400);
+    // C4: a fling stays smooth. Alone on a laptop the run records p95 about
+    // 20 ms and no long task (see the perf annotation); CI hosts are shared and
+    // slower, so they get twice the frame budget.
+    expect(scrolled.p95).toBeLessThan(frameLimit);
+    // Long tasks: the median of the passes' worst. Opening (chunk load) and the
+    // D view (a 2,500 px jump per frame, one-off) get twice the room.
+    expect(median(longDuringScroll)).toBeLessThan(longLimit);
+    expect(Math.max(0, ...longDuringD)).toBeLessThan(longLimit * 2);
+    expect(Math.max(0, ...longDuringOpen)).toBeLessThan(longLimit * 2);
   });
 
   test('editing a row deep in the list leaves it where it was on screen', async ({ page }) => {
