@@ -454,7 +454,7 @@ export function createApp(deps: AppDeps) {
     from: LocalDate,
     changes: { amountMinor?: Paise; frequency?: Frequency },
   ): Saving<{ ended: Series | null; created: Series | null; edited?: Series }> {
-    const r = splitSeriesOp(find(state.dataset.series, id), from, changes, clock.now(), ids);
+    const r = splitSeriesOp(findLive(state.dataset.series, id), from, changes, clock.now(), ids);
     const list = [r.ended, r.created, r.edited].filter((x): x is Series => !!x);
     return saving(r, commit({ series: list }));
   }

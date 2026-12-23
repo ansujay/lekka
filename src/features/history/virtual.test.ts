@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { HeightCache, indexAt, prefixSums, rangeContains, totalOf, windowRange } from './virtual';
+import { HeightCache, indexAt, prefixSums, totalOf, windowRange } from './virtual';
 
 describe('prefixSums / indexAt', () => {
   it('builds offsets with the total last', () => {
@@ -73,11 +73,6 @@ describe('windowRange', () => {
         },
       ),
     );
-  });
-
-  it('rangeContains', () => {
-    expect(rangeContains({ start: 2, end: 10 }, { start: 3, end: 9 })).toBe(true);
-    expect(rangeContains({ start: 2, end: 10 }, { start: 1, end: 9 })).toBe(false);
   });
 });
 

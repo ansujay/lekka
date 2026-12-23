@@ -636,13 +636,15 @@ test.describe('History at large text sizes (C1)', () => {
     await expect(list.getByTestId('repeating-group').first()).toBeVisible();
     await list.getByTestId('repeating-group').first().click();
     await expectRowsIntact(list, '.hrow__name', '.hrow__amount, .hrow__totals');
-    await page.waitForTimeout(800);
-    const overlap = await list.evaluate((l) => {
-      const items = Array.from(l.querySelectorAll<HTMLElement>('.hi')).map((e) => e.getBoundingClientRect());
-      items.sort((x, y) => x.top - y.top);
-      return items.slice(1).map((r, i) => [Math.round(r.top), Math.round(items[i]!.bottom)]).filter(([t, b]) => t! < b! - 1.5);
-    });
-    expect(overlap).toEqual([]);
+    // The group expands with an animation: wait for the rows to come to rest
+    // (however long that takes on this browser) rather than for a fixed time.
+    const overlap = () =>
+      list.evaluate((l) => {
+        const items = Array.from(l.querySelectorAll<HTMLElement>('.hi')).map((e) => e.getBoundingClientRect());
+        items.sort((x, y) => x.top - y.top);
+        return items.slice(1).map((r, i) => [Math.round(r.top), Math.round(items[i]!.bottom)]).filter(([t, b]) => t! < b! - 1.5);
+      });
+    await expect.poll(overlap).toEqual([]);
   });
 
   test('wide: Today rows at 200% keep names whole', async ({ page }, info) => {
@@ -834,6 +836,10 @@ test.describe('History at scale', () => {
     await boot(page, historyBackup());
     const list = await openHistory(page);
     await page.evaluate(() => scrollTo(0, 60_000));
+    // A fixed wait on purpose. Polling for "the same row at the same place
+    // twice running" is not enough: on desktop Chromium the list was seen to
+    // re-lay out about 350 ms after the jump, and a click in that window lands
+    // on a displaced row. Nothing on the page says when that is over.
     await page.waitForTimeout(400);
     const picked = await page.evaluate(() => {
       const mid = innerHeight / 2;
@@ -845,16 +851,16 @@ test.describe('History at scale', () => {
       }
       return null;
     });
-    expect(picked).not.toBeNull();
-    const row = list.locator(`[data-key="${picked!.key}"] button`);
+    if (!picked) throw new Error('no row near the middle of the screen');
+    const row = list.locator(`[data-key="${picked.key}"] button`);
     await row.click();
     await sheet(page).getByLabel('Memo').fill('moved?');
     await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
     await expect(sheet(page)).toBeHidden();
     await expect(row).toHaveAccessibleName(/note: moved\?$/);
-    await page.waitForTimeout(300);
-    const after = await row.evaluate((b) => b.getBoundingClientRect().top);
-    expect(Math.abs(after - picked!.top)).toBeLessThan(2);
+    // The sheet's exit and the row's re-measure take a few frames: the row must
+    // come to rest where it was.
+    await expect.poll(async () => Math.abs((await row.evaluate((b) => b.getBoundingClientRect().top)) - picked.top)).toBeLessThan(2);
   });
 
   test('changing grouping deep in the list starts the new list from the newest card', async ({ page }) => {

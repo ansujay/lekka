@@ -62,20 +62,6 @@ export function windowRange(offsets: Float64Array, top: number, bottom: number, 
   return { start, end };
 }
 
-/** True when `inner` lies wholly inside `outer`. */
-export function rangeContains(outer: Range, inner: Range): boolean {
-  return inner.start >= outer.start && inner.end <= outer.end;
-}
-
-/**
- * How far to scroll so that an item that was at `before` (list coordinates)
- * stays where it was on screen now that it is at `after`. Rounded to whole
- * device pixels is the caller's business.
- */
-export function anchorDelta(before: number, after: number): number {
-  return after - before;
-}
-
 /**
  * Running averages of measured heights per height class, used to estimate
  * items that have never been on screen. Estimates start from defaults that

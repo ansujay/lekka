@@ -390,11 +390,6 @@ export function reviewWarnings(review: ImportReview): ReviewWarning[] {
   return out;
 }
 
-/** True when confirming must first be acknowledged (a suspect time zone), per the zone check. */
-export function needsZoneAck(review: Pick<ImportReview, 'tzCheck'>): boolean {
-  return review.tzCheck.suspect;
-}
-
 // ---------- series and tags ----------
 
 export const FREQUENCY_OPTIONS: readonly { readonly id: Frequency; readonly label: string }[] = [

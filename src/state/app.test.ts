@@ -200,6 +200,7 @@ describe('edits', () => {
     await t.app.deleteEntry(e.id);
     expect(() => t.app.editSeriesFrom(s.id, {}, D('2026-12-01'), { amountMinor: 2_200_000 })).toThrow(RangeError);
     expect(() => t.app.editSeries(s.id, { amountMinor: 1 })).toThrow(RangeError);
+    expect(() => t.app.splitSeries(s.id, D('2026-12-01'), { amountMinor: 2_200_000 })).toThrow(RangeError);
     expect(() => t.app.editEntry(e.id, { amountMinor: 1 })).toThrow(RangeError);
     // Nothing was written, and above all no live copy of the deleted series exists.
     expect(t.app.getState().dataset.series).toHaveLength(1);
