@@ -90,6 +90,50 @@ async function openInsights(page: Page): Promise<void> {
 
 const squash = (s: string | null): string => (s ?? '').replace(/\s+/g, ' ').trim();
 
+test.describe('Insights accessibility (C3)', () => {
+  test('card buttons have a short name and the sentence as their description', async ({ page }) => {
+    await seeded(page);
+    await openInsights(page);
+    const budget = page.getByTestId('summary-budget').getByRole('button').first();
+    await expect(budget).toHaveAttribute('aria-label', /^Budget, ₹[\d,]+ (under|over)$/);
+    const sentenceId = await budget.getAttribute('aria-describedby');
+    expect(sentenceId).toBeTruthy();
+    const sentence = squash(await page.getByTestId('summary-budget-sentence').textContent());
+    expect(sentence.length).toBeGreaterThan(10);
+    await expect(page.locator(`[id="${sentenceId}"]`)).toHaveText(sentence);
+    await expect(page.getByTestId('summary-spending').getByRole('button').first()).toHaveAttribute('aria-label', /^Spending, ₹[\d,]+$/);
+    const food = page.getByTestId('tag-card').filter({ hasText: 'Food' }).first().getByRole('button').first();
+    await expect(food).toHaveAttribute('aria-label', /^Food, ₹[\d,]+$/);
+    await expect(food).toHaveAttribute('aria-describedby', /.+/);
+  });
+
+  for (const pct of [150, 200]) {
+    test(`${pct}% text: tag cards keep names whole and amounts inside`, async ({ page }, info) => {
+      await seeded(page);
+      await page.evaluate((v) => {
+        document.documentElement.style.fontSize = `${v}%`;
+      }, pct);
+      await openInsights(page);
+      const cards = page.getByTestId('tag-card');
+      await expect(cards.first()).toBeVisible();
+      const bad = await cards.evaluateAll((els) => {
+        const out: string[] = [];
+        for (const el of els) {
+          const name = el.querySelector<HTMLElement>('.icard__tagname')!;
+          const cs = getComputedStyle(name);
+          if (cs.textOverflow !== 'ellipsis' || cs.whiteSpace !== 'nowrap') out.push(`name: ${name.textContent}`);
+          const amt = el.querySelector<HTMLElement>('.icard__amount')!.getBoundingClientRect();
+          const card = el.getBoundingClientRect();
+          if (amt.right > card.right + 0.5) out.push(`amount outside: ${name.textContent}`);
+        }
+        return out;
+      });
+      expect(bad).toEqual([]);
+      await page.screenshot({ path: `test-results/insights-${pct}-${info.project.name}.png` });
+    });
+  }
+});
+
 test.describe('Insights', () => {
   test('Budget headline equals the Transactions header in M view', async ({ page }) => {
     const errors = await seeded(page);

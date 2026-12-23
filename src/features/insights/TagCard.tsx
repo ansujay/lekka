@@ -24,13 +24,22 @@ export function TagCard({
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
+  const sentenceId = `${id}-s`;
   const { symbol } = data;
   const line = [`Projected ${formatMoney(card.projected, symbol)} ${byEnd(type)}.`, comparison(card.direction, card.average, symbol)]
     .filter((s) => s !== '')
     .join(' ');
   return (
     <article className={`icard icard--tag${open ? ' is-open' : ''}`} data-testid="tag-card" data-tag={card.tagId} role="listitem">
-      <button type="button" className="icard__head icard__head--tag" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      <button
+        type="button"
+        className="icard__head icard__head--tag"
+        aria-label={`${tag.name}, ${formatMoney(card.actual, symbol)}`}
+        aria-describedby={sentenceId}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
         <span className="icard__emoji" aria-hidden="true">
           {tag.emoji ?? '•'}
         </span>
@@ -40,7 +49,7 @@ export function TagCard({
             <Roll className="icard__amount" text={formatMoney(card.actual, symbol)} value={roundRupees(card.actual)} order={order} />
             <Chevron />
           </span>
-          <span key={line} className="icard__sentence fade-in">
+          <span key={line} id={sentenceId} className="icard__sentence fade-in">
             {line}
           </span>
         </span>

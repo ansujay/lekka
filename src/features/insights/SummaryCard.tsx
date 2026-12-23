@@ -29,6 +29,7 @@ export function SummaryCard({
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
+  const sentenceId = `${id}-s`;
   const { symbol } = data;
   const good = isGood(card.measure, card.direction);
   const tone = good === null ? 'neutral' : good ? 'good' : 'bad';
@@ -41,9 +42,20 @@ export function SummaryCard({
     .filter((s) => s !== '')
     .join(' ');
 
+  // C3: a short spoken name; the sentence is the description, not the name.
+  const figureText =
+    card.measure === 'budget' ? `${formatMoney(Math.abs(card.actual), symbol)} ${over ? 'over' : 'under'}` : formatMoney(card.actual, symbol);
   return (
     <article className={`icard${open ? ' is-open' : ''}`} data-testid={`summary-${card.measure}`} role="listitem">
-      <button type="button" className="icard__head" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      <button
+        type="button"
+        className="icard__head"
+        aria-label={`${name}, ${figureText}`}
+        aria-describedby={sentenceId}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
         <span className="icard__top">
           <span className={`icard__well icard__well--${tone}`} role="img" aria-label={`${name} ${directionWord(card.direction)}`}>
             <Arrow dir={card.direction} />
@@ -64,7 +76,7 @@ export function SummaryCard({
           )}
         </span>
         {/* The sentence crossfades when it changes; prose never rolls. */}
-        <span key={sentence} className="icard__sentence fade-in" data-testid={`summary-${card.measure}-sentence`}>
+        <span key={sentence} id={sentenceId} className="icard__sentence fade-in" data-testid={`summary-${card.measure}-sentence`}>
           {sentence}
         </span>
       </button>

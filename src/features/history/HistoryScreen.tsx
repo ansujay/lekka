@@ -102,6 +102,25 @@ export function HistoryScreen() {
     if (bodyRef.current && canAnimate()) fadeIn(bodyRef.current);
   }, [type, grouping, view]);
 
+  // C5: "/" or Cmd/Ctrl+F jumps to the search field, unless a text field has
+  // focus (the browser's own find stays then) or a sheet is open.
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented || e.altKey || e.shiftKey) return;
+      const find = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f';
+      const slash = e.key === '/' && !e.metaKey && !e.ctrlKey;
+      if (!find && !slash) return;
+      const a = document.activeElement;
+      if (a instanceof HTMLElement && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const searching = deferredSearch.trim() !== '';
   const stale = search !== deferredSearch;
 
@@ -120,6 +139,7 @@ export function HistoryScreen() {
           </svg>
           <span className="sr-only">Search notes and tags</span>
           <input
+            ref={searchRef}
             type="search"
             className="hsearch__input"
             placeholder="Search"

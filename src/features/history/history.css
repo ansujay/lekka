@@ -64,7 +64,7 @@
 
 .hsearch__input {
   width: 100%;
-  height: 40px;
+  height: var(--hit);
   padding: 0 var(--sp-3) 0 34px;
   border: 0;
   border-radius: var(--r-sm);
@@ -197,6 +197,8 @@
   left: 0;
   right: 0;
   background: var(--surface);
+  /* C1: rows restack by their own width, in rem, so large text restacks them. */
+  container: hi / inline-size;
   /* No paint containment: the 1px shadow below each slice covers the
      sub-pixel seam between absolutely placed slices (visible in dark). */
   contain: layout style;
@@ -393,9 +395,12 @@
 }
 
 .hrow__name {
+  overflow: hidden;
   font-size: var(--fs-body);
   line-height: var(--lh-body);
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hrow__rep {
@@ -419,6 +424,7 @@
   font-size: var(--fs-body);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .hrow__totals {
@@ -440,6 +446,32 @@
 
 .hrow__chev.is-open {
   transform: rotate(90deg);
+}
+
+/* C1: at large text a row is narrow in rem terms: the amount drops under the
+   name (iOS accessibility layout). Names stay whole words with an ellipsis. */
+@container hi (max-width: 17rem) {
+  .hrow {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .hrow__text {
+    flex: 1 1 0;
+  }
+
+  .hrow__amount,
+  .hrow__totals {
+    flex: none;
+    order: 3;
+    width: calc(100% - 32px - var(--sp-3));
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .hrow--entry .hrow__amount {
+    width: 100%;
+  }
 }
 
 @media (min-width: 900px) and (min-height: 500px) {
