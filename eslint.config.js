@@ -52,14 +52,22 @@ const coreOnlySyntax = [
   },
 ];
 
+const testOnlySyntax = [
+  {
+    selector: "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name='assert']",
+    message:
+      'fc.assert returns a promise in fast-check 5: write "await fc.assert(...)" (or return it), or a failing property passes.',
+  },
+];
+
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'node_modules', 'playwright-report', 'test-results'] },
+  { ignores: ['dist', 'coverage', 'node_modules', 'playwright-report', 'test-results', '.claude'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
-    languageOptions: { globals: { ...globals.browser } },
+    languageOptions: { globals: { ...globals.browser }, parserOptions: { tsconfigRootDir: import.meta.dirname } },
     rules: {
       ...reactHooks.configs.recommended.rules,
       '@typescript-eslint/no-explicit-any': 'error',
@@ -93,8 +101,10 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/core/**/*.test.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...dangerousSyntax] },
+    // Tests and their fixtures: the clock/id bans do not apply, but a property
+    // test must be awaited (fast-check 5 reports a failure by rejecting).
+    files: ['src/**/*.test.{ts,tsx}', 'src/core/__spec__/**', 'src/core/test-support/**'],
+    rules: { 'no-restricted-syntax': ['error', ...dangerousSyntax, ...testOnlySyntax] },
   },
   {
     files: ['*.config.{ts,js}', 'vite-plugins/**', 'e2e/**', 'scripts/**'],

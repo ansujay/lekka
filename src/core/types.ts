@@ -1,0 +1,109 @@
+// Shared types of the pure core (docs/core-api.md §2).
+
+/** A local calendar date, exactly `YYYY-MM-DD`, always a real date. */
+export type LocalDate = string & { readonly __brand: 'LocalDate' };
+
+/** Milliseconds since the Unix epoch (UTC). Always an integer. */
+export type EpochMs = number;
+
+/** A STORED amount: a positive safe integer number of paise (₹1 = 100). */
+export type Paise = number;
+
+/**
+ * A DERIVED amount in paise: any finite number, may be fractional or negative.
+ * Never rounded inside core (decisions #14).
+ */
+export type Money = number;
+
+export type Kind = 'expense' | 'income';
+export type Frequency = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+export type PeriodType = 'D' | 'W' | '2W' | 'M' | '3M' | 'Y';
+
+export const PERIOD_TYPES: readonly PeriodType[] = Object.freeze(['D', 'W', '2W', 'M', '3M', 'Y'] as const);
+export const FREQUENCIES: readonly Frequency[] = Object.freeze([
+  'daily',
+  'weekly',
+  'monthly',
+  'quarterly',
+  'yearly',
+] as const);
+
+export type Result<T, E> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly errors: readonly E[] };
+
+export interface Tag {
+  readonly id: string;
+  readonly name: string;
+  readonly emoji?: string;
+  readonly kind: Kind;
+  readonly order: number;
+  readonly archivedAt?: EpochMs;
+  readonly updatedAt: EpochMs;
+  readonly deletedAt?: EpochMs;
+}
+
+export interface Entry {
+  readonly id: string;
+  readonly kind: Kind;
+  readonly tagId: string;
+  readonly amountMinor: Paise;
+  readonly date: LocalDate;
+  readonly createdAt: EpochMs;
+  readonly memo?: string;
+  readonly savingsPct?: number;
+  readonly updatedAt: EpochMs;
+  readonly deletedAt?: EpochMs;
+}
+
+export interface Series {
+  readonly id: string;
+  readonly kind: Kind;
+  readonly tagId: string;
+  readonly amountMinor: Paise;
+  readonly memo?: string;
+  readonly frequency: Frequency;
+  readonly startDate: LocalDate;
+  readonly endDate?: LocalDate;
+  readonly savingsPct?: number;
+  readonly updatedAt: EpochMs;
+  readonly deletedAt?: EpochMs;
+}
+
+export type HistoryGrouping = 'date' | 'tag';
+export type HistoryView = 'all' | 'nonRecurring' | 'recurring';
+
+export interface Settings {
+  readonly currencySymbol: string;
+  readonly theme: 'system' | 'light' | 'dark';
+  readonly submitOnTag: boolean;
+  readonly historyGrouping: HistoryGrouping;
+  readonly historyView: HistoryView;
+  readonly lastBackupAt: EpochMs | null;
+  readonly deviceId: string;
+}
+
+/** The three synced collections. Includes soft-deleted records. Any order. */
+export interface Dataset {
+  readonly tags: readonly Tag[];
+  readonly entries: readonly Entry[];
+  readonly series: readonly Series[];
+}
+
+export const EMPTY_DATASET: Dataset = Object.freeze({
+  tags: Object.freeze([]) as readonly Tag[],
+  entries: Object.freeze([]) as readonly Entry[],
+  series: Object.freeze([]) as readonly Series[],
+});
+
+export function defaultSettings(deviceId: string): Settings {
+  return {
+    currencySymbol: '₹',
+    theme: 'system',
+    submitOnTag: true,
+    historyGrouping: 'date',
+    historyView: 'all',
+    lastBackupAt: null,
+    deviceId,
+  };
+}
