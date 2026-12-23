@@ -84,6 +84,10 @@ export const AmountTile = memo(function AmountTile({
   const saving = animating && anim.kind === 'save';
   const up = !animating || anim.kind === 'save';
 
+  // The label as it was when this tile mounted: that one is not animated.
+  const labelKey = saving ? `saved-${anim.n}` : `${flips}-${seenSaved}`;
+  const [mountKey] = useState(labelKey);
+
   const amount = amountOf(digits);
   const text = groupRupees(amount);
   const income = mode === 'income';
@@ -101,10 +105,11 @@ export const AmountTile = memo(function AmountTile({
       data-mode={mode}
     >
       <span className="tile__label" aria-hidden="true">
-        {/* The label slides in on a mode flip, on "✓ Saved" and on its return (never on first paint). */}
+        {/* The label slides in on a mode flip, on "✓ Saved" and on its return: only when it
+            changes while on screen, never on first paint or on coming back to this tab. */}
         <span
-          key={saving ? `saved-${anim.n}` : `${flips}-${seenSaved}`}
-          className={flips > 0 || seenSaved > 0 ? 'tile__label-text tile__label-text--in' : 'tile__label-text'}
+          key={labelKey}
+          className={labelKey !== mountKey ? 'tile__label-text tile__label-text--in' : 'tile__label-text'}
         >
           {saving ? '✓ Saved' : (hint ?? (income ? '+ Income' : '− Expense'))}
         </span>

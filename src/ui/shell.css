@@ -668,7 +668,8 @@ select {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   height: 52px;
-  padding: 0 var(--sp-4);
+  /* Clear of the notch when the phone is on its side (0 in portrait). */
+  padding: 0 calc(var(--sp-4) + var(--safe-r)) 0 calc(var(--sp-4) + var(--safe-l));
 }
 
 .sheet__header h2 {
@@ -682,7 +683,16 @@ select {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 var(--sp-4) calc(var(--sheet-off, 0px) + var(--safe-b) + var(--sp-4));
+  padding: 0 calc(var(--sp-4) + var(--safe-r)) calc(var(--sheet-off, 0px) + var(--safe-b) + var(--sp-4))
+    calc(var(--sp-4) + var(--safe-l));
+}
+
+/* A phone on its side: the sheet is a centred column, not the whole width. */
+@media (orientation: landscape) and (max-height: 499px) {
+  .sheet {
+    max-width: 640px;
+    margin-inline: auto;
+  }
 }
 
 .btn-plain {

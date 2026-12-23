@@ -277,7 +277,8 @@ export function HistoryList({
             easing,
           })?.finished.then(
             () => (el.style.zIndex = ''),
-            () => undefined,
+            // Cancelled (the row was taken out mid-way): never leave it behind the others.
+            () => (el.style.zIndex = ''),
           );
         }
       }
@@ -369,7 +370,8 @@ export function HistoryList({
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const list = listRef.current;
     if (!list) return;
-    const all = [...list.querySelectorAll<HTMLElement>('[data-nav]')].sort(
+    // A row that is collapsing away (a ghost, inert) is not a stop.
+    const all = [...list.querySelectorAll<HTMLElement>('[data-nav]')].filter((el) => el.closest('[inert]') === null).sort(
       (a, b) => Number(a.dataset['i']) - Number(b.dataset['i']),
     );
     const at = all.indexOf(document.activeElement as HTMLElement);

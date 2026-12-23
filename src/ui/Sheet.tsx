@@ -278,22 +278,33 @@ export function Sheet({
     };
   }, [phase, wide, stopSpring]);
 
-  // A resize or a switch between phone and wide re-seats the panel.
+  // A resize or a switch between phone and wide re-seats the panel. Not the
+  // moment it opens: the enter effect has just started the slide to its
+  // detent, and re-seating then would end it (S1).
+  const seatedWide = useRef<boolean | null>(null);
   useEffect(() => {
-    if (phase !== 'open') return;
+    if (phase !== 'open') {
+      seatedWide.current = null;
+      return;
+    }
     const p = panelRef.current;
     if (!p) return;
-    if (wide) {
-      p.style.transform = '';
-      p.style.transition = '';
-      p.style.removeProperty('--sheet-off');
-    } else {
-      goTo(detent.current, false);
+    const was = seatedWide.current;
+    seatedWide.current = wide;
+    if (was !== null && was !== wide) {
+      if (wide) {
+        stopSpring();
+        p.style.transform = '';
+        p.style.transition = '';
+        p.style.removeProperty('--sheet-off');
+      } else {
+        goTo(detent.current, false);
+      }
     }
     const onResize = (): void => goTo(detent.current, false);
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [phase, wide, goTo]);
+  }, [phase, wide, goTo, stopSpring]);
 
   // Modal behaviour: stack, scroll lock, Escape, Tab trap.
   const mounted = phase !== 'closed';

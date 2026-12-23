@@ -8,14 +8,37 @@ describe('rollPlan (digit roll)', () => {
     expect(p.filter((s) => s.rank !== undefined)).toEqual([{ c: '9', rank: 0, old: '4' }]);
   });
 
-  it('ranks changed slots from the right and aligns strings of different lengths from the right', () => {
+  it('ranks changed slots from the right and aligns numbers of different lengths from the right', () => {
     const p = rollPlan('₹10,050', '₹9,870');
     expect(p.map((s) => s.c).join('')).toBe('₹9,870');
-    // Right-aligned: 0→0 same; 5→7, 0→8, ,→, same, 0→9, 1→₹.
-    expect(p.map((s) => s.rank ?? '-')).toEqual([3, 2, '-', 1, 0, '-']);
+    // Right-aligned: 0→0 same; 5→7, 0→8, ,→, same, 0→9; the leading 1 has no slot.
+    expect(p.map((s) => s.rank ?? '-')).toEqual(['-', 2, '-', 1, 0, '-']);
     expect(p[3]).toEqual({ c: '8', rank: 1, old: '0' });
-    // A symbol replacing a digit rolls in, with no leaving glyph.
-    expect(p[0]).toEqual({ c: '₹', rank: 3 });
+  });
+
+  it('never rolls the sign or the currency symbol, whatever the width does', () => {
+    for (const [a, b] of [
+      ['₹35,710', '₹2,762'],
+      ['₹0', '₹5,250'],
+      ['−₹30', '−₹1,280'],
+      ['+₹5,48,622', '+₹48,622'],
+      ['₹500', '−₹200'],
+    ] as const) {
+      const p = rollPlan(a, b);
+      const fixed = b.search(/\d/);
+      expect(p.slice(0, fixed).every((s) => s.rank === undefined && s.old === undefined)).toBe(true);
+      // The old symbol is never drawn as a leaving glyph inside the number.
+      expect(p.some((s) => s.old !== undefined && /[₹+−]/.test(s.old))).toBe(false);
+    }
+  });
+
+  it('draws a leaving copy of every character that is replaced, digit or not', () => {
+    // 1,000 → 9999 (right-aligned): the comma's slot now holds a 9.
+    const p = rollPlan('₹1,000', '₹99,999');
+    expect(p.map((s) => s.old ?? '-')).toEqual(['-', '-', '1', '-', '0', '0', '0']);
+    expect(rollPlan('₹1,000', '₹9999')[1]).toEqual({ c: '9', rank: 3, old: ',' });
+    // A slot with nothing before it rolls in with no leaving glyph.
+    expect(rollPlan('₹0', '₹5,250')[1]).toEqual({ c: '5', rank: 3 });
   });
 
   it('leaves the final text intact however it changes', () => {
