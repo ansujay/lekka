@@ -16,3 +16,6 @@ test-results/
 lekka-backup-*.json
 /private/
 !tests/fixtures/**/*.csv
+
+# Agent worktrees
+.claude/worktrees/
