@@ -1,0 +1,2 @@
+# Synthetic Nudget fixtures: keep bytes exact (BOM, CRLF, U+FE0F) - they test the parser.
+tests/fixtures/nudget/*.csv -text
