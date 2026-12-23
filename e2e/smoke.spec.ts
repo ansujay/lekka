@@ -97,6 +97,13 @@ test('works offline after the first load', async ({ page, context }) => {
   // A lazily loaded tab chunk also comes from the precache.
   await nav(page).getByRole('button', { name: 'Insights' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();
+  // Any other navigation inside the scope falls back to the app shell.
+  await page.goto('/lekka/some/deep/link?x=1');
+  await expect(page.getByText('Quick entry arrives')).toBeVisible();
+  // Only this app's caches exist, all named lekka-shell-<version>.
+  const names = await page.evaluate(async () => caches.keys());
+  expect(names.length).toBe(1);
+  expect(names[0]).toMatch(/^lekka-shell-[0-9a-f]{12}$/);
   // diag page is precached too.
   await page.goto('/lekka/diag.html');
   await expect(page.getByRole('heading', { name: 'Lekka diagnostics' })).toBeVisible();
@@ -113,4 +120,16 @@ test('manifest and diag page', async ({ page, request }) => {
   await page.getByRole('button', { name: /Run commit latency/ }).click();
   await expect(page.getByText(/^idb read-back: 40 records/)).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('built pages carry the CSP and no inline script or style', async ({ request }) => {
+  for (const path of ['/lekka/', '/lekka/diag.html']) {
+    const html = await (await request.get(path)).text();
+    expect(html).toContain('http-equiv="Content-Security-Policy"');
+    expect(html).toContain("script-src 'self'");
+    // Every <script> has a src; no <style> blocks or style="" attributes.
+    expect(html).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>/);
+    expect(html).not.toMatch(/<style[\s>]/);
+    expect(html).not.toMatch(/\sstyle="/);
+  }
 });

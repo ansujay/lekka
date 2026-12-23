@@ -4,18 +4,42 @@
    caches whose names start with "lekka-". */
 const VERSION = '__LEKKA_VERSION__';
 const PRECACHE = []; // replaced at build time
-const PREFIX = 'lekka-';
-const CACHE = PREFIX + 'shell-' + VERSION;
+const SHELL_PREFIX = 'lekka-shell-';
+const CACHE = SHELL_PREFIX + VERSION;
 const SCOPE_PATH = '/lekka/';
 
 self.addEventListener('install', (event) => {
   // No skipWaiting: a new version activates on the next launch.
   event.waitUntil(
-    caches.open(CACHE).then((cache) =>
-      cache.addAll(PRECACHE.map((url) => new Request(url, { cache: 'reload' }))),
-    ),
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await cache.addAll(PRECACHE.map((url) => new Request(url, { cache: 'reload' })));
+      await verifyPages(cache);
+    })(),
   );
 });
+
+/* GitHub Pages' CDN can serve a page from before the deploy for a few minutes
+   after it ('cache: reload' only skips the browser's cache). A stale page
+   would point at old hashed files that this version does not hold, and the
+   app would break offline until the next release. So every precached page must
+   reference only files in this precache; otherwise the install fails, the old
+   version stays in charge, and the browser retries on a later launch. */
+async function verifyPages(cache) {
+  const pages = PRECACHE.filter((u) => u === SCOPE_PATH || u.endsWith('.html'));
+  for (const page of pages) {
+    const res = await cache.match(page);
+    const html = res ? await res.text() : '';
+    for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+      const url = new URL(m[1], self.location.origin + page);
+      if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE_PATH)) continue;
+      if (!PRECACHE.includes(url.pathname)) {
+        await caches.delete(CACHE);
+        throw new Error('Stale page in precache: ' + page + ' references ' + url.pathname);
+      }
+    }
+  }
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -23,7 +47,9 @@ self.addEventListener('activate', (event) => {
       const names = await caches.keys();
       await Promise.all(
         names
-          .filter((n) => n.startsWith(PREFIX) && n !== CACHE)
+          // Only this app's shell caches: the origin is shared, and other
+          // lekka- caches (if any appear later) are not ours to drop here.
+          .filter((n) => n.startsWith(SHELL_PREFIX) && n !== CACHE)
           .map((n) => caches.delete(n)),
       );
       await self.clients.claim();
