@@ -35,7 +35,7 @@ test.describe('storage and safety', () => {
     await startFresh(page);
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 0, series: 0 });
     await page.reload();
-    await expect(page.getByText('Quick entry arrives')).toBeVisible();
+    await expect(page.getByTestId('amount-tile')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Welcome to Lekka' })).toHaveCount(0);
     expect(await csp()).toEqual([]);
     expect(errors).toEqual([]);
@@ -95,7 +95,7 @@ test.describe('storage and safety', () => {
 
     // Restore the shared backup from the first-run screen (nothing to merge with).
     await restoreFile(page, shared[0]?.text ?? '');
-    await expect(page.getByText('Quick entry arrives')).toBeVisible();
+    await expect(page.getByTestId('amount-tile')).toBeVisible();
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
     // Merging the same backup again changes nothing and duplicates nothing.
     await openSettings(page);
@@ -121,7 +121,7 @@ test.describe('storage and safety', () => {
     await expect(dialog).toContainText('data and settings are restored as they are');
     await expect(dialog.getByRole('radio')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Restore backup' }).click();
-    await expect(page.getByText('Quick entry arrives')).toBeVisible();
+    await expect(page.getByTestId('amount-tile')).toBeVisible();
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 5, series: 2 });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.reload();
@@ -172,7 +172,7 @@ test.describe('storage and safety', () => {
     const list = page.getByRole('list', { name: 'Snapshots' });
     await list.getByRole('button', { name: /^Restore Before delete all/ }).click();
     await page.getByRole('dialog', { name: 'Restore snapshot' }).getByRole('button', { name: 'Restore snapshot' }).click();
-    await expect(page.getByText('Quick entry arrives')).toBeVisible();
+    await expect(page.getByTestId('amount-tile')).toBeVisible();
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 12, series: 2 });
   });
 
@@ -218,7 +218,7 @@ test.describe('storage and safety', () => {
     await expect(page.getByText('You have not backed up yet.')).toHaveCount(0);
     await page.clock.fastForward(8 * DAY);
     await page.reload();
-    await expect(page.getByText('Quick entry arrives')).toBeVisible();
+    await expect(page.getByTestId('amount-tile')).toBeVisible();
     await expect(page.getByText(/backed up/)).toHaveCount(0);
     await openSettings(page);
     await expect(page.getByText('You have not backed up yet.')).toBeVisible();

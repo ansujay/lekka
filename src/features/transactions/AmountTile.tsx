@@ -1,0 +1,110 @@
+import { memo, useEffect, useState } from 'react';
+import { afterSavings, amountOf, displayDigits } from './entry';
+import { SwapGlyph } from './glyphs';
+import { entryStore, groupRupees, useEntry } from './useEntry';
+
+const SAVED_LABEL_MS = 900;
+
+function sizeClass(text: string): string {
+  if (text.length >= 10) return ' tile__num--xs';
+  if (text.length >= 7) return ' tile__num--sm';
+  return '';
+}
+
+interface ResetAnim {
+  readonly n: number;
+  /** The digits that were saved (the numeral that leaves). */
+  readonly old: string;
+  /** What the tile shows when the reset happens; a key press changes it and cancels the animation. */
+  readonly startDigits: string;
+}
+
+/**
+ * The amount tile: the whole tile is a button that flips expense and income.
+ * After a durable save the old numeral leaves upwards and ₹0 (or digits typed
+ * during the commit) rises in (docs/design.md §8.5).
+ */
+export const AmountTile = memo(function AmountTile({
+  symbol,
+  hint,
+}: {
+  readonly symbol: string;
+  readonly hint: string | null;
+}) {
+  const mode = useEntry((s) => s.mode);
+  const digits = useEntry(displayDigits);
+  const pct = useEntry((s) => s.draft.savingsPct);
+  const saved = useEntry((s) => s.saved);
+  const lastDigits = useEntry((s) => s.lastSaved?.digits ?? '');
+
+  // Mode flips animate the label, but never on first paint.
+  const [flips, setFlips] = useState(0);
+  const [seenMode, setSeenMode] = useState(mode);
+  if (seenMode !== mode) {
+    setSeenMode(mode);
+    setFlips(flips + 1);
+  }
+
+  const [anim, setAnim] = useState<ResetAnim | null>(null);
+  const [seenSaved, setSeenSaved] = useState(saved);
+  if (seenSaved !== saved) {
+    setSeenSaved(saved);
+    setAnim({ n: saved, old: lastDigits, startDigits: digits });
+  }
+  useEffect(() => {
+    if (!anim) return;
+    const t = window.setTimeout(() => setAnim(null), SAVED_LABEL_MS);
+    return () => window.clearTimeout(t);
+  }, [anim]);
+  // A key press during the animation cancels it and shows the digit at once.
+  const animating = anim !== null && anim.startDigits === digits;
+
+  const amount = amountOf(digits);
+  const text = groupRupees(amount);
+  const income = mode === 'income';
+  const label = income ? 'Income' : 'Expense';
+  const money = `${symbol}${text}`;
+  const sub = income && pct > 0 ? `${symbol}${groupRupees(afterSavings(amount, pct))} after ${pct}% saved` : '';
+
+  return (
+    <button
+      type="button"
+      className={`tile ${income ? 'tile--income' : 'tile--expense'}`}
+      aria-label={`${label}, ${money}${sub ? `, ${sub}` : ''}. Switch to ${income ? 'expense' : 'income'}`}
+      onClick={() => entryStore.dispatch({ type: 'toggleMode' })}
+      data-testid="amount-tile"
+      data-mode={mode}
+    >
+      <span className="tile__label" aria-hidden="true">
+        <span key={flips} className={flips > 0 ? 'tile__label-text tile__label-text--in' : 'tile__label-text'}>
+          {animating ? '✓ Saved' : (hint ?? (income ? '+ Income' : '− Expense'))}
+        </span>
+      </span>
+      <span className="tile__swap" aria-hidden="true">
+        <SwapGlyph />
+      </span>
+      <span className="tile__stage" aria-hidden="true">
+        {animating && anim.old !== '' && (
+          <span
+            key={`old-${anim.n}`}
+            className={`tile__num tile__num--exit${sizeClass(groupRupees(amountOf(anim.old)))}`}
+          >
+            <span className="tile__sym">{symbol}</span>
+            {groupRupees(amountOf(anim.old))}
+          </span>
+        )}
+        <span
+          key={animating ? `new-${anim.n}` : 'num'}
+          className={`tile__num${amount === 0 ? ' tile__num--zero' : ''}${animating ? ' tile__num--enter' : ''}${sizeClass(text)}`}
+          data-testid="amount"
+        >
+          <span className="tile__sym">{symbol}</span>
+          {text}
+        </span>
+      </span>
+      <span className="tile__sub" aria-hidden="true">
+        {sub}
+      </span>
+    </button>
+  );
+});
