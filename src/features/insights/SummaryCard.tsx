@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { formatMoney, roundRupees } from '../../core/money';
 import type { SummaryCard as Card } from '../../core/insights';
 import type { PeriodType } from '../../core/types';
+import { Roll } from '../../ui/Roll';
 import { Arrow, Chevron, Collapse, MeasureChart, type PickedValue } from './parts';
 import type { InsightsData } from './useInsights';
 import { comparison, directionWord, isGood, MEASURE_NAME, projectionSentence, unitName } from './wording';
@@ -14,7 +15,18 @@ const PICK: Record<Card['measure'], (p: ChartPoint) => PickedValue> = {
   savings: (p) => ({ actual: p.figures.savings, tip: (p.projection?.savings ?? p.figures.savings) - p.figures.savings }),
 };
 
-export function SummaryCard({ card, type, data }: { readonly card: Card; readonly type: PeriodType; readonly data: InsightsData }) {
+export function SummaryCard({
+  card,
+  type,
+  data,
+  order,
+}: {
+  readonly card: Card;
+  readonly type: PeriodType;
+  readonly data: InsightsData;
+  /** Reading order, for staggering the headline roll (I2). */
+  readonly order: number;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const { symbol } = data;
@@ -42,19 +54,23 @@ export function SummaryCard({ card, type, data }: { readonly card: Card; readonl
         <span className="icard__figure" data-testid={`summary-${card.measure}-figure`}>
           {card.measure === 'budget' ? (
             <>
-              <span className="icard__num">{formatMoney(Math.abs(card.actual), symbol)}</span>{' '}
-              <span className={over ? 'icard__over' : 'icard__under'}>{over ? 'over' : 'under'}</span>
+              <Roll className="icard__num" text={formatMoney(Math.abs(card.actual), symbol)} value={roundRupees(card.actual)} order={order} />{' '}
+              <span key={over ? 'over' : 'under'} className={`${over ? 'icard__over' : 'icard__under'} fade-in`}>
+                {over ? 'over' : 'under'}
+              </span>
             </>
           ) : (
-            formatMoney(card.actual, symbol)
+            <Roll text={formatMoney(card.actual, symbol)} value={roundRupees(card.actual)} order={order} />
           )}
         </span>
-        <span className="icard__sentence" data-testid={`summary-${card.measure}-sentence`}>
+        {/* The sentence crossfades when it changes; prose never rolls. */}
+        <span key={sentence} className="icard__sentence fade-in" data-testid={`summary-${card.measure}-sentence`}>
           {sentence}
         </span>
       </button>
       <Collapse id={id} open={open}>
         <MeasureChart
+          open={open}
           type={type}
           points={data.points}
           pick={PICK[card.measure]}

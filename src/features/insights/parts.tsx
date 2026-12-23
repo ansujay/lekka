@@ -7,11 +7,12 @@ import type { PeriodType } from '../../core/types';
 import { formatMoney } from '../../core/money';
 import { BarChart, type ChartBar } from './BarChart';
 
+/** One up arrow, turned to show the direction (I2): down is 180°, flat is 90°. It turns on a spring. No comparison yet: a dash. */
 export function Arrow({ dir }: { readonly dir: Direction }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <svg className={`icard__arrow icard__arrow--${dir}`} width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path
-        d={dir === 'up' ? 'M12 19V5M6 11l6-6 6 6' : dir === 'down' ? 'M12 5v14M6 13l6 6 6-6' : 'M6 12h12'}
+        d={dir === 'none' ? 'M6 12h12' : 'M12 19V5M6 11l6-6 6 6'}
         fill="none"
         stroke="currentColor"
         strokeWidth="2.2"
@@ -54,6 +55,7 @@ export interface PickedValue {
 
 /** A chart for one measure: points from core are turned into bars, nothing recomputed. */
 export function MeasureChart({
+  open,
   type,
   points,
   pick,
@@ -63,6 +65,8 @@ export function MeasureChart({
   title,
   symbol,
 }: {
+  /** The card is open: its bars grow when it opens and morph when the data changes. */
+  readonly open: boolean;
   readonly type: PeriodType;
   readonly points: () => readonly ChartPoint[];
   readonly pick: (p: ChartPoint) => PickedValue;
@@ -79,6 +83,7 @@ export function MeasureChart({
   });
   return (
     <BarChart
+      open={open}
       type={type}
       bars={bars}
       average={average}

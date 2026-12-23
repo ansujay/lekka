@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
 import { tagFigures } from '../../core/figures';
 import type { TagCard as Card } from '../../core/insights';
-import { formatMoney } from '../../core/money';
+import { formatMoney, roundRupees } from '../../core/money';
+import { Roll } from '../../ui/Roll';
 import type { PeriodType, Tag } from '../../core/types';
 import { Chevron, Collapse, MeasureChart } from './parts';
 import type { InsightsData } from './useInsights';
@@ -12,7 +13,10 @@ export function TagCard({
   tag,
   type,
   data,
+  order,
 }: {
+  /** Reading order, for staggering the roll of its figure (I2). */
+  readonly order: number;
   readonly card: Card;
   readonly tag: Tag;
   readonly type: PeriodType;
@@ -33,14 +37,17 @@ export function TagCard({
         <span className="icard__tagtext">
           <span className="icard__tagrow">
             <span className="icard__tagname">{tag.name}</span>
-            <span className="icard__amount">{formatMoney(card.actual, symbol)}</span>
+            <Roll className="icard__amount" text={formatMoney(card.actual, symbol)} value={roundRupees(card.actual)} order={order} />
             <Chevron />
           </span>
-          <span className="icard__sentence">{line}</span>
+          <span key={line} className="icard__sentence fade-in">
+            {line}
+          </span>
         </span>
       </button>
       <Collapse id={id} open={open}>
         <MeasureChart
+          open={open}
           type={type}
           points={data.points}
           pick={(p) => {

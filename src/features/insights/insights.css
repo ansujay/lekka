@@ -104,7 +104,20 @@
 .icard__chevron {
   flex: none;
   color: var(--label-3);
-  transition: transform var(--dur-base) var(--ease-out);
+  transition: transform var(--spring-snappy-dur) var(--spring-snappy);
+}
+
+/* I2: the direction arrow turns between up, flat and down on a spring. */
+.icard__arrow {
+  transition: transform var(--spring-snappy-dur) var(--spring-snappy);
+}
+
+.icard__arrow--down {
+  transform: rotate(180deg);
+}
+
+.icard__arrow--flat {
+  transform: rotate(90deg);
 }
 
 .icard.is-open .icard__chevron {
@@ -258,16 +271,19 @@
   color: var(--label-2);
 }
 
-/* ---------- Expansion ---------- */
+/* ---------- Expansion (I3) ---------- */
 
+/* Opens on the soft spring; closes quickly (exits are --dur-fast + --ease-in).
+   The body fades in 60ms after it starts to open and goes at once on close. */
 .collapse {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows var(--dur-base) var(--ease-out);
+  transition: grid-template-rows var(--dur-fast) var(--ease-in);
 }
 
 .collapse[data-open='true'] {
   grid-template-rows: 1fr;
+  transition: grid-template-rows var(--spring-soft-dur) var(--spring-soft);
 }
 
 .collapse__inner {
@@ -275,13 +291,12 @@
   overflow: hidden;
   padding: 0 var(--sp-4);
   opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease-in);
 }
 
 .collapse[data-open='true'] .collapse__inner {
   padding-bottom: var(--sp-4);
   opacity: 1;
-  transition: opacity var(--dur-base) var(--ease-out);
+  transition: opacity var(--dur-fade) var(--ease-out) 60ms;
 }
 
 /* Reduced motion: the height snaps and the chart fades in (docs/design.md §6). */
@@ -293,6 +308,10 @@
   .collapse__inner,
   .collapse[data-open='true'] .collapse__inner {
     transition: opacity var(--dur-fade) linear;
+  }
+
+  .chart__bubble {
+    transition: none;
   }
 }
 
@@ -320,6 +339,17 @@
   color: var(--label-3);
 }
 
+/* I6: the readout glides to sit over the highlighted bar (transform only);
+   its text changes at once. */
+.chart__bubble {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+  transition: transform var(--spring-snappy-dur) var(--spring-snappy);
+}
+
 .chart__svg {
   display: block;
   touch-action: pan-y;
@@ -345,6 +375,7 @@
 /* Scrubbing dims whole bars, so a dimmed tip keeps its contrast with its bar. */
 .chart__bar.is-dim {
   opacity: 0.4;
+  transition-duration: var(--dur-press);
 }
 
 .chart__bar--accent {

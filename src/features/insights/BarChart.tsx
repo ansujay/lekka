@@ -20,6 +20,7 @@ import {
   yFor,
 } from './chartMath';
 import { unitName } from './wording';
+import { canAnimate, fadeIn, ms, play, reducedMotion, token } from '../../ui/motion';
 
 export interface ChartBar {
   readonly period: Period;
@@ -31,6 +32,8 @@ export interface ChartBar {
 }
 
 export interface BarChartProps {
+  /** The card is open: bars grow when it opens (I4) and morph on a data change (I5). */
+  readonly open?: boolean;
   readonly type: PeriodType;
   /** Ascending, newest last. The chart draws as many of the newest as fit. */
   readonly bars: readonly ChartBar[];
@@ -46,6 +49,91 @@ export interface BarChartProps {
 }
 
 const TOP = 8;
+/** Grow and morph start this long after the body begins to open. */
+const GROW_DELAY = 60;
+
+/** Where a bar's group ends, away from zero, and on which side of zero it stands. */
+interface BarGeo {
+  readonly edge: number;
+  readonly up: boolean;
+}
+
+interface Shown {
+  open: boolean;
+  grown: boolean;
+  bars: readonly ChartBar[] | null;
+  /** By slot, counted from the right (the current period is slot 0). */
+  geo: Map<number, BarGeo>;
+  avgY: number | null;
+  labels: string;
+}
+
+/**
+ * I4 and I5. Each bar is drawn whole, its far end where it belongs and its
+ * base run well past zero, inside a clip at the zero line; moving it is a
+ * translate, so rounded ends stay round (a scaleY would squash them). It
+ * grows by rising from below the zero line, and on a new period it glides
+ * from where it stood (FLIP), keyed by slot from the right.
+ */
+function animateBars(svg: SVGSVGElement, st: Shown, zeroY: number, geo: Map<number, BarGeo>, avgY: number | null, labels: string): void {
+  if (!st.open || !canAnimate()) return;
+  const rises = [...svg.querySelectorAll<SVGGElement>('.chart__rise')];
+  const avg = svg.querySelector('.chart__avg');
+  const growing = !st.grown;
+  const changed =
+    growing ||
+    labels !== st.labels ||
+    avgY !== st.avgY ||
+    geo.size !== st.geo.size ||
+    [...geo].some(([k, g]) => {
+      const w = st.geo.get(k);
+      return !w || w.up !== g.up || Math.abs(w.edge - g.edge) > 0.5;
+    });
+  if (!changed) return;
+  if (reducedMotion()) {
+    // Bars and labels crossfade instead of moving.
+    fadeIn(svg, growing ? 0 : 0.3);
+    return;
+  }
+  const dur = ms('spring-soft-dur');
+  const easing = token('spring-soft');
+  const stagger = ms('stagger');
+  const grow = (el: Element, g: BarGeo, delay: number): void => {
+    play(el, [{ transform: `translateY(${zeroY - g.edge}px)` }, { transform: 'none' }], {
+      duration: dur,
+      easing,
+      delay,
+      fill: 'backwards',
+    });
+  };
+  rises.forEach((el, i) => {
+    const slot = Number(el.dataset['slot']);
+    const g = geo.get(slot);
+    if (!g) return;
+    const was = growing ? undefined : st.geo.get(slot);
+    if (!was || was.up !== g.up) {
+      grow(el, g, GROW_DELAY + Math.min(i, 10) * stagger);
+    } else if (Math.abs(was.edge - g.edge) > 0.5) {
+      play(el, [{ transform: `translateY(${was.edge - g.edge}px)` }, { transform: 'none' }], { duration: dur, easing });
+    }
+  });
+  if (avg && avgY !== null) {
+    if (growing || st.avgY === null) {
+      // The average line arrives last.
+      play(avg, [{ opacity: 0 }, { opacity: 1 }], {
+        duration: ms('dur-fade'),
+        delay: GROW_DELAY + Math.min(rises.length, 10) * stagger + dur * 0.4,
+        fill: 'backwards',
+      });
+    } else if (Math.abs(st.avgY - avgY) > 0.5) {
+      play(avg, [{ transform: `translateY(${st.avgY - avgY}px)` }, { transform: 'none' }], { duration: dur, easing });
+    }
+  }
+  if (!growing && labels !== st.labels) {
+    const l = svg.querySelector('.chart__labels');
+    if (l) fadeIn(l);
+  }
+}
 const LABEL_BAND = 20;
 const LEGEND_H = 24;
 
@@ -67,6 +155,10 @@ export function BarChart(props: BarChartProps) {
   const [active, setActive] = useState<number | null>(null);
   const dragging = useRef(false);
   const tableId = useId();
+  const clipId = `clip${useId().replace(/[^\w-]/g, '')}`;
+  const bubbleRef = useRef<HTMLSpanElement>(null);
+  const shownRef = useRef<Shown>({ open: false, grown: false, bars: null, geo: new Map(), avgY: null, labels: '' });
+  const open = props.open ?? true;
 
   useLayoutEffect(() => {
     const el = wrapRef.current;
@@ -152,6 +244,53 @@ export function BarChart(props: BarChartProps) {
     : title;
   const avgY = average === null ? null : yFor(average, domain, TOP, plotBottom);
   const activeBar = hi === null ? undefined : shown[hi];
+  const geo = new Map<number, BarGeo>();
+  shown.forEach((b, i) => {
+    const endActual = yFor(b.actual, domain, TOP, plotBottom);
+    const ends = b.tip !== 0 ? [endActual, yFor(b.actual + b.tip, domain, TOP, plotBottom)] : [endActual];
+    const up = endActual <= zeroY;
+    geo.set(count - 1 - i, { edge: up ? Math.min(...ends) : Math.max(...ends), up });
+  });
+  const labelKey = `${type}|${count}`;
+
+  // I4, I5: grow on opening, glide on a new period (after the DOM is updated, before paint).
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    const st = shownRef.current;
+    if (!open) {
+      st.open = false;
+      st.grown = false;
+      return;
+    }
+    if (!svg) return;
+    st.open = true;
+    if (!st.grown || st.bars !== shown) animateBars(svg, st, zeroY, geo, avgY, labelKey);
+    st.grown = true;
+    st.bars = shown;
+    st.geo = geo;
+    st.avgY = avgY;
+    st.labels = labelKey;
+  });
+
+  // I6: the readout glides over the highlighted bar; its first appearance is
+  // placed at once, and the hint sits at the start.
+  const wasHi = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const b = bubbleRef.current;
+    if (!b) return;
+    const prev = wasHi.current;
+    wasHi.current = hi;
+    if (hi === null) {
+      b.style.transition = 'none';
+      b.style.transform = '';
+      return;
+    }
+    const w = b.offsetWidth;
+    const centre = layout.x0 + hi * layout.slot + layout.slot / 2;
+    const x = Math.max(0, Math.min(width - w, centre - w / 2));
+    b.style.transition = prev === null ? 'none' : '';
+    b.style.transform = `translateX(${x}px)`;
+  }, [hi, width, layout.x0, layout.slot, activeBar]);
   // The key sits under the axis labels, so it never collides with a bar.
   const anyTip = shown.some((b) => b.tip !== 0);
   const legend = average !== null || anyTip;
@@ -159,7 +298,9 @@ export function BarChart(props: BarChartProps) {
   return (
     <div className="chart" ref={wrapRef} data-testid="chart" data-bars={count} style={{ height: height + 28 + (legend ? LEGEND_H : 0) }}>
       <p className={`chart__readout${activeBar ? '' : ' is-hint'}`} aria-hidden="true" data-testid="chart-readout">
-        {activeBar ? readout(activeBar, props) : 'Touch and drag across the bars'}
+        <span ref={bubbleRef} className="chart__bubble">
+          {activeBar ? readout(activeBar, props) : 'Touch and drag across the bars'}
+        </span>
       </p>
       <p className="sr-only" aria-live="polite">
         {activeBar ? readout(activeBar, props) : ''}
@@ -186,6 +327,14 @@ export function BarChart(props: BarChartProps) {
             setActive(null);
           }}
         >
+          <defs>
+            <clipPath id={`${clipId}a`}>
+              <rect x={0} y={-height} width={width} height={zeroY + height} />
+            </clipPath>
+            <clipPath id={`${clipId}b`}>
+              <rect x={0} y={zeroY} width={width} height={height} />
+            </clipPath>
+          </defs>
           <line className="chart__zero" x1={0} x2={width} y1={zeroY} y2={zeroY} />
           {shown.map((b, i) => {
             const x = layout.x0 + i * layout.slot + (layout.slot - layout.barWidth) / 2;
@@ -201,13 +350,20 @@ export function BarChart(props: BarChartProps) {
             const shrinks = joined && Math.abs(projected) < Math.abs(b.actual);
             const colour = tone === 'budget' ? (isOver(b.actual) ? 'over' : 'under') : 'accent';
             const dim = hi !== null && hi !== i;
+            const up = endActual <= zeroY;
+            const slot = count - 1 - i;
+            // The bar's base runs past zero (hidden by the clip), so a glide never shows its foot.
+            const base = up ? zeroY + height : zeroY - height;
+            const crosses = hasTip && !joined && startTip === zeroY && endActual !== zeroY;
             return (
               <g
-                key={b.period.key}
+                key={slot}
                 className={`chart__bar chart__bar--${colour}${dim ? ' is-dim' : ''}${hi === i ? ' is-active' : ''}`}
                 data-testid="chart-bar"
               >
-                <path d={barPath(x, zeroY, endActual, layout.barWidth, joined && !shrinks ? 0 : 4)} />
+                <g clipPath={crosses ? undefined : `url(#${clipId}${up ? 'a' : 'b'})`}>
+                <g className="chart__rise" data-slot={slot}>
+                <path d={barPath(x, base, endActual, layout.barWidth, joined && !shrinks ? 0 : 4)} />
                 {hasTip && (
                   <>
                     <path
@@ -221,6 +377,8 @@ export function BarChart(props: BarChartProps) {
                     )}
                   </>
                 )}
+                </g>
+                </g>
               </g>
             );
           })}
@@ -229,6 +387,7 @@ export function BarChart(props: BarChartProps) {
               <line className="chart__avg" x1={0} x2={width} y1={avgY} y2={avgY} />
             </g>
           )}
+          <g className="chart__labels">
           {shown.map((b, i) => {
             if (!labels.has(i)) return null;
             const at = labelPlacement(type, i, layout, width);
@@ -244,6 +403,7 @@ export function BarChart(props: BarChartProps) {
               </text>
             );
           })}
+          </g>
         </svg>
       )}
       {legend && width > 0 && (
