@@ -1,7 +1,8 @@
 # Lekka motion spec (Phase 8a: Motion and richness)
 
 What developers build motion from. This extends [design.md §6](design.md#6-motion)
-and replaces its easing tokens where noted. The motion has an interactive
+and replaces its easing tokens where noted; design.md §6 defers to this
+file. The motion has an interactive
 prototype (a standalone HTML file, kept outside the repo). Tokens go in
 `src/ui/tokens.css` and helpers in one small module, `src/ui/motion.ts`.
 
@@ -156,7 +157,9 @@ risk, and a priority:
   and inset border change at once.
 - RM: no scale.
 - Technique: a CSS `@keyframes` animation (existing `tx-pop`) retimed to
-  `--spring-pop-dur`.
+  `--spring-pop-dur`. A `linear()` spring cannot drive a there-and-back
+  pulse, so the curve lives in the keyframes: an ease-out swell to 1.06 at
+  30%, a dip to 0.995 at 62%, then a settle.
 
 **T4. Save moment** (P1). This is the signature moment.
 - Trigger: the save is accepted (the in-memory store is updated). It does
@@ -547,8 +550,11 @@ risk, and a priority:
 - Align the characters from the right. For each index where the old and new
   characters differ:
   1. Insert an absolutely positioned copy of the old character, and animate
-     it with WAAPI to `translateY(∓0.6em)` and opacity 0 over `--dur-fast`
-     `--ease-in`.
+     it to `translateY(∓0.6em)` and opacity 0 over `--dur-fast`
+     `--ease-out`. Ease-out, not the usual exit curve: the old glyph has to
+     clear the slot early, or the two glyphs sit on top of each other at
+     similar strength and the figure is unreadable mid-roll. At rest the
+     copy is invisible, so a finished roll holds no animation.
   2. Animate the new character from `translateY(±0.6em)` and opacity 0 with
      `--spring-soft`.
   3. Read the easing and duration once from computed style. WAAPI accepts

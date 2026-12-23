@@ -814,7 +814,12 @@ select {
   position: absolute;
   top: 0.12em;
   left: 0;
-  animation: roll-out-up var(--dur-fast) var(--ease-in) var(--rd, 0ms) both;
+  /* At rest the leaving glyph is gone: the backwards fill shows it only
+     through its delay and its run, so a finished roll holds no animation.
+     It clears the slot early (ease-out) so the two glyphs never sit on top
+     of each other at similar strength; the new one arrives on the spring. */
+  opacity: 0;
+  animation: roll-out-up var(--dur-fast) var(--ease-out) var(--rd, 0ms) backwards;
 }
 
 .rl--u::before {
@@ -844,6 +849,11 @@ select {
 }
 
 @keyframes roll-out-up {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
   to {
     opacity: 0;
     transform: translateY(-0.6em);
@@ -851,6 +861,11 @@ select {
 }
 
 @keyframes roll-out-down {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
   to {
     opacity: 0;
     transform: translateY(0.6em);
