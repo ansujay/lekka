@@ -58,3 +58,12 @@ export function PencilGlyph({ size = 15 }: { readonly size?: number }) {
     </Svg>
   );
 }
+
+/** Up/down chevrons: a menu picker (the Repeat value pill). */
+export function UpDownGlyph({ size = 14 }: { readonly size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d="M7.5 9.5L12 5l4.5 4.5M7.5 14.5L12 19l4.5-4.5" {...stroke} strokeWidth={2.2} />
+    </Svg>
+  );
+}

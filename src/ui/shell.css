@@ -153,6 +153,28 @@ select {
   color: var(--label-2);
 }
 
+/* Backup-due dot (docs/design.md 8.1). Absolutely placed, so it never moves
+   the icon or label; ringed in the bar's own colour to lift it off the icon. */
+.nav-badge {
+  position: absolute;
+  top: calc(50% - 22px); /* the icon's top-right corner: icon + label are 40px, centred */
+  left: calc(50% + 6px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--over);
+  box-shadow: 0 0 0 2px var(--glass-solid);
+  pointer-events: none;
+}
+
+.nav-badge--inline {
+  position: static;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  box-shadow: none;
+}
+
 .tabbar__label {
   font-size: min(var(--fs-caption), 12px);
   font-weight: 500;
@@ -410,6 +432,10 @@ select {
   z-index: 40;
 }
 
+.sheet-root[data-phase='exit'] {
+  pointer-events: none;
+}
+
 .sheet-scrim {
   position: absolute;
   inset: 0;
@@ -435,8 +461,11 @@ select {
   height: calc(100dvh - var(--safe-t) - 10px);
   display: flex;
   flex-direction: column;
+  /* Grouped content: groups, fields and boxes inside read --surface. */
+  --surface: var(--sheet-group);
+  --surface-2: var(--sheet-fill);
   background: var(--sheet);
-  border-radius: 28px 28px 0 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   box-shadow: var(--shadow-3);
   will-change: transform;
   outline: none;
@@ -576,7 +605,7 @@ select {
 .storage-alert__card {
   width: min(480px, 100%);
   padding: var(--sp-4);
-  background: var(--sheet);
+  background: var(--surface);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-3);
   pointer-events: auto;

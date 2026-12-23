@@ -4,24 +4,14 @@ import { TabIcon } from './icons';
 /**
  * A dot on a destination that wants attention (a backup is due, BRIEF §8).
  * Absolutely placed, so it never moves anything; the tab's name says what the
- * dot means, so it is not colour alone. Styled inline for now: the values
- * belong in shell.css as `.nav-badge`.
+ * dot means, so it is not colour alone. Styled by `.nav-badge` in shell.css.
  */
 export function NavBadge({ inline = false }: { readonly inline?: boolean }) {
   return (
     <i
-      className="nav-badge"
+      className={inline ? 'nav-badge nav-badge--inline' : 'nav-badge'}
       aria-hidden="true"
       data-testid="nav-badge"
-      style={{
-        flex: 'none',
-        width: 8,
-        height: 8,
-        borderRadius: '50%',
-        background: 'var(--over)',
-        pointerEvents: 'none',
-        ...(inline ? {} : { position: 'absolute', top: 6, left: 'calc(50% + 7px)' }),
-      }}
     />
   );
 }

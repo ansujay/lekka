@@ -5,6 +5,7 @@ import '../../ui/controls.css';
 import { isLocalDate } from '../../core/dates';
 import type { LocalDate } from '../../core/types';
 import { Sheet } from '../../ui/Sheet';
+import { UpDownGlyph } from './glyphs';
 import { afterSavings, amountOf, REPEATS, type Repeat } from './entry';
 import { entryStore, groupRupees, useEntry } from './useEntry';
 
@@ -142,23 +143,28 @@ export default function OptionsSheet({
           </li>
           <li className="group__row">
             <label htmlFor={`${ids}-repeat`}>Repeat</label>
-            <select
-              id={`${ids}-repeat`}
-              className="pill-input"
-              value={repeat}
-              onChange={(e) =>
-                entryStore.dispatch({
-                  type: 'setRepeat',
-                  repeat: e.target.value as Repeat,
-                })
-              }
-            >
-              {REPEATS.map((r) => (
-                <option key={r} value={r}>
-                  {REPEAT_LABEL[r]}
-                </option>
-              ))}
-            </select>
+            <span className="select-pill">
+              <select
+                id={`${ids}-repeat`}
+                className="pill-input"
+                value={repeat}
+                onChange={(e) =>
+                  entryStore.dispatch({
+                    type: 'setRepeat',
+                    repeat: e.target.value as Repeat,
+                  })
+                }
+              >
+                {REPEATS.map((r) => (
+                  <option key={r} value={r}>
+                    {REPEAT_LABEL[r]}
+                  </option>
+                ))}
+              </select>
+              <span className="select-pill__chev" aria-hidden="true">
+                <UpDownGlyph />
+              </span>
+            </span>
           </li>
         </ul>
         {repeat !== 'never' && (

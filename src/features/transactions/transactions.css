@@ -234,7 +234,8 @@
 }
 
 .tile__num--enter {
-  animation: tx-rise-8 var(--dur-base) var(--ease-spring);
+  /* Held back a beat (backwards fill keeps it hidden) so it does not cross the leaving numeral. */
+  animation: tx-rise-8 var(--dur-base) var(--ease-spring) 70ms backwards;
 }
 
 .tile__sub {
@@ -285,7 +286,10 @@
 }
 
 .chips {
-  height: 100%;
+  /* 4px of slack above and below so a chip's focus ring is not clipped. */
+  height: calc(100% + 8px);
+  margin: -4px 0;
+  padding: 4px 0;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
@@ -455,7 +459,8 @@
 
 .today__head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  padding-top: 10px;
   justify-content: space-between;
   gap: var(--sp-3);
   height: 44px;
@@ -563,7 +568,7 @@
 .options {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  gap: var(--sp-5);
 }
 
 .options__group-title {
@@ -608,9 +613,25 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: var(--sp-3);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.split__name::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 1px;
+}
+
+.split__box--savings .split__name::before {
+  background: var(--income);
 }
 
 .split__name {
@@ -639,10 +660,89 @@
   margin-top: var(--sp-2);
 }
 
+.split__control .round-btn {
+  isolation: isolate;
+}
+
+/* Opaque in a sheet, so it sits under the − / + text. */
+.split__control .round-btn::before {
+  z-index: -1;
+  background: var(--surface);
+}
+
+/* Savings % slider: savings (income green) fills from the left, spending
+   money (accent) is the rest, matching the dots on the two boxes. */
 .split__slider {
   flex: 1;
   height: var(--hit);
-  accent-color: var(--income);
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.split__slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--r-full);
+  background: linear-gradient(to right, var(--income) var(--pct, 0%), var(--accent) var(--pct, 0%));
+}
+
+.split__slider::-moz-range-track {
+  height: 6px;
+  border-radius: var(--r-full);
+  background: linear-gradient(to right, var(--income) var(--pct, 0%), var(--accent) var(--pct, 0%));
+}
+
+.split__slider::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: -11px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--knob);
+  box-shadow: 0 0.5px 4px rgb(0 0 0 / 0.12), 0 6px 13px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.split__slider::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--knob);
+  box-shadow: 0 0.5px 4px rgb(0 0 0 / 0.12), 0 6px 13px rgb(0 0 0 / 0.12);
+}
+
+.split__slider:focus-visible {
+  outline-offset: 2px;
+  border-radius: var(--r-full);
+}
+
+/* Repeat: a native <select> (iOS shows its own menu), dressed as a value pill
+   with an up/down chevron like a system menu picker. */
+.select-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.select-pill .pill-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 30px;
+  font-family: inherit;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.select-pill__chev {
+  position: absolute;
+  right: 10px;
+  display: flex;
+  color: var(--label-2);
+  pointer-events: none;
 }
 
 /* ---------- Wide ---------- */
@@ -708,16 +808,28 @@
     height: auto;
   }
 
+  .tx__chips {
+    --chip-h: 34px;
+    --chip-gap: 6px;
+  }
+
   .chips {
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* Chips cut by the bottom edge fade out, so the overflow reads as scrollable;
+       the padding below the last row keeps it clear of the fade at the end. */
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
   }
 
   .chips__rows {
     width: auto;
-    padding: 2px;
+    padding: 0 4px 18px;
     flex-flow: row wrap;
+  }
+
+  .chip {
+    padding: 0 12px;
   }
 
   .chips__row {
