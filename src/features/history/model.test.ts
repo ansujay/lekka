@@ -10,6 +10,9 @@ import {
   anchorShift,
   cardTitle,
   DEFAULT_HEIGHTS,
+  diffItems,
+  MAX_MOVING,
+  withGhosts,
   dividerText,
   flatten,
   HistoryModel,
@@ -296,5 +299,69 @@ describe('words', () => {
     expect(scaledDefaults(34).row1).toBe(104);
     expect(scaledDefaults(13).row1).toBe(52);
     expect(scaledDefaults(34).gap).toBe(DEFAULT_HEIGHTS.gap);
+  });
+});
+
+describe('motion: leaving and arriving rows (H1, H2)', () => {
+  const tags = [tag('a', 'Food', 'expense', 0), tag('b', 'Home', 'expense', 1)];
+  const base = [
+    entry('e1', 'expense', 'a', 10_000, '2026-12-20'),
+    entry('e2', 'expense', 'b', 20_000, '2026-12-20'),
+    entry('e3', 'expense', 'a', 30_000, '2026-12-21'),
+    entry('e4', 'expense', 'a', 40_000, '2026-11-02'),
+  ];
+  const layoutOf = (entries: Entry[]) => {
+    const ix = buildIndex({ tags, entries, series: [] });
+    const m = new HistoryModel(ix, ALL, historySummaries(ix, 'M', ALL, TODAY), undefined, TODAY);
+    const h = heights();
+    const { layout, range } = m.window(new Set(), h, 0, 2000, 800);
+    return { layout, range, h };
+  };
+  const rowKey = (l: { items: readonly { key: string }[] }, id: string): string =>
+    l.items.find((it) => it.key.endsWith(`e:${id}`))?.key ?? '';
+
+  it('finds one deleted row and the item it followed', () => {
+    const a = layoutOf(base);
+    const b = layoutOf(base.filter((e) => e.id !== 'e2'));
+    const diff = diffItems(a.layout, a.range, b.layout, b.range);
+    expect(diff?.added).toEqual([]);
+    expect(diff?.removed.map((g) => g.item.key)).toEqual([rowKey(a.layout, 'e2')]);
+    const at = a.layout.indexOf.get(rowKey(a.layout, 'e2')) ?? 0;
+    expect(diff?.removed[0]?.after).toBe(a.layout.items[at - 1]?.key);
+  });
+
+  it('a row restored by Undo is an arrival', () => {
+    const a = layoutOf(base.filter((e) => e.id !== 'e2'));
+    const b = layoutOf(base);
+    expect(diffItems(a.layout, a.range, b.layout, b.range)).toEqual({ removed: [], added: [rowKey(b.layout, 'e2')] });
+  });
+
+  it('a lone row takes its date divider with it, in order', () => {
+    const a = layoutOf(base);
+    const b = layoutOf(base.filter((e) => e.id !== 'e3'));
+    const diff = diffItems(a.layout, a.range, b.layout, b.range);
+    expect(diff?.removed.map((g) => g.item.type)).toEqual(['divider', 'row']);
+  });
+
+  it('a batch (more than MAX_MOVING) does not move', () => {
+    const many = Array.from({ length: MAX_MOVING + 1 }, (_, i) => entry(`n${i}`, 'expense', 'a', 500, '2026-12-22'));
+    const a = layoutOf(base);
+    const b = layoutOf([...base, ...many]);
+    expect(diffItems(a.layout, a.range, b.layout, b.range)).toBeNull();
+    expect(diffItems(a.layout, a.range, a.layout, a.range)).toBeNull();
+  });
+
+  it('a ghost goes back after the item it followed, and the offsets add up', () => {
+    const a = layoutOf(base);
+    const b = layoutOf(base.filter((e) => e.id !== 'e2'));
+    const diff = diffItems(a.layout, a.range, b.layout, b.range);
+    const ghosts = diff?.removed ?? [];
+    const g = withGhosts(b.layout, ghosts, () => 17);
+    expect(g.items.map((it) => it.key)).toEqual(a.layout.items.map((it) => it.key));
+    expect(g.total).toBeCloseTo(b.layout.total + 17);
+    const i = g.indexOf.get(rowKey(a.layout, 'e2')) ?? -1;
+    expect((g.offsets[i + 1] ?? 0) - (g.offsets[i] ?? 0)).toBe(17);
+    // Back in the list (an Undo while it collapses): the ghost is dropped.
+    expect(withGhosts(a.layout, ghosts, () => 17)).toBe(a.layout);
   });
 });

@@ -110,7 +110,7 @@ export function FilterMenu({
         <div
           ref={menuRef}
           id={`${id}-menu`}
-          className="fmenu glass"
+          className="fmenu glass glass-spec"
           role="menu"
           aria-label="History filter"
           onKeyDown={onKey}
