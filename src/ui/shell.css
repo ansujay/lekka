@@ -233,6 +233,12 @@ select {
   font-size: var(--fs-body);
 }
 
+@media (pointer: coarse) {
+  .sidebar__item {
+    height: 44px;
+  }
+}
+
 .sidebar__item + .sidebar__item {
   margin-top: 2px;
 }

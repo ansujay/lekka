@@ -64,7 +64,7 @@ export function csvOutcomeMessage(o: DeliverOutcome): string {
     case 'downloaded':
       return 'CSV files downloaded.';
     case 'copied':
-      return 'Sharing is not available here, so the transactions CSV was copied to the clipboard.';
+      return 'Sharing is not available here, so the transactions CSV was copied to the clipboard. Tags were not copied; open Lekka in Safari to export both files.';
     case 'cancelled':
       return 'Export cancelled.';
     case 'failed':

@@ -1,8 +1,10 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import '../../ui/controls.css';
 import type { Kind, Settings } from '../../core/types';
 import { useApp, useAppState, useNow } from '../../state/react';
 import { lastBackupText, selectBackupStatus } from '../../state/selectors';
+import { useUpdateReady } from '../../state/updateReady';
+import { nextSegment } from '../../ui/PeriodSelector';
 import { persistenceStatus, type PersistStatus } from '../../storage/persist';
 import { ChunkBoundary } from '../../ui/ChunkBoundary';
 import { LargeTitle } from '../../ui/LargeTitle';
@@ -35,14 +37,60 @@ function usePersistStatus(): PersistStatus | null {
   const [status, setStatus] = useState<PersistStatus | null>(null);
   useEffect(() => {
     let live = true;
-    void persistenceStatus().then((s) => {
-      if (live) setStatus(s);
-    });
+    // The browser may grant persistence after the first read (the request is
+    // made at boot), so read again whenever the app comes back into view.
+    const read = (): void => {
+      void persistenceStatus().then((s) => {
+        if (live) setStatus(s);
+      });
+    };
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible') read();
+    };
+    read();
+    window.addEventListener('focus', read);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       live = false;
+      window.removeEventListener('focus', read);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
   return status;
+}
+
+function ThemeControl() {
+  const app = useApp();
+  const theme = useAppState((s) => s.settings.theme);
+  const ref = useRef<HTMLDivElement>(null);
+  const index = THEMES.findIndex((t) => t.id === theme);
+  // Arrow keys move and select; only the selected radio is in the Tab order.
+  const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const next = nextSegment(e.key, index, THEMES.length);
+    const t = next < 0 ? undefined : THEMES[next];
+    if (!t) return;
+    e.preventDefault();
+    void app.updateSettings({ theme: t.id });
+    ref.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
+  };
+  return (
+    <div ref={ref} className="segmented" role="radiogroup" aria-label="Theme" onKeyDown={onKey}>
+      {THEMES.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="radio"
+          aria-checked={theme === t.id}
+          tabIndex={theme === t.id ? 0 : -1}
+          className={`segmented__item${theme === t.id ? ' is-selected' : ''}`}
+          onClick={() => void app.updateSettings({ theme: t.id })}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function CurrencyRow() {
@@ -167,10 +215,15 @@ export function SettingsScreen() {
   const app = useApp();
   const now = useNow();
   const ready = useAppState((s) => s.status === 'ready');
-  const theme = useAppState((s) => s.settings.theme);
   const submitOnTag = useAppState((s) => s.settings.submitOnTag);
   const backup = useAppState((s) => selectBackupStatus(s, now));
   const persist = usePersistStatus();
+  const updateReady = useUpdateReady();
+  const switchRef = useRef<HTMLInputElement>(null);
+  // The native `switch` attribute gives the iOS haptic for free; set it directly in case React drops it.
+  useEffect(() => {
+    switchRef.current?.setAttribute('switch', '');
+  }, []);
   const [message, setMessage] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [tags, setTags] = useState<{ kind: Kind; open: boolean } | null>(null);
@@ -267,20 +320,7 @@ export function SettingsScreen() {
 
       <h2 className="group-title">Appearance</h2>
       <div className="group group--pad">
-        <div className="segmented" role="radiogroup" aria-label="Theme">
-          {THEMES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="radio"
-              aria-checked={theme === t.id}
-              className={`segmented__item${theme === t.id ? ' is-selected' : ''}`}
-              onClick={() => void app.updateSettings({ theme: t.id })}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <ThemeControl />
       </div>
       <ul className="group">
         <CurrencyRow />
@@ -311,6 +351,7 @@ export function SettingsScreen() {
           </label>
           <input
             id={submitId}
+            ref={switchRef}
             className="switch"
             type="checkbox"
             role="switch"
@@ -327,6 +368,11 @@ export function SettingsScreen() {
           <span>Version</span>
           <span className="group__value">{__APP_VERSION__}</span>
         </li>
+        {updateReady && (
+          <li className="group__row" data-testid="update-ready">
+            <span role="status">Update ready — close and reopen Lekka</span>
+          </li>
+        )}
         <li className="group__row">
           <span>Build date</span>
           <span className="group__value">{__BUILD_DATE__}</span>

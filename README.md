@@ -3,11 +3,28 @@
 A personal expense and income tracker, built as an installable web app.
 All data stays in the browser on each device; the hosted site is static files.
 
-The project has not been built yet. [BRIEF.md](BRIEF.md) is the full
-specification and the starting point for implementation.
+## Status
 
-This repository is public. Do not commit real financial data, exports or
-backups.
+Phases 0 to 7 are built, and Phase 8 (polish) is in progress.
+
+- Transactions: keypad entry, tags, memo, repeating items, budget header.
+- History: virtualised list, filters, grouping, edit and delete.
+- Insights: period summaries, tag breakdown, charts.
+- Data: backup and restore, CSV export, internal snapshots, import from Nudget.
+- Settings: theme, currency symbol, tag editor, device diagnostics.
+- Offline-first PWA: installable, works without a connection.
+
+[BRIEF.md](BRIEF.md) is the full specification. Design and decisions are in
+`docs/`.
+
+## Privacy
+
+All data stays on the device, in the browser database (IndexedDB, named
+`lekka-db`). There is no server and no analytics. Backups are files you
+choose where to keep.
+
+This repository is public. **Never commit real financial data**, exports or
+backups; `npm run check:data` fails if CSV or backup files are tracked.
 
 ## Development
 
@@ -28,12 +45,14 @@ npm run test:e2e     # Playwright against the built site (vite preview)
 - Playwright projects: `chromium` (desktop), `chromium-mobile` (iPhone-sized
   viewport) and `Mobile Safari` (real WebKit). WebKit needs system libraries
   (`npx playwright install --with-deps webkit`, needs sudo on Linux); use
-  `--project=chromium --project=chromium-mobile` where it cannot run.
+  `--project=chromium --project=chromium-mobile` where it cannot run. CI runs
+  WebKit too, and a deploy waits for it.
 - `/lekka/diag.html` is the device checklist page (storage, IndexedDB
-  durability, share sheet, blur performance). Open it from the Home Screen icon.
+  durability, share sheet, blur performance). In the app it is under
+  Settings, About, Device diagnostics.
 - `node scripts/make-icons.mjs` regenerates the app icons in `public/icons/`.
 - The site is served from `/lekka/` and shares its origin with other GitHub
   Pages projects of the same account. **Never rename the repository.** Caches
-  are prefixed `lekka-` and the database is named `lekka`.
+  are prefixed `lekka-` and the database is named `lekka-db`.
 - Pages must be set to "GitHub Actions" as the source in the repository settings.
   The `CI` workflow deploys a push to `main` only after every check passes.
