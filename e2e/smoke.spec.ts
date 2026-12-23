@@ -17,7 +17,7 @@ test('loads on Transactions and switches tabs', async ({ page }) => {
     await expect(nav(page).getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
   }
   await nav(page).getByRole('button', { name: 'Transactions' }).click();
-  await expect(page.getByText('Quick entry arrives')).toBeVisible();
+  await expect(page.getByTestId('amount-tile')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -91,14 +91,14 @@ test('works offline after the first load', async ({ page, context }) => {
   await context.setOffline(true);
   await page.reload();
   // Data (the seeded tags) is still there: no first-run screen.
-  await expect(page.getByText('Quick entry arrives')).toBeVisible();
+  await expect(page.getByTestId('amount-tile')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Welcome to Lekka' })).toHaveCount(0);
   // A lazily loaded tab chunk also comes from the precache.
   await nav(page).getByRole('button', { name: 'Insights' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();
   // Any other navigation inside the scope falls back to the app shell.
   await page.goto('/lekka/some/deep/link?x=1');
-  await expect(page.getByText('Quick entry arrives')).toBeVisible();
+  await expect(page.getByTestId('amount-tile')).toBeVisible();
   // Only this app's caches exist, all named lekka-shell-<version>.
   const names = await page.evaluate(async () => caches.keys());
   expect(names.length).toBe(1);

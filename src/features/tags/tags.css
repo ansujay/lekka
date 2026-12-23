@@ -1,0 +1,171 @@
+/* Tags sheet. Loaded with the lazy TagsSheet chunk. */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.tags__add {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  margin-top: var(--sp-1);
+}
+
+.tags__add .btn {
+  flex: none;
+  padding: 0 var(--sp-4);
+}
+
+.tags__message {
+  min-height: 1.2em;
+  margin: var(--sp-2) var(--sp-1) 0;
+  color: var(--expense);
+  font-size: var(--fs-footnote);
+}
+
+.tags__empty {
+  margin: var(--sp-6) 0;
+  text-align: center;
+  color: var(--label-2);
+}
+
+.tags__list:focus {
+  outline: none;
+}
+
+.tag-row {
+  gap: var(--sp-1);
+  padding: 0 var(--sp-2) 0 0;
+  background: var(--surface);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.tag-row.is-dragging {
+  z-index: 1;
+  transition: none;
+  box-shadow: var(--shadow-2);
+}
+
+.tag-row__handle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  touch-action: none;
+  cursor: grab;
+  color: var(--label-3);
+}
+
+.tag-row__grip {
+  width: 16px;
+  height: 10px;
+  background: linear-gradient(currentColor 0 0) 0 0 / 100% 2px no-repeat,
+    linear-gradient(currentColor 0 0) 0 50% / 100% 2px no-repeat,
+    linear-gradient(currentColor 0 0) 0 100% / 100% 2px no-repeat;
+  border-radius: 1px;
+}
+
+.tag-row__emoji,
+.tag-row__emoji-static {
+  flex: none;
+  width: var(--hit);
+  height: var(--hit);
+  text-align: center;
+  font-size: 22px;
+  line-height: var(--hit);
+  border-radius: var(--r-sm);
+}
+
+.tag-row__emoji {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  caret-color: transparent;
+}
+
+.tag-row__emoji::placeholder {
+  opacity: 0.3;
+}
+
+.tag-row__emoji:focus {
+  background: var(--fill);
+}
+
+.tag-row__name,
+.tag-row__name-static {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--hit);
+  border: 0;
+  background: transparent;
+  color: var(--label-1);
+  font-size: var(--fs-input);
+  text-overflow: ellipsis;
+}
+
+.tag-row__name-static {
+  display: flex;
+  align-items: center;
+  color: var(--label-2);
+}
+
+.tag-row__actions {
+  display: flex;
+  flex: none;
+}
+
+.tag-action {
+  flex: none;
+  min-width: var(--hit);
+  min-height: var(--hit);
+  padding: 0 var(--sp-2);
+  color: var(--accent);
+  font-size: var(--fs-body);
+}
+
+.tag-action--destructive {
+  color: var(--expense);
+}
+
+.tags__archived {
+  margin-top: var(--sp-4);
+}
+
+.tags__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--hit);
+  padding: 0 var(--sp-2);
+  color: var(--label-2);
+  font-size: var(--fs-subhead);
+}
+
+.tags__chevron {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.tags__chevron.is-open {
+  transform: rotate(45deg);
+}
+
+.tag-row__name:focus-visible,
+.tag-row__emoji:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--r-sm);
+}

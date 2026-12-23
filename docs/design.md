@@ -36,6 +36,9 @@ One accent: **indigo**. Semantics: **vermilion** for expense and over budget,
 | `--bg` | `#F2F2F6` | `#0A0A0C` | Page background (grouped) |
 | `--surface` | `#FFFFFF` | `#1C1C1F` | Cards, list groups, keys, chips, sheets |
 | `--surface-2` | `#E9E9EE` | `#2A2A2E` | Fills inside a surface, pressed keys, emoji wells |
+| `--sheet` | `#F2F2F6` | `#1C1C1F` | Sheet and dialog body (grouped) |
+| `--sheet-group` | `#FFFFFF` | `#2A2A2E` | Groups, fields and boxes inside a sheet (`.sheet` maps `--surface` to it) |
+| `--sheet-fill` | `#E9E9EE` | `#38383D` | `--surface-2` inside a sheet |
 | `--label-1` | `#0E0E12` | `#F4F4F6` | Primary text, amounts |
 | `--label-2` | `#55555F` | `#A6A6B0` | Secondary text, memos, captions |
 | `--label-3` | `#65656F` | `#94949E` | Tertiary: placeholders, hints, dashed chip outline |
@@ -146,8 +149,8 @@ inset on that side. Between cards 12px; inside cards 16px.
 
 Radii: `--r-xs` 6 (chart bubbles, skeletons), `--r-sm` 10 (sidebar items,
 memo), `--r-md` 14 (keys, popovers, split boxes), `--r-lg` 20 (cards, grouped
-lists, dialog), `--r-xl` 24 (amount tile), `--r-sheet` 36 (sheet at half
-detent), `--r-full` (chips, buttons, tab bar, segmented control). Nested
+lists, dialog), `--r-xl` 24 (amount tile), `--r-sheet` 28 (sheet top
+corners), `--r-full` (chips, buttons, tab bar, segmented control). Nested
 shapes are concentric: inner radius = outer radius − padding.
 
 Elevation, light theme (dark relies on surface lightness; shadows are
@@ -257,6 +260,10 @@ Dimensions are CSS px (= iOS points).
   Scrolling up 8px, reaching the top, or reaching the end restores it.
   Transactions never scrolls, so its bar is always full. Scroll containers
   keep `padding-bottom: var(--tab-clear)` so nothing reflows.
+- **Badge** (`.nav-badge`, e.g. backup due on Settings): 9px `--over` dot
+  on the icon's top-right corner, ringed 2px in `--glass-solid`; absolutely
+  placed so nothing moves. In the sidebar an 8px dot after the label. The
+  tab's accessible name carries the meaning ("Settings, backup due").
 - Semantics: `<nav aria-label="Main">`, `aria-current="page"` on the active
   tab; labels stay in the accessibility tree when visually hidden.
 - Icons (inline SVG, 24×24 viewBox, `stroke="currentColor"`, width 1.75,
@@ -305,12 +312,16 @@ Dimensions are CSS px (= iOS points).
 
 Sheet:
 
-- Background `--sheet` (opaque, for readability; grouped content inside uses
-  `--bg` body with `--surface` groups), `--shadow-3`, over `--scrim`.
-- **Half detent**: height 50% of the viewport (min 360px), inset 8px from the
-  sides and bottom, all corners `--r-sheet` 36px.
-- **Full detent**: top at `--safe-t` + 10px, side and bottom insets 0, top
-  corners 16px. Content pads `--safe-b` at the bottom.
+- Background `--sheet` (opaque, grouped: light it is the page grey, dark the
+  elevated `#1C1C1F`). Inside a sheet `--surface` and `--surface-2` are
+  remapped to `--sheet-group` / `--sheet-fill`, so groups, fields and boxes
+  stand off the body in both themes. `--shadow-3`, over `--scrim`.
+- **Detents** (decided in Phase 4): the panel is laid out once at full height
+  and a detent is a translateY, so it is full width with top corners
+  `--r-sheet` 28px at both detents. Half: 50% of the viewport visible (min
+  360px). Full: top at `--safe-t` + 10px. Content pads `--safe-b` at the
+  bottom. (The earlier floating, inset half detent would need the panel to
+  change size while dragging; not worth the jank risk on iOS.)
 - **Grabber**: 36×5px, radius 3, `--label-3` at 50% opacity, centred, 6px
   from the top. The 44px strip around it is a drag handle; so is any
   downward drag that starts while the content is scrolled to the top.
@@ -377,7 +388,11 @@ comfortable one-thumb zone; the tile is a short stretch. Only the header and
 ⋯ are at the top. The spacer is the only flexible part, so another screen
 height changes only it, and nothing moves after first paint.
 
-**Header.** `--fs-subhead` 500, `--label-2`, one line, ellipsis. The figure is
+**Header.** `--fs-subhead` 500 (capped 17px), `--label-2`, one line, ellipsis.
+The figure is tabular; when it changes the whole sentence is replaced with an
+opacity fade, so its length changing is not a shift of anything else (the
+line is left aligned and nothing sits after it but the fixed ⋯). No width is
+reserved: a gap after a short figure would read as a bug. The figure is
 `--label-1` tabular, and the word "under" / "over" is in `--under` / `--over`
 ("**₹12,340** under budget this month"). Until the figure is ready, a
 skeleton of the same box (`--fill`, radius `--r-xs`, 1em × 14ch) holds the
@@ -404,7 +419,8 @@ whole tile is a button: `aria-label="Expense, ₹280. Switch to income"`.
   `--ease-in-out`; the label swaps with a 6px vertical slide. No size change.
 - **Save reset**: the moment the save is accepted, the old numeral slides up
   10px and fades (`--dur-fast`, `--ease-in`) while "₹0" rises from 8px below
-  (`--dur-base`, `--ease-spring`), and the tile label reads "✓ Saved" for
+  (`--dur-base`, `--ease-spring`, starting 70ms late so the two numerals
+  barely cross), and the tile label reads "✓ Saved" for
   900ms before returning. A key press during the animation cancels it and
   shows the new digit at once. Reduced motion: a `--dur-fade` crossfade. An
   `aria-live="polite"` region announces "Saved ₹280, Food". No toast.
@@ -560,12 +576,18 @@ control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
   (`--knob`) with a shadow; the whole row toggles it (`role="switch"`).
 - Date: native `<input type="date">` shown as a value pill (`--fill`, radius
   8, padding 6px 10px).
-- Repeat: a row opening a popover (Never, Daily, Weekly, Monthly, Quarterly,
-  Yearly) with a check on the current one.
-- Budget split (income): two boxes side by side, `--surface-2`, radius
-  `--r-md`, padding 12: "Spending Money" / "Savings", amount `--fs-title-3`
-  tabular, percentage `--fs-subhead` `--label-2`; a 1%-step slider under
-  them whose track is split `--accent` / `--income`.
+- Repeat: a native `<select>` (Never, Daily, Weekly, Monthly, Quarterly,
+  Yearly), dressed as the value pill with an up/down chevron (`.select-pill`).
+  iOS opens its own menu anchored to it, which is the system version of the
+  popover we designed, and it is the most accessible option. Decided in
+  Phase 4.
+- Budget split (income): two boxes side by side, `--surface` (the sheet
+  group colour), radius `--r-lg`, padding 12 / 16: "Spending Money" /
+  "Savings" each led by an 8px dot (`--accent` / `--income`), amount
+  `--fs-title-3` tabular, percentage `--fs-subhead` `--label-2`; under them
+  − / + round buttons around a 1%-step slider: 6px track, savings
+  `--income` from the left up to the thumb, spending `--accent` after it,
+  28px white knob with a shadow.
 - Delete is a separate group: one centred `--expense` text row.
 
 ### 8.13 Undo banner
@@ -585,8 +607,12 @@ control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
 - The content area has a 52px header row (budget sentence, ⋯ button), then
   two columns, gap 24, max total 1040px, centred, 24px padding:
   - **Entry** (left, 400px): one `--surface` card, radius `--r-lg`, padding
-    16, holding the amount tile, memo, chips (wrapping, all visible) and the
-    keypad with keys 56px tall.
+    16, holding the amount tile, memo, chips and the keypad with keys 56px
+    tall. Chips wrap at pointer size (34px tall, 12px padding, 6px gaps);
+    their area takes the card's spare height (set by the window, never by
+    the tags) and scrolls inside if they do not all fit, with an 18px fade
+    at the bottom edge so cut-off chips read as scrollable. 17 tags + Edit
+    Tags fit at 1280×800.
   - **Today** (right, flexible, min 320px): "Today" `--fs-title-3` 600 with
     today's + / − totals trailing, then a grouped list of today's entries in
     History row style, newest first. A new save slides in at the top over

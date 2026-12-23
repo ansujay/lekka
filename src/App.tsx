@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { INITIAL_TAB, TABS, type TabId } from './state/tabs';
-import { useApp, useAppState } from './state/react';
+import { useApp, useAppState, useNow } from './state/react';
+import { selectBackupStatus } from './state/selectors';
 import { applyTheme } from './state/theme';
 import { TransactionsScreen } from './features/transactions/TransactionsScreen';
 import { TabBar } from './ui/TabBar';
@@ -132,6 +133,12 @@ function Shell() {
   const [tab, setTab] = useState<TabId>(INITIAL_TAB);
   const compact = useCompactOnScroll(tab !== 'transactions', tab);
   const select = useCallback((id: TabId) => setTab(id), []);
+  // The backup prompt (BRIEF §8: after 7 days or 50 new entries). On the entry
+  // screen nothing may appear or move (§7.1), so the prompt is a dot on the
+  // Settings destination, where the reminder and "Back up now" are.
+  const now = useNow();
+  const backupDue = useAppState((s) => s.status === 'ready' && selectBackupStatus(s, now).due);
+  const badge: TabId | null = backupDue && tab !== 'settings' ? 'settings' : null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -149,13 +156,13 @@ function Shell() {
 
   return (
     <div className="app">
-      <Sidebar active={tab} onSelect={select} />
+      <Sidebar active={tab} badge={badge} onSelect={select} />
       <main className="app__main">
         <Suspense fallback={<div className="screen" aria-busy="true" />}>
           <Screen tab={tab} />
         </Suspense>
       </main>
-      <TabBar active={tab} compact={compact} onSelect={select} />
+      <TabBar active={tab} badge={badge} compact={compact} onSelect={select} />
     </div>
   );
 }

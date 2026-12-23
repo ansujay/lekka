@@ -1,0 +1,68 @@
+import { memo, useDeferredValue, useMemo } from 'react';
+import { figuresForPeriod } from '../../core/figures';
+import { formatMoney, roundRupees } from '../../core/money';
+import { periodContaining } from '../../core/periods';
+import type { LocalDate } from '../../core/types';
+import type { AppState } from '../../state/app';
+import { useAppState } from '../../state/react';
+import { selectIndex } from '../../state/selectors';
+import { MoreGlyph } from './glyphs';
+
+const identity = (s: AppState): AppState => s;
+
+/**
+ * The month's under/over figure: the same call the Insights Budget card makes
+ * in M view, so the two always agree (docs/decisions.md #5). Computed at low
+ * priority (deferred), so it never delays a key press. Until entries and
+ * series are loaded a placeholder of the same size holds its place.
+ */
+export function useMonthUnderOver(today: LocalDate): number | null {
+  const state = useAppState(identity);
+  const deferred = useDeferredValue(state);
+  const ready = deferred.status === 'ready';
+  const ix = ready ? selectIndex(deferred) : null;
+  return useMemo(() => (ix ? figuresForPeriod(ix, periodContaining('M', today)).underOver : null), [ix, today]);
+}
+
+export const BudgetHeader = memo(function BudgetHeader({
+  today,
+  symbol,
+  optionsActive,
+  onOptions,
+}: {
+  readonly today: LocalDate;
+  readonly symbol: string;
+  /** Date or repeat differ from today / Never: a dot on ⋯ says so. */
+  readonly optionsActive: boolean;
+  readonly onOptions: () => void;
+}) {
+  const value = useMonthUnderOver(today);
+  const over = value !== null && roundRupees(value) < 0;
+  // A changed figure is new text (keyed), not old text pushed aside: nothing shifts.
+  return (
+    <header className="tx-header">
+      <p className="tx-header__text" data-testid="budget-header">
+        {value === null ? (
+          <span className="skeleton" aria-label="Loading this month’s budget" role="img" />
+        ) : (
+          <span key={`${roundRupees(value)}`} className="tx-header__fill">
+            <span className="tx-header__fig">{formatMoney(Math.abs(value), symbol)}</span>{' '}
+            <span className={over ? 'tx-header__over' : 'tx-header__under'}>{over ? 'over' : 'under'}</span> budget this
+            month
+          </span>
+        )}
+      </p>
+      <button
+        type="button"
+        className="round-btn tx-header__more"
+        aria-label={optionsActive ? 'Date and repeat (changed)' : 'Date and repeat'}
+        aria-haspopup="dialog"
+        onClick={onOptions}
+        data-testid="options-button"
+      >
+        <MoreGlyph />
+        {optionsActive && <span className="round-btn__dot" aria-hidden="true" />}
+      </button>
+    </header>
+  );
+});

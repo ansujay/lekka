@@ -153,6 +153,28 @@ select {
   color: var(--label-2);
 }
 
+/* Backup-due dot (docs/design.md 8.1). Absolutely placed, so it never moves
+   the icon or label; ringed in the bar's own colour to lift it off the icon. */
+.nav-badge {
+  position: absolute;
+  top: calc(50% - 22px); /* the icon's top-right corner: icon + label are 40px, centred */
+  left: calc(50% + 6px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--over);
+  box-shadow: 0 0 0 2px var(--glass-solid);
+  pointer-events: none;
+}
+
+.nav-badge--inline {
+  position: static;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  box-shadow: none;
+}
+
 .tabbar__label {
   font-size: min(var(--fs-caption), 12px);
   font-weight: 500;
@@ -402,29 +424,59 @@ select {
   box-shadow: var(--shadow-1), 0 0 0 0.5px rgb(0 0 0 / 0.04);
 }
 
-/* ---------- Sheet stub ---------- */
+/* ---------- Sheet (phone) and dialog (wide), docs/design.md 8.4 ---------- */
 
-.sheet-scrim {
+.sheet-root {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: var(--scrim);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
 }
 
+.sheet-root[data-phase='exit'] {
+  pointer-events: none;
+}
+
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.sheet-root[data-phase='open'] .sheet-scrim {
+  opacity: 1;
+}
+
+.sheet-root[data-phase='exit'] .sheet-scrim {
+  transition: opacity var(--dur-fast) var(--ease-in);
+}
+
+/* Laid out at full height; the detent is a translateY set from script. */
 .sheet {
-  width: 100%;
-  min-height: 50dvh;
-  max-height: calc(100dvh - var(--safe-t) - var(--sp-4));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  margin: var(--sp-2);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(100dvh - var(--safe-t) - 10px);
+  display: flex;
+  flex-direction: column;
+  /* Grouped content: groups, fields and boxes inside read --surface. */
+  --surface: var(--sheet-group);
+  --surface-2: var(--sheet-fill);
   background: var(--sheet);
-  border-radius: var(--r-sheet);
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   box-shadow: var(--shadow-3);
-  padding-bottom: var(--safe-b);
+  will-change: transform;
+  outline: none;
+}
+
+.sheet__handle {
+  flex: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
 }
 
 .sheet__grabber {
@@ -451,7 +503,11 @@ select {
 }
 
 .sheet__body {
-  padding: 0 var(--sp-4) var(--sp-4);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--sp-4) calc(var(--sheet-off, 0px) + var(--safe-b) + var(--sp-4));
 }
 
 .btn-plain {
@@ -461,15 +517,38 @@ select {
 }
 
 @media (min-width: 900px) and (min-height: 500px) {
-  .sheet-scrim {
+  .sheet-root {
+    display: flex;
     align-items: center;
+    justify-content: center;
   }
 
   .sheet {
+    position: relative;
+    inset: auto;
     width: min(560px, calc(100vw - 48px));
-    min-height: 0;
+    height: auto;
     max-height: 80vh;
     border-radius: var(--r-lg);
+    opacity: 0;
+    transform: scale(0.96);
+    transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+  }
+
+  .sheet-root[data-phase='open'] .sheet {
+    opacity: 1;
+    transform: none;
+  }
+
+  .sheet-root[data-phase='exit'] .sheet {
+    opacity: 0;
+    transform: scale(0.98);
+    transition: opacity var(--dur-fast) var(--ease-in), transform var(--dur-fast) var(--ease-in);
+  }
+
+  .sheet__handle {
+    touch-action: auto;
+    cursor: default;
   }
 
   .sheet__grabber {
@@ -477,7 +556,28 @@ select {
   }
 }
 
+/* Reduced motion: both fade, nothing slides or scales. */
 @media (prefers-reduced-motion: reduce) {
+  .sheet {
+    opacity: 0;
+    transform: none;
+    transition: opacity var(--dur-fade) linear;
+  }
+
+  .sheet-root[data-phase='open'] .sheet {
+    opacity: 1;
+  }
+
+  .sheet-root[data-phase='exit'] .sheet {
+    opacity: 0;
+    transform: none;
+    transition: opacity var(--dur-fade) linear;
+  }
+
+  .sheet-scrim {
+    transition-duration: var(--dur-fade);
+  }
+
   .tabbar__pill,
   .tabbar {
     transition-duration: var(--dur-fade);
@@ -505,7 +605,7 @@ select {
 .storage-alert__card {
   width: min(480px, 100%);
   padding: var(--sp-4);
-  background: var(--sheet);
+  background: var(--surface);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-3);
   pointer-events: auto;

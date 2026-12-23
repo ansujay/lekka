@@ -8,7 +8,9 @@
   --bg: #f2f2f6;            /* grouped page background */
   --surface: #ffffff;       /* cards, grouped rows, keys, chips */
   --surface-2: #e9e9ee;     /* fills inside surfaces, pressed keys */
-  --sheet: #ffffff;
+  --sheet: #f2f2f6;          /* grouped sheet body; groups inside use --sheet-group */
+  --sheet-group: #ffffff;
+  --sheet-fill: #e9e9ee;     /* --surface-2 inside a sheet */
   --scrim: rgb(0 0 0 / 0.22);
 
   /* Colour: labels */
@@ -89,7 +91,7 @@
   --r-md: 14px;   /* keys, emoji wells */
   --r-lg: 20px;   /* cards, grouped lists */
   --r-xl: 24px;   /* amount tile */
-  --r-sheet: 36px;
+  --r-sheet: 28px;          /* sheet top corners, both detents */
   --r-full: 999px;
 
   /* Sizes */
@@ -148,6 +150,8 @@
     --surface: #1c1c1f;
     --surface-2: #2a2a2e;
     --sheet: #1c1c1f;
+    --sheet-group: #2a2a2e;
+    --sheet-fill: #38383d;
     --scrim: rgb(0 0 0 / 0.5);
     --label-1: #f4f4f6;
     --label-2: #a6a6b0;
@@ -185,6 +189,8 @@
   --surface: #1c1c1f;
   --surface-2: #2a2a2e;
   --sheet: #1c1c1f;
+  --sheet-group: #2a2a2e;
+  --sheet-fill: #38383d;
   --scrim: rgb(0 0 0 / 0.5);
   --label-1: #f4f4f6;
   --label-2: #a6a6b0;

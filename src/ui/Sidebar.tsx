@@ -1,14 +1,17 @@
 import { useRef, type KeyboardEvent } from 'react';
 import { TABS, type TabId } from '../state/tabs';
 import { TabIcon } from './icons';
+import { NavBadge, navLabel } from './TabBar';
 
 interface SidebarProps {
   readonly active: TabId;
+  /** The destination that shows a dot, if any. */
+  readonly badge?: TabId | null;
   readonly onSelect: (id: TabId) => void;
 }
 
 /** Wide-screen navigation: the same four destinations as the tab bar. */
-export function Sidebar({ active, onSelect }: SidebarProps) {
+export function Sidebar({ active, badge = null, onSelect }: SidebarProps) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>): void => {
@@ -34,10 +37,12 @@ export function Sidebar({ active, onSelect }: SidebarProps) {
             }}
             className={`sidebar__item${isActive ? ' is-active' : ''}`}
             aria-current={isActive ? 'page' : undefined}
+            aria-label={navLabel(t.label, badge === t.id)}
             onClick={() => onSelect(t.id)}
           >
             <TabIcon id={t.id} active={isActive} size={20} />
             <span>{t.label}</span>
+            {badge === t.id && <NavBadge inline />}
             <kbd className="sidebar__kbd" aria-hidden="true">
               {'\u2318'}
               {i + 1}
