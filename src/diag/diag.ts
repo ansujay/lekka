@@ -351,9 +351,19 @@ let frames = 0;
 let last = performance.now();
 let minFps = Infinity;
 let startedAt = last;
+// A hidden page pauses rAF; restart the window so the first frame back
+// (e.g. after switching apps to paste results) isn't counted as 1 fps.
+document.addEventListener('visibilitychange', () => {
+  frames = 0;
+  last = performance.now();
+  startedAt = last;
+});
 function tick(now: number): void {
   frames++;
-  if (now - last >= 1000) {
+  if (now - last > 3000) {
+    frames = 0;
+    last = now;
+  } else if (now - last >= 1000) {
     const fps = Math.round((frames * 1000) / (now - last));
     if (now - startedAt > 2000) minFps = Math.min(minFps, fps);
     report('blur fps (live / min since start)', `${fps} / ${Number.isFinite(minFps) ? minFps : 'n/a'}`);
