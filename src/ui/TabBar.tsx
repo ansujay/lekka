@@ -50,7 +50,7 @@ export function TabBar({ active, badge = null, compact, onSelect }: TabBarProps)
   }, [active]);
   return (
     <nav ref={navRef} className={`tabbar glass glass-spec${compact ? ' tabbar--compact' : ''}`} aria-label="Main">
-      <div className="tabbar__pill" style={{ transform: `translateX(${index * 100}%)` }} aria-hidden="true" />
+      <div className="tabbar__pill" style={{ ['--i' as string]: index }} aria-hidden="true" />
       {TABS.map((t) => {
         const isActive = t.id === active;
         return (

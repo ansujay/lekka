@@ -236,6 +236,27 @@ test.describe('storage and safety', () => {
     await symbol.fill('Rs');
     await symbol.press('Enter');
     await expect(page.getByRole('status').first()).toHaveText('');
+    // Reload only once the settings record holds both changes.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            new Promise<string>((resolve, reject) => {
+              const req = indexedDB.open('lekka-db');
+              req.onerror = () => reject(req.error);
+              req.onsuccess = () => {
+                const db = req.result;
+                const get = db.transaction('settings', 'readonly').objectStore('settings').get('settings');
+                get.onsuccess = () => {
+                  db.close();
+                  const v = get.result as { currencySymbol?: string; submitOnTag?: boolean } | undefined;
+                  resolve(`${v?.currencySymbol}|${v?.submitOnTag}`);
+                };
+              };
+            }),
+        ),
+      )
+      .toBe('Rs|false');
     await page.reload();
     await openSettings(page);
     await expect(page.getByRole('switch', { name: 'Submit expense when tagged' })).not.toBeChecked();
