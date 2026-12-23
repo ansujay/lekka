@@ -54,6 +54,8 @@ export interface RowItem extends ItemBase {
   readonly type: 'row';
   readonly row: EntryRow | OccurrenceRow;
   readonly sep: boolean;
+  /** Dated after today: counted in the card (§6.2, decisions #4) but not yet due. */
+  readonly upcoming: boolean;
 }
 export interface RepeatingItem extends ItemBase {
   readonly type: 'repeating';
@@ -73,6 +75,7 @@ export interface TagItem extends ItemBase {
 export interface TagRowItem extends ItemBase {
   readonly type: 'tagRow';
   readonly row: HistoryRow;
+  readonly upcoming: boolean;
 }
 /** The card's foot and the 12px gap after it. */
 export interface GapItem extends ItemBase {
@@ -125,7 +128,7 @@ export function heightClass(it: Item): HeightClass | null {
     case 'pending':
       return null;
     case 'row':
-      return it.row.memo ? 'row2' : 'row1';
+      return it.row.memo || it.upcoming ? 'row2' : 'row1';
     case 'repeating':
       return 'row1';
     case 'share':
@@ -133,7 +136,7 @@ export function heightClass(it: Item): HeightClass | null {
     case 'tag':
       return 'row2';
     case 'tagRow':
-      return it.row.memo ? 'row2' : 'row1';
+      return it.row.memo || it.upcoming ? 'row2' : 'row1';
   }
 }
 
@@ -148,8 +151,10 @@ export function pendingHeight(
 ): number {
   const n = s.rowCount;
   if (grouping === 'tag') return Math.min(n, 8) * est('row2');
+  // A day's card has no date dividers (its title is the date).
+  if (s.period.type === 'D') return n * est('row1');
   const days = Math.min(n, periodDays(s.period));
-  const dividers = Math.max(1, Math.round(days * (s.period.type === 'D' ? 1 : 0.6)));
+  const dividers = Math.max(1, Math.round(days * 0.6));
   return n * est('row1') + dividers * est('divider');
 }
 
@@ -175,14 +180,22 @@ export const pendingKey = (card: string): string => `p|${card}`;
 export const repeatingKey = (card: string): string => `rep|${card}`;
 export const tagKey = (card: string, tagId: string, kind: Kind): string => `t|${card}|${kind}|${tagId}`;
 
+/** A dated row after `today` (never a share row, which has no date). */
+function isUpcoming(row: HistoryRow, today: LocalDate | null): boolean {
+  return today !== null && row.type !== 'share' && row.date > today;
+}
+
 /**
  * The flat item list. Cards come in the order of `summaries` (newest first).
  * A card that `cardFor` has not built yet is a header plus one pending block.
+ * In D view a card is one day and its title is that date, so it gets no date
+ * divider. With `today`, rows dated after it are flagged `upcoming`.
  */
 export function flatten(
   summaries: readonly HistoryCardSummary[],
   cardFor: (s: HistoryCardSummary) => HistoryCard | undefined,
   expanded: ReadonlySet<string>,
+  today: LocalDate | null = null,
 ): Item[] {
   const out: Item[] = [];
   for (const s of summaries) {
@@ -202,10 +215,15 @@ export function flatten(
           }
         }
       }
+      const oneDay = s.period.type === 'D';
+      // After the Repeating group a day's rows need the hairline the divider would have given.
+      let any = built.repeating !== null;
       for (const day of built.days) {
-        out.push({ type: 'divider', key: `d|${card}|${day.date}`, card, last: false, date: day.date });
+        if (!oneDay) out.push({ type: 'divider', key: `d|${card}|${day.date}`, card, last: false, date: day.date });
         day.rows.forEach((row, i) => {
-          out.push({ type: 'row', key: `r|${card}|${row.key}`, card, last: false, row, sep: i > 0 });
+          const sep = oneDay ? any : i > 0;
+          any = true;
+          out.push({ type: 'row', key: `r|${card}|${row.key}`, card, last: false, row, sep, upcoming: isUpcoming(row, today) });
         });
       }
     } else {
@@ -215,7 +233,7 @@ export function flatten(
         out.push({ type: 'tag', key: tk, card, last: false, group, open, sep: i > 0 });
         if (open) {
           for (const row of group.rows) {
-            out.push({ type: 'tagRow', key: `tr|${tk}|${row.key}`, card, last: false, row });
+            out.push({ type: 'tagRow', key: `tr|${tk}|${row.key}`, card, last: false, row, upcoming: isUpcoming(row, today) });
           }
         }
       });
@@ -258,6 +276,8 @@ export class HistoryModel {
     readonly summaries: readonly HistoryCardSummary[],
     /** Builds a card; injectable for tests. */
     private readonly build: (ix: DatasetIndex, p: Period, q: HistoryQuery) => HistoryCard = historyCard,
+    /** Rows dated after it are marked "Upcoming"; null marks none. */
+    private readonly today: LocalDate | null = null,
   ) {}
 
   /** The card for a summary, if it has been built. */
@@ -299,7 +319,7 @@ export class HistoryModel {
     if (this.flat && this.flat.cardsVersion === this.cardsVersion && this.flat.expanded === expanded) {
       items = this.flat.items;
     } else {
-      items = flatten(this.summaries, (s) => this.cards.get(s.period.key), expanded);
+      items = flatten(this.summaries, (s) => this.cards.get(s.period.key), expanded, this.today);
       this.flat = { cardsVersion: this.cardsVersion, expanded, items };
     }
     const hs = new Float64Array(items.length);
@@ -471,6 +491,11 @@ export function shareLine(row: ShareRow, symbol: string): string {
   return `${formatMoney(row.seriesAmount, symbol)} ${FREQUENCY_WORD[row.frequency]}`;
 }
 
+/** Second line of a dated row: "Upcoming" for one not yet due, then the memo. */
+export function subLine(memo: string | undefined, upcoming: boolean): string {
+  return [upcoming ? 'Upcoming' : '', memo ?? ''].filter((x) => x !== '').join(' · ');
+}
+
 /** Whole-number percentage for "N% of spending". */
 export function percentText(group: HistoryTagGroup): string {
   return `${Math.round(group.percent)}% of ${group.kind === 'income' ? 'earnings' : 'spending'}`;
@@ -478,12 +503,13 @@ export function percentText(group: HistoryTagGroup): string {
 
 /** Spoken name of a row: "Food, ₹280, 14 Dec, note: lunch". */
 export function rowLabel(row: HistoryRow, name: string, symbol: string, today: LocalDate): string {
+  // "upcoming" follows the date of a row that is not yet due.
   const parts = [name];
   if (row.type !== 'entry') parts.push(`repeating ${FREQUENCY_WORD[row.frequency]}`);
   const money = formatMoney(row.amount, symbol);
   parts.push(row.kind === 'income' ? `income ${money}` : money);
   if (row.type === 'share') parts.push(`share of ${shareLine(row, symbol)}`);
-  else parts.push(shortDate(row.date, today));
+  else parts.push(row.date > today ? `${shortDate(row.date, today)}, upcoming` : shortDate(row.date, today));
   if (row.memo) parts.push(`note: ${row.memo}`);
   return parts.join(', ');
 }

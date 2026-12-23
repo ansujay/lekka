@@ -1,11 +1,13 @@
 // The entry screen (BRIEF §7.1, docs/design.md §8.5 and §8.14). Fixed layout,
 // never scrolls; every box has its size before data arrives, so nothing moves
 // after first paint. Keys act on pointerdown through the entry store.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chipTags } from '../../core/tags';
 import type { Tag } from '../../core/types';
 import type { AppState } from '../../state/app';
 import { useApp, useAppState, useClock, useNow } from '../../state/react';
+import { ChunkBoundary } from '../../ui/ChunkBoundary';
+import { lazyChunk } from '../../ui/lazyChunk';
 import { AmountTile } from './AmountTile';
 import { BudgetHeader } from './BudgetHeader';
 import { checkAction, saveDraft, type Captured } from './entry';
@@ -15,10 +17,8 @@ import { TodayList } from './TodayList';
 import { entryStore, groupRupees, mark, useEntry, useWide } from './useEntry';
 import './transactions.css';
 
-const loadOptions = () => import('./OptionsSheet');
-const loadTags = () => import('../tags/TagsSheet');
-const OptionsSheet = lazy(loadOptions);
-const TagsSheet = lazy(() => loadTags().then((m) => ({ default: m.TagsSheet })));
+const OptionsSheet = lazyChunk(() => import('./OptionsSheet'));
+const TagsSheet = lazyChunk(() => import('../tags/TagsSheet').then((m) => ({ default: m.TagsSheet })));
 
 const NO_TAGS: readonly Tag[] = [];
 const selectTags = (s: AppState): readonly Tag[] => s.dataset.tags;
@@ -69,8 +69,8 @@ export function TransactionsScreen() {
   // Fetch the sheets' code while idle, so the first ⋯ tap opens at once.
   useEffect(() => {
     const warm = (): void => {
-      void loadOptions().catch(() => undefined);
-      void loadTags().catch(() => undefined);
+      OptionsSheet.preload();
+      TagsSheet.preload();
     };
     if (typeof requestIdleCallback === 'function') {
       const id = requestIdleCallback(warm, { timeout: 4000 });
@@ -224,14 +224,14 @@ export function TransactionsScreen() {
       </p>
       <AmountAnnouncer symbol={symbol} />
       {mounted.options && (
-        <Suspense fallback={null}>
+        <ChunkBoundary variant="overlay" onDismiss={closeSheet}>
           <OptionsSheet open={sheet === 'options'} onClose={closeSheet} today={today} symbol={symbol} />
-        </Suspense>
+        </ChunkBoundary>
       )}
       {mounted.tags && (
-        <Suspense fallback={null}>
+        <ChunkBoundary variant="overlay" onDismiss={closeSheet}>
           <TagsSheet open={sheet === 'tags'} kind={mode} onClose={closeSheet} />
-        </Suspense>
+        </ChunkBoundary>
       )}
     </section>
   );

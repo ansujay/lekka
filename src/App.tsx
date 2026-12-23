@@ -1,30 +1,32 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { INITIAL_TAB, TABS, type TabId } from './state/tabs';
 import { useApp, useAppState, useNow } from './state/react';
 import { selectBackupStatus } from './state/selectors';
 import { applyTheme } from './state/theme';
 import { TransactionsScreen } from './features/transactions/TransactionsScreen';
 import { EditHost } from './features/edit/EditHost';
+import { ChunkBoundary } from './ui/ChunkBoundary';
+import { lazyChunk } from './ui/lazyChunk';
 import { TabBar } from './ui/TabBar';
 import { Sidebar } from './ui/Sidebar';
 import { useCompactOnScroll } from './ui/useCompactOnScroll';
 
-const InsightsScreen = lazy(() =>
+const InsightsScreen = lazyChunk(() =>
   import('./features/insights/InsightsScreen').then((m) => ({
     default: m.InsightsScreen,
   })),
 );
-const HistoryScreen = lazy(() =>
+const HistoryScreen = lazyChunk(() =>
   import('./features/history/HistoryScreen').then((m) => ({
     default: m.HistoryScreen,
   })),
 );
-const FirstRunScreen = lazy(() =>
+const FirstRunScreen = lazyChunk(() =>
   import('./features/first-run/FirstRunScreen').then((m) => ({
     default: m.FirstRunScreen,
   })),
 );
-const SettingsScreen = lazy(() =>
+const SettingsScreen = lazyChunk(() =>
   import('./features/settings/SettingsScreen').then((m) => ({
     default: m.SettingsScreen,
   })),
@@ -121,9 +123,9 @@ function Content() {
   if (failed) return <StorageError />;
   if (firstRun) {
     return (
-      <Suspense fallback={<div className="screen" aria-busy="true" />}>
+      <ChunkBoundary fallback={<div className="screen" aria-busy="true" />}>
         <FirstRunScreen />
-      </Suspense>
+      </ChunkBoundary>
     );
   }
   return <Shell />;
@@ -159,9 +161,10 @@ function Shell() {
     <div className="app">
       <Sidebar active={tab} badge={badge} onSelect={select} />
       <main className="app__main">
-        <Suspense fallback={<div className="screen" aria-busy="true" />}>
+        {/* Keyed by tab: a screen that failed to load does not block the others. */}
+        <ChunkBoundary key={tab} fallback={<div className="screen" aria-busy="true" />}>
           <Screen tab={tab} />
-        </Suspense>
+        </ChunkBoundary>
       </main>
       <TabBar active={tab} badge={badge} compact={compact} onSelect={select} />
       <EditHost />

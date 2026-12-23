@@ -1,7 +1,7 @@
 // Edit Transaction (BRIEF §7.5): one sheet, four variants (one-off or
 // repeating, expense or income), plus the Undo banner for deletes. Loaded on
 // first use by EditHost.
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import '../../ui/controls.css';
 import '../transactions/transactions.css';
 import './edit.css';
@@ -9,6 +9,7 @@ import { addDays, isLocalDate } from '../../core/dates';
 import { chipTags } from '../../core/tags';
 import { FREQUENCIES, type Entry, type Frequency, type Kind, type LocalDate, type Series, type Tag } from '../../core/types';
 import { useApp, useAppState, useClock } from '../../state/react';
+import { nextSegment } from '../../ui/PeriodSelector';
 import { Sheet } from '../../ui/Sheet';
 import { UpDownGlyph } from '../transactions/glyphs';
 import { groupRupees } from '../transactions/useEntry';
@@ -69,12 +70,25 @@ export default function EditLayer() {
   const [session, setSession] = useState<{ n: number; target: EditTarget | null }>({ n: 0, target: null });
   if (target !== null && target !== session.target) setSession({ n: session.n + 1, target });
   const [undo, setUndo] = useState<Undoable | null>(null);
+  const [said, setSaid] = useState('');
   const counter = useRef(0);
 
   const onUndoable = useCallback((message: string, fn: () => void) => {
     counter.current += 1;
     setUndo({ n: counter.current, message, undo: fn });
   }, []);
+
+  // Spoken through a status region that is always mounted: a live region that
+  // arrives together with its text (the banner) is often not announced. Said
+  // after the sheet has slid away, because the page is inert until then.
+  const message = undo?.message ?? null;
+  const n = undo?.n ?? 0;
+  useEffect(() => {
+    if (message === null) return;
+    const t = window.setTimeout(() => setSaid(`${message}. Undo is available for a few seconds.`), ANNOUNCE_MS);
+    return () => window.clearTimeout(t);
+  }, [message, n]);
+  const onUndone = useCallback(() => setSaid('Restored.'), []);
   // Clears only the banner that finished, never a newer one.
   const onUndoDone = useCallback((n: number) => setUndo((u) => (u?.n === n ? null : u)), []);
 
@@ -83,7 +97,19 @@ export default function EditLayer() {
       {session.target && (
         <EditSheet key={session.n} target={session.target} open={target !== null} onUndoable={onUndoable} />
       )}
-      {undo && <UndoBanner key={undo.n} n={undo.n} message={undo.message} onUndo={undo.undo} onDone={onUndoDone} />}
+      {undo && (
+        <UndoBanner
+          key={undo.n}
+          n={undo.n}
+          message={undo.message}
+          onUndo={undo.undo}
+          onUndone={onUndone}
+          onDone={onUndoDone}
+        />
+      )}
+      <p className="sr-only" role="status" data-testid="edit-status">
+        {said}
+      </p>
     </>
   );
 }
@@ -122,13 +148,19 @@ function EditSheet({
   const [showProblem, setShowProblem] = useState(false);
   const endRef = useRef<HTMLInputElement>(null);
   const focusEnd = useRef(false);
+  const tagBtnRef = useRef<HTMLButtonElement>(null);
+  const chipsRef = useRef<HTMLDivElement>(null);
 
   // A record deleted elsewhere (another tab, a restore) while open, or before
   // it opened: nothing to edit, and a save would land on a deleted record.
   const live = useAppState((s) => findRecord(target, s.dataset.entries, s.dataset.series) !== null);
+  const gone = !record || !live;
   useEffect(() => {
-    if (open && (!record || !live)) closeEdit();
-  }, [open, record, live]);
+    if (open && gone) closeEdit();
+  }, [open, gone]);
+  // A question open over the sheet goes with it: answering it would write to
+  // (or, for "From a date onward", copy a new item out of) a deleted record.
+  if (gone && confirm !== null) setConfirm(null);
 
   useEffect(() => {
     if (focusEnd.current && confirm === null) {
@@ -138,6 +170,20 @@ function EditSheet({
   }, [confirm, form]);
 
   const set = useCallback((patch: Partial<EditForm>) => setForm((f) => (f ? { ...f, ...patch } : f)), []);
+
+  // Opening the picker moves focus into it (the chosen tag, else the first),
+  // so arrow keys and Escape work at once; closing it returns to the Tag row.
+  useEffect(() => {
+    if (!picking) return;
+    const group = chipsRef.current;
+    const at = group?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ?? group?.querySelector<HTMLElement>('[role="radio"]');
+    at?.focus({ preventScroll: true });
+    at?.scrollIntoView({ block: 'nearest' });
+  }, [picking]);
+  const closePicker = useCallback(() => {
+    setPicking(false);
+    tagBtnRef.current?.focus({ preventScroll: true });
+  }, []);
 
   if (!record || !initial || !form) return null;
   const kind: Kind = kindOf(record);
@@ -187,7 +233,7 @@ function EditSheet({
       : null;
 
   const applySeries = (): void => {
-    if (record.type !== 'series') return;
+    if (record.type !== 'series' || !live) return;
     const plan = seriesPlan(record.series, initial, form, today);
     if (applyMode === 'all') {
       app.editSeries(record.series.id, { ...plan.whole, ...plan.changes });
@@ -199,6 +245,7 @@ function EditSheet({
   };
 
   const remove = (): void => {
+    if (!live) return;
     if (record.type === 'entry') {
       const id = record.entry.id;
       app.deleteEntry(id);
@@ -210,7 +257,7 @@ function EditSheet({
   };
 
   const removeSeries = (): void => {
-    if (record.type !== 'series') return;
+    if (record.type !== 'series' || !live) return;
     const id = record.series.id;
     app.deleteSeries(id);
     onUndoable('Repeating item deleted', () => void app.restoreSeries(id));
@@ -223,10 +270,36 @@ function EditSheet({
     setConfirm(null);
   };
 
-  // Tag choices: the kind's chips, plus the current tag if it is archived or deleted.
+  // Tag choices: the kind's chips, plus the record's own tag if it is archived
+  // or deleted (kept in the list whatever is picked, so the order never shifts).
   const chips = chipTags(tags, kind);
   const current = form.tagId === null ? undefined : tags.find((t) => t.id === form.tagId);
-  const choices: Tag[] = current && !chips.some((t) => t.id === current.id) ? [current, ...chips] : chips;
+  const own = initial.tagId === null ? undefined : tags.find((t) => t.id === initial.tagId);
+  const choices: Tag[] = own && !chips.some((t) => t.id === own.id) ? [own, ...chips] : chips;
+  const checkedAt = choices.findIndex((t) => t.id === form.tagId);
+
+  // Radio group keys: arrows move and select (the picker stays open), Home and
+  // End jump, Enter or Space confirms, Escape closes the picker only.
+  const onPickerKey = (e: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      // Not the sheet as well: Sheet listens for Escape on the document.
+      e.stopPropagation();
+      e.nativeEvent.stopImmediatePropagation();
+      closePicker();
+      return;
+    }
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const radios = [...(chipsRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])];
+    const at = radios.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    const next = nextSegment(e.key, at, radios.length);
+    const tag = next < 0 ? undefined : choices[next];
+    if (!tag) return;
+    e.preventDefault();
+    set({ tagId: tag.id });
+    radios[next]?.focus();
+  };
   const tagLabel = current ? current.name || 'Unknown tag' : null;
   const amountRupees = Number(form.amount || '0');
   const spend = spendingRupees(amountRupees, form.savingsPct);
@@ -254,6 +327,7 @@ function EditSheet({
             <li className="group__row edit__tag-row">
               <button
                 type="button"
+                ref={tagBtnRef}
                 className="edit__tag-btn"
                 aria-expanded={picking}
                 aria-controls={`${ids}-tags`}
@@ -281,8 +355,8 @@ function EditSheet({
             </li>
             {picking && (
               <li className="edit__picker" id={`${ids}-tags`}>
-                <div role="radiogroup" aria-label="Tag" className="edit__chips">
-                  {choices.map((t) => {
+                <div ref={chipsRef} role="radiogroup" aria-label="Tag" className="edit__chips" onKeyDown={onPickerKey}>
+                  {choices.map((t, i) => {
                     const on = t.id === form.tagId;
                     return (
                       <button
@@ -290,10 +364,11 @@ function EditSheet({
                         type="button"
                         role="radio"
                         aria-checked={on}
+                        tabIndex={on || (checkedAt < 0 && i === 0) ? 0 : -1}
                         className={`chip edit__chip${on ? ' chip--selected' : ''}`}
                         onClick={() => {
                           set({ tagId: t.id });
-                          setPicking(false);
+                          closePicker();
                         }}
                       >
                         {t.emoji && (
@@ -427,7 +502,9 @@ function EditSheet({
                   autoComplete="off"
                   enterKeyHint="done"
                   className="edit__amount-input"
-                  style={{ width: `${Math.max(2, form.amount.length) + 0.5}ch` }}
+                  // Exactly as wide as the digits (tabular, so one `ch` each) plus room
+                  // for the caret, so the currency symbol sits against the number.
+                  style={{ width: `calc(${Math.max(1, form.amount.length)}ch + 3px)` }}
                   value={form.amount}
                   aria-describedby={showProblem && problem === 'amount' ? `${ids}-problem` : undefined}
                   onChange={(e) => set({ amount: cleanAmount(e.target.value) })}
@@ -507,7 +584,8 @@ function EditSheet({
 
           {repeating && (
             <p className="edit__note">
-              Changes to the tag and memo apply to every occurrence. To stop this item, set an End Date.
+              Changes to the tag{kind === 'income' ? ', memo and budget split' : ' and memo'} apply to every occurrence. To
+              stop this item, set an End Date.
             </p>
           )}
 
@@ -654,6 +732,8 @@ function ConfirmSheet({
 // ---------------------------------------------------------------------------
 
 const UNDO_MS = 5000;
+/** After the sheet's exit (Sheet.tsx unmounts at 260 ms). */
+const ANNOUNCE_MS = 320;
 
 /**
  * Undo banner (docs/design.md §8.13): fixed glass capsule above the tab bar,
@@ -664,11 +744,14 @@ function UndoBanner({
   n,
   message,
   onUndo,
+  onUndone,
   onDone,
 }: {
   readonly n: number;
   readonly message: string;
   readonly onUndo: () => void;
+  /** The undo ran without error. */
+  readonly onUndone: () => void;
   readonly onDone: (n: number) => void;
 }) {
   const [leaving, setLeaving] = useState(false);
@@ -686,11 +769,12 @@ function UndoBanner({
     if (done.current) return;
     try {
       onUndo();
+      onUndone();
     } catch {
       // The record is gone (data replaced meanwhile): nothing to restore.
     }
     leave();
-  }, [onUndo, leave]);
+  }, [onUndo, onUndone, leave]);
 
   useEffect(() => {
     if (paused) return;
@@ -716,8 +800,8 @@ function UndoBanner({
   return (
     <div
       className={`undo glass${leaving ? ' is-leaving' : ''}`}
-      role="status"
-      aria-live="polite"
+      role="group"
+      aria-label={message}
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}

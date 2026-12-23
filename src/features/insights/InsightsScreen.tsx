@@ -1,59 +1,20 @@
 // Insights (BRIEF §7.3, docs/design.md §8.8): summary cards, highlights and one
 // card per expense tag, all for the selected period type. Every figure comes
 // from core's `insights` and `chartPoints`; this file only lays it out.
-import { useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import { useState } from 'react';
 import './insights.css';
 import { tagOf } from '../../core/index-data';
 import type { PeriodType } from '../../core/types';
 import { LargeTitle } from '../../ui/LargeTitle';
+import { PeriodSelector } from '../../ui/PeriodSelector';
 import { Highlights } from './Highlights';
 import { SummaryCard } from './SummaryCard';
 import { TagCard } from './TagCard';
 import { useInsights } from './useInsights';
-import { PERIOD_OPTIONS, thisUnit } from './wording';
+import { thisUnit } from './wording';
 
 // Kept for the session, so coming back to Insights shows the same period.
 let lastType: PeriodType = 'M';
-
-function PeriodSelector({ value, onChange }: { readonly value: PeriodType; readonly onChange: (t: PeriodType) => void }) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
-    const i = PERIOD_OPTIONS.findIndex((o) => o.type === value);
-    const size = PERIOD_OPTIONS.length;
-    let n: number;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = (i + 1) % size;
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = (i + size - 1) % size;
-    else return;
-    e.preventDefault();
-    const next = PERIOD_OPTIONS[n];
-    if (next) {
-      onChange(next.type);
-      refs.current[n]?.focus();
-    }
-  };
-  return (
-    <div className="segmented insights__periods" role="radiogroup" aria-label="Period" onKeyDown={onKeyDown}>
-      {PERIOD_OPTIONS.map((o, i) => (
-        <button
-          key={o.type}
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
-          type="button"
-          role="radio"
-          aria-checked={value === o.type}
-          aria-label={o.name}
-          tabIndex={value === o.type ? 0 : -1}
-          className={`segmented__item${value === o.type ? ' is-selected' : ''}`}
-          onClick={() => onChange(o.type)}
-        >
-          {o.short}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 export function InsightsScreen() {
   const [type, setTypeState] = useState<PeriodType>(lastType);
@@ -68,7 +29,7 @@ export function InsightsScreen() {
   return (
     <section className="screen insights" aria-busy={!data.ready}>
       <LargeTitle title="Insights" />
-      <PeriodSelector value={type} onChange={setType} />
+      <PeriodSelector value={type} onChange={setType} className="insights__periods" />
       {!data.ready ? (
         <div className="insights__skeleton skeleton" aria-hidden="true" />
       ) : (

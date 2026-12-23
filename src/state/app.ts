@@ -401,6 +401,17 @@ export function createApp(deps: AppDeps) {
     return r;
   }
 
+  /**
+   * For edits: a record deleted meanwhile (in another tab, or by a restore)
+   * must not be written to, and above all not split, which would copy a live
+   * series out of a deleted one. Undo (restore) uses `find`.
+   */
+  function findLive<T extends { readonly id: string; readonly deletedAt?: number }>(list: readonly T[], id: string): T {
+    const r = find(list, id);
+    if (r.deletedAt !== undefined) throw new RangeError(`Record ${id} was deleted`);
+    return r;
+  }
+
   // ---------- entries ----------
 
   function addEntry(input: EntryInput): Saving<Entry> {
@@ -408,7 +419,7 @@ export function createApp(deps: AppDeps) {
     return saving(e, commit({ entries: [e] }));
   }
   function editEntry(id: string, patch: Patch<Omit<EntryInput, 'kind'>>): Saving<Entry> {
-    const e = editEntryOp(find(state.dataset.entries, id), patch, clock.now());
+    const e = editEntryOp(findLive(state.dataset.entries, id), patch, clock.now());
     return saving(e, commit({ entries: [e] }));
   }
   function deleteEntry(id: string): Saving<Entry> {
@@ -427,7 +438,7 @@ export function createApp(deps: AppDeps) {
     return saving(s, commit({ series: [s] }));
   }
   function editSeries(id: string, patch: Patch<Omit<SeriesInput, 'kind'>>): Saving<Series> {
-    const s = editSeriesOp(find(state.dataset.series, id), patch, clock.now());
+    const s = editSeriesOp(findLive(state.dataset.series, id), patch, clock.now());
     return saving(s, commit({ series: [s] }));
   }
   function deleteSeries(id: string): Saving<Series> {
@@ -461,7 +472,7 @@ export function createApp(deps: AppDeps) {
     changes: { amountMinor?: Paise; frequency?: Frequency },
   ): Saving<{ ended: Series | null; created: Series | null; edited?: Series }> {
     const now = clock.now();
-    const whole = editSeriesOp(find(state.dataset.series, id), patch, now);
+    const whole = editSeriesOp(findLive(state.dataset.series, id), patch, now);
     const r = splitSeriesOp(whole, from, changes, now, ids);
     const list = [r.ended, r.created, r.edited].filter((x): x is Series => !!x);
     return saving(r, commit({ series: list }));

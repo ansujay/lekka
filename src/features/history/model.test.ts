@@ -18,6 +18,7 @@ import {
   rowLabel,
   scaledDefaults,
   shareLine,
+  subLine,
   tagKey,
   type HeightClass,
 } from './model';
@@ -249,6 +250,45 @@ describe('words', () => {
     const tagCard = historyCard(ix, periodContaining('M', d('2026-12-01')), BY_TAG);
     if (tagCard.grouping !== 'tag') throw new Error('expected a tag card');
     expect(tagCard.tags.map(percentText)).toEqual(['100% of earnings', '90% of spending', '6% of spending', '5% of spending']);
+  });
+
+  it('D view: a card is one day, so it has no date divider; rows after the first get the hairline', () => {
+    const ix = buildIndex(fixtureA());
+    const sums = historySummaries(ix, 'D', ALL, TODAY);
+    const items = flatten(sums, (x) => historyCard(ix, x.period, ALL), new Set(), TODAY);
+    expect(items.some((i) => i.type === 'divider')).toBe(false);
+    // 23 Dec: the Repeating group, then E5, separated from it.
+    const today = items.filter((i) => i.card === 'D:2026-12-23').map((i) => i.type);
+    expect(today).toEqual(['head', 'repeating', 'row', 'gap']);
+    const e5 = items.find((i) => i.type === 'row' && i.card === 'D:2026-12-23');
+    expect(e5?.type === 'row' && e5.sep).toBe(true);
+    // Other views keep their dividers.
+    const month = flatten(historySummaries(ix, 'M', ALL, TODAY), (x) => historyCard(ix, x.period, ALL), new Set(), TODAY);
+    expect(month.some((i) => i.type === 'divider')).toBe(true);
+  });
+
+  it('rows dated after today are marked upcoming (still counted in the card)', () => {
+    const ix = buildIndex(fixtureA());
+    const dec = periodContaining('M', d('2026-12-01'));
+    const one = historySummaries(ix, 'M', ALL, TODAY).filter((x) => x.period.key === dec.key);
+    const items = flatten(one, (x) => historyCard(ix, x.period, ALL), new Set(), TODAY);
+    const upcoming = items.filter((i) => i.type === 'row' && i.upcoming).map((i) => (i.type === 'row' ? i.row.key : ''));
+    expect(upcoming).toEqual(['e:E6']); // 30 Dec
+    const e6 = items.find((i) => i.type === 'row' && i.row.key === 'e:E6');
+    if (e6?.type !== 'row') throw new Error('no E6');
+    expect(rowLabel(e6.row, 'Fun', '₹', TODAY)).toBe('Fun, ₹1,200, 30 Dec, upcoming');
+    expect(subLine(undefined, true)).toBe('Upcoming');
+    expect(subLine('Rent', true)).toBe('Upcoming · Rent');
+    expect(subLine('Rent', false)).toBe('Rent');
+    // Without a today nothing is marked.
+    expect(flatten(one, (x) => historyCard(ix, x.period, ALL), new Set()).some((i) => i.type === 'row' && i.upcoming)).toBe(false);
+    // By tag, too.
+    const byTag = historySummaries(ix, 'M', BY_TAG, TODAY).filter((x) => x.period.key === dec.key);
+    const card = historyCard(ix, dec, BY_TAG);
+    if (card.grouping !== 'tag') throw new Error('expected a tag card');
+    const open = new Set(card.tags.map((g) => tagKey(dec.key, g.tagId, g.kind)));
+    const rows = flatten(byTag, () => card, open, TODAY).filter((i) => i.type === 'tagRow' && i.upcoming);
+    expect(rows).toHaveLength(1);
   });
 
   it('default heights grow with the root font size, never shrink', () => {

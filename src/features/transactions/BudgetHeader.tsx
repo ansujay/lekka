@@ -1,5 +1,6 @@
 import { memo, useDeferredValue, useMemo } from 'react';
 import { figuresForPeriod } from '../../core/figures';
+import type { DatasetIndex } from '../../core/index-data';
 import { formatMoney, roundRupees } from '../../core/money';
 import { periodContaining } from '../../core/periods';
 import type { LocalDate } from '../../core/types';
@@ -9,6 +10,11 @@ import { selectIndex } from '../../state/selectors';
 import { MoreGlyph } from './glyphs';
 
 const identity = (s: AppState): AppState => s;
+
+/** The header's figure: the current month's under/over, exactly as Insights' Budget card has it in M view. */
+export function monthUnderOver(ix: DatasetIndex, today: LocalDate): number {
+  return figuresForPeriod(ix, periodContaining('M', today)).underOver;
+}
 
 /**
  * The month's under/over figure: the same call the Insights Budget card makes
@@ -21,7 +27,7 @@ export function useMonthUnderOver(today: LocalDate): number | null {
   const deferred = useDeferredValue(state);
   const ready = deferred.status === 'ready';
   const ix = ready ? selectIndex(deferred) : null;
-  return useMemo(() => (ix ? figuresForPeriod(ix, periodContaining('M', today)).underOver : null), [ix, today]);
+  return useMemo(() => (ix ? monthUnderOver(ix, today) : null), [ix, today]);
 }
 
 export const BudgetHeader = memo(function BudgetHeader({

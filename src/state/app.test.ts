@@ -6,7 +6,9 @@ import { loadDataset } from '../storage/repo';
 import { openLekkaDb, type Dump } from '../storage/schema';
 import { listSnapshots } from '../storage/snapshots';
 import { channelHub, counterIds, freshFactory, movableClock, spyTransactions, testApp } from '../test-support/storage';
-import { backupStatus } from './selectors';
+import { figuresForPeriod } from '../core/figures';
+import { periodContaining, periodsBetween } from '../core/periods';
+import { backupStatus, selectIndex } from './selectors';
 
 const D = (s: string) => s as LocalDate;
 const DAY = 86_400_000;
@@ -156,6 +158,56 @@ describe('edits', () => {
     expect(r.created).toMatchObject({ startDate: '2026-12-01', amountMinor: 2_200_000, memo: 'Flat rent', tagId: 'seed-expense-utilities' });
     const again = await started(factory);
     expect(again.app.getState().dataset.series).toHaveLength(2);
+  });
+
+  it('editSeriesFrom keeps the history before the date intact and copies tag, memo, split and end date', async () => {
+    const t = await freshWithTags();
+    const s = await t.app.addSeries({ kind: 'income', tagId: 'seed-income-salary', amountMinor: 6_000_000, frequency: 'monthly', startDate: D('2026-01-01'), endDate: D('2027-06-30'), memo: 'Pay', savingsPct: 20 });
+    const before = selectIndex(t.app.getState());
+    const r = await t.app.editSeriesFrom(s.id, {}, D('2026-10-01'), { amountMinor: 7_000_000, frequency: 'weekly' });
+    expect(r.ended).toMatchObject({ id: s.id, startDate: '2026-01-01', endDate: '2026-09-30', amountMinor: 6_000_000, frequency: 'monthly', memo: 'Pay', savingsPct: 20 });
+    expect(r.created).toMatchObject({ kind: 'income', tagId: 'seed-income-salary', startDate: '2026-10-01', endDate: '2027-06-30', amountMinor: 7_000_000, frequency: 'weekly', memo: 'Pay', savingsPct: 20 });
+    expect(r.created?.id).not.toBe(s.id);
+    const after = selectIndex(t.app.getState());
+    // Every month before the date has exactly the figures it had.
+    for (const p of periodsBetween('M', D('2026-01-01'), D('2026-09-30'))) {
+      expect(figuresForPeriod(after, p), p.key).toEqual(figuresForPeriod(before, p));
+    }
+    // From the date on, the new values apply: weekly ₹70,000, 80% of it budget.
+    const oct = figuresForPeriod(after, periodContaining('M', D('2026-10-01')));
+    expect(oct.income).toBe(5 * 7_000_000); // Thursdays 1, 8, 15, 22, 29 Oct
+    expect(oct.budget).toBe(5 * 5_600_000);
+  });
+
+  it('"All occurrences" (a date on or before the start) edits the one series in place', async () => {
+    const t = await freshWithTags();
+    const s = await t.app.addSeries({ kind: 'expense', tagId: 'seed-expense-home', amountMinor: 2_000_000, frequency: 'monthly', startDate: D('2026-03-05') });
+    const r = await t.app.editSeriesFrom(s.id, {}, D('2026-03-05'), { amountMinor: 2_100_000 });
+    expect(r.ended).toBeNull();
+    expect(r.created).toBeNull();
+    expect(r.edited).toMatchObject({ id: s.id, amountMinor: 2_100_000, startDate: '2026-03-05' });
+    expect(t.app.getState().dataset.series).toHaveLength(1);
+  });
+
+  it('a record deleted meanwhile cannot be edited or split; Undo still restores it', async () => {
+    const t = await freshWithTags();
+    const s = await t.app.addSeries({ kind: 'expense', tagId: 'seed-expense-home', amountMinor: 2_000_000, frequency: 'monthly', startDate: D('2026-03-05') });
+    const e = await t.app.addEntry({ kind: 'expense', tagId: 'seed-expense-food', amountMinor: 28_000, date: D('2026-12-23') });
+    await t.app.deleteSeries(s.id);
+    await t.app.deleteEntry(e.id);
+    expect(() => t.app.editSeriesFrom(s.id, {}, D('2026-12-01'), { amountMinor: 2_200_000 })).toThrow(RangeError);
+    expect(() => t.app.editSeries(s.id, { amountMinor: 1 })).toThrow(RangeError);
+    expect(() => t.app.editEntry(e.id, { amountMinor: 1 })).toThrow(RangeError);
+    // Nothing was written, and above all no live copy of the deleted series exists.
+    expect(t.app.getState().dataset.series).toHaveLength(1);
+    expect(selectIndex(t.app.getState()).series).toHaveLength(0);
+    const back = await t.app.restoreSeries(s.id);
+    expect(back.deletedAt).toBeUndefined();
+    expect(back.amountMinor).toBe(2_000_000);
+    await t.app.restoreEntry(e.id);
+    const ix = selectIndex(t.app.getState());
+    expect(ix.series.map((x) => x.id)).toEqual([s.id]);
+    expect(ix.entries.map((x) => x.id)).toEqual([e.id]);
   });
 
   it('keeps an entry saved while the records were still loading', async () => {

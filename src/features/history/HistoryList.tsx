@@ -22,6 +22,7 @@ import {
   shareLine,
   shortDate,
   signedMoney,
+  subLine,
   tagFor,
   tagName,
   totalsLabel,
@@ -367,7 +368,7 @@ const ItemView = memo(function ItemView({
                 {name}
                 {r.type === 'occurrence' && <Repeat />}
               </span>
-              {r.memo && <span className="hrow__sub">{r.memo}</span>}
+              {(r.memo || item.upcoming) && <span className="hrow__sub">{subLine(r.memo, item.upcoming)}</span>}
             </span>
             <span className={`hrow__amount amount--${r.kind}`}>{signedMoney(r.kind, r.amount, symbol)}</span>
           </button>
@@ -485,7 +486,7 @@ const ItemView = memo(function ItemView({
                 {main}
                 {r.type !== 'entry' && <Repeat />}
               </span>
-              {r.memo && <span className="hrow__sub">{r.memo}</span>}
+              {(r.memo || item.upcoming) && <span className="hrow__sub">{subLine(r.memo, item.upcoming)}</span>}
             </span>
             <span className={`hrow__amount amount--${r.kind}`}>{signedMoney(r.kind, r.amount, symbol)}</span>
           </button>

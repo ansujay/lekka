@@ -157,8 +157,9 @@ test.describe('History', () => {
     await expect(list.getByText('₹20,000 monthly · Rent')).toBeVisible();
     const f = figuresForPeriod(ix, periodContaining('D', TODAY));
     await expect(cardHead(list, 'Today').locator('.hcard-head__totals')).toHaveText(totalsText(f.income, f.spending));
-    // The day's one-off sits under its date divider.
-    await expect(list.getByRole('heading', { level: 3, name: 'Wed 23 Dec' })).toBeVisible();
+    // The card's title is the date, so the day's one-off sits under it with no date divider.
+    await expect(list.getByRole('button', { name: /^Groceries, ₹920, 23 Dec, note: veggies$/ })).toBeVisible();
+    await expect(list.getByRole('heading', { level: 3 })).toHaveCount(0);
     // Keyboard: Enter on the focused group toggles it back.
     await group.focus();
     await page.keyboard.press('Enter');
@@ -368,6 +369,126 @@ test.describe('Edit Transaction', () => {
     await expect(dlg).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dlg).toBeHidden();
+  });
+
+  test('tag picker: arrow keys move and select, Escape closes the picker only, focus returns to the Tag row', async ({ page }) => {
+    await boot(page, smallBackup());
+    const list = await openHistory(page);
+    await list.getByRole('button', { name: /^Food, ₹280, 14 Dec, note: lunch$/ }).click();
+    const dlg = sheet(page);
+    const tagRow = dlg.getByRole('button', { name: /^Tag/ });
+    await tagRow.click();
+    const group = dlg.getByRole('radiogroup', { name: 'Tag' });
+    // Focus lands on the chosen tag; only it is in the Tab order.
+    await expect(group.getByRole('radio', { name: /Food/ })).toBeFocused();
+    await expect(group.locator('[role="radio"][tabindex="0"]')).toHaveCount(1);
+    await page.keyboard.press('ArrowRight');
+    await expect(group.getByRole('radio', { name: /Groceries/ })).toBeFocused();
+    await expect(group.getByRole('radio', { name: /Groceries/ })).toBeChecked();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    // Wraps to the last tag.
+    await expect(group.getByRole('radio', { name: /Miscellaneous/ })).toBeChecked();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowDown');
+    await expect(group.getByRole('radio', { name: /Groceries/ })).toBeChecked();
+    // Escape closes the picker, not the sheet, and keeps the choice.
+    await page.keyboard.press('Escape');
+    await expect(group).toBeHidden();
+    await expect(dlg).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Discard changes?' })).toBeHidden();
+    await expect(tagRow).toBeFocused();
+    await expect(tagRow).toContainText('Groceries');
+    // Enter on a chip confirms and closes the picker.
+    await page.keyboard.press('Enter');
+    await expect(group.getByRole('radio', { name: /Groceries/ })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(group).toBeHidden();
+    await expect(tagRow).toContainText('Home');
+    await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dlg).toBeHidden();
+    expect((await readDb(page)).entries.find((e) => e.id === 's-e-1')?.tagId).toBe('seed-expense-home');
+  });
+
+  test('a delete is announced through a status region that was already on the page, and so is the Undo', async ({ page }) => {
+    await boot(page, smallBackup());
+    const list = await openHistory(page);
+    await list.getByRole('button', { name: /^Food, ₹280, 14 Dec, note: lunch$/ }).click();
+    await page.keyboard.press('Escape');
+    // Present and empty before anything is deleted.
+    const status = page.getByTestId('edit-status');
+    await expect(status).toHaveText('');
+    await expect(status).toHaveAttribute('role', 'status');
+    await list.getByRole('button', { name: /^Transport, ₹150, 20 Dec$/ }).click();
+    await sheet(page).getByRole('button', { name: 'Delete Transaction' }).click();
+    await expect(status).toHaveText('Transaction deleted. Undo is available for a few seconds.');
+    await page.getByTestId('undo-banner').getByRole('button', { name: 'Undo' }).click();
+    await expect(status).toHaveText('Restored.');
+  });
+
+  test('a series deleted in another tab while "Apply change" is open: both sheets close and nothing is written', async ({ page, context }) => {
+    await boot(page, smallBackup());
+    const list = await openHistory(page);
+    await list.getByRole('button', { name: /^Home, repeating monthly, ₹20,000, 5 Dec, note: Rent$/ }).click();
+    const dlg = sheet(page);
+    await dlg.getByTestId('edit-amount').fill('22000');
+    await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+    const ask = page.getByRole('dialog', { name: 'Apply change' });
+    await expect(ask).toBeVisible();
+
+    // The same app in a second tab deletes the series.
+    const other = await context.newPage();
+    await other.clock.install({ time: NOW });
+    await other.goto('/lekka/');
+    const otherList = await openHistory(other);
+    await otherList.getByRole('button', { name: /^Home, repeating monthly, ₹20,000, 5 Dec, note: Rent$/ }).click();
+    await sheet(other).getByRole('button', { name: 'Delete Repeating Item' }).click();
+    await other.getByRole('dialog', { name: 'Delete repeating item?' }).getByRole('button', { name: 'Delete Repeating Item' }).click();
+    await expect(sheet(other)).toBeHidden();
+
+    await expect(ask).toBeHidden();
+    await expect(dlg).toBeHidden();
+    await expect(list.getByRole('button', { name: /^Home, repeating/ })).toHaveCount(0);
+    const series = (await readDb(page)).series.filter((s) => s.tagId === 'seed-expense-home');
+    expect(series).toHaveLength(1);
+    expect(series[0]).toMatchObject({ id: 's-s-rent', amountMinor: 2_000_000 });
+    expect(series[0]?.deletedAt).toBeDefined();
+    await other.close();
+  });
+
+  test('a series that starts today is edited whole, without the "Apply change" question', async ({ page }) => {
+    await boot(page, smallBackup());
+    // Move the rent's start to today, then change its amount: no occurrence lies before today.
+    const list = await openHistory(page);
+    await list.getByRole('button', { name: /^Home, repeating monthly, ₹20,000, 5 Dec, note: Rent$/ }).click();
+    const dlg = sheet(page);
+    await dlg.getByLabel('Start Date').fill(TODAY);
+    await dlg.getByTestId('edit-amount').fill('21000');
+    await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dlg).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'Apply change' })).toBeHidden();
+    const series = (await readDb(page)).series.filter((s) => s.tagId === 'seed-expense-home');
+    expect(series).toHaveLength(1);
+    expect(series[0]).toMatchObject({ id: 's-s-rent', startDate: TODAY, amountMinor: 2_100_000 });
+  });
+
+  test('an occurrence later in the current month is listed, counted and marked Upcoming', async ({ page }) => {
+    await boot(page, smallBackup());
+    const list = await openHistory(page);
+    await list.getByRole('button', { name: /^Home, repeating monthly, ₹20,000, 5 Dec, note: Rent$/ }).click();
+    const dlg = sheet(page);
+    // Move the rent to the 28th: its December occurrence is now five days away.
+    await dlg.getByLabel('Start Date').fill('2026-06-28');
+    await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dlg).toBeHidden();
+    const row = list.getByRole('button', { name: /^Home, repeating monthly, ₹20,000, 28 Dec, upcoming, note: Rent$/ });
+    await expect(row).toBeVisible();
+    await expect(row).toContainText('Upcoming · Rent');
+    const ix = buildIndex(await readDb(page));
+    const f = figuresForPeriod(ix, periodContaining('M', TODAY));
+    expect(f.spending).toBeGreaterThanOrEqual(2_000_000);
+    await expect(cardHead(list, 'December').locator('.hcard-head__totals')).toHaveText(totalsText(f.income, f.spending));
   });
 
   test('income one-off shows the Budget split; a wide Today row opens the sheet', async ({ page }, info) => {

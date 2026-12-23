@@ -2,6 +2,7 @@
 // store in the initial bundle, so any screen can open the sheet; the sheet
 // itself is a lazy chunk loaded on first use (EditHost).
 import { useSyncExternalStore } from 'react';
+import { lazyChunk } from '../../ui/lazyChunk';
 
 export type EditTarget = { readonly type: 'entry'; readonly id: string } | { readonly type: 'series'; readonly id: string };
 
@@ -37,5 +38,15 @@ export function useEditTarget(): EditTarget | null {
   return useSyncExternalStore(subscribe, getEditTarget, getEditTarget);
 }
 
-/** Loads the sheet's code ahead of the first tap (call when idle). */
-export const loadEditLayer = () => import('./EditLayer');
+/** The sheet and Undo banner, as their own chunk. */
+export const EditLayer = lazyChunk(() => import('./EditLayer'));
+
+/**
+ * Fetches the sheet's code ahead of the first tap. The screens whose rows
+ * open it (History, and Today on wide screens) call this when they mount, so
+ * the first tap opens at once and works offline even before the service
+ * worker has the chunk.
+ */
+export function preloadEdit(): void {
+  EditLayer.preload();
+}

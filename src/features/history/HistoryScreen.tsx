@@ -1,17 +1,18 @@
 // History (BRIEF §7.4): one card per period, newest first, back through all
 // data, with grouping and recurring filters (remembered in Settings), a period
 // selector and search. Loaded as its own chunk.
-import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { historySummaries, type HistoryQuery } from '../../core/history';
 import type { HistoryGrouping, HistoryView, PeriodType } from '../../core/types';
 import type { AppState } from '../../state/app';
 import { useApp, useAppState, useClock, useNow } from '../../state/react';
 import { selectIndex } from '../../state/selectors';
 import { LargeTitle } from '../../ui/LargeTitle';
+import { PeriodSelector } from '../../ui/PeriodSelector';
+import { preloadEdit } from '../edit/editTarget';
 import { FilterMenu } from './FilterMenu';
 import { HistoryList } from './HistoryList';
 import { HistoryModel } from './model';
-import { PeriodSegments } from './PeriodSegments';
 import './history.css';
 
 // The period type is kept for the session (switching tabs and back keeps it),
@@ -30,6 +31,8 @@ export function HistoryScreen() {
   const app = useApp();
   const clock = useClock();
   useNow();
+  // Every row opens Edit Transaction: have its code ready before the first tap.
+  useEffect(preloadEdit, []);
   const today = clock.today();
   const ix = useAppState(selectIx);
   const symbol = useAppState((s) => s.settings.currencySymbol);
@@ -56,7 +59,10 @@ export function HistoryScreen() {
     [grouping, view, deferredSearch],
   );
   const summaries = useMemo(() => (ix ? historySummaries(ix, type, query, today) : null), [ix, type, query, today]);
-  const model = useMemo(() => (ix && summaries ? new HistoryModel(ix, query, summaries) : null), [ix, query, summaries]);
+  const model = useMemo(
+    () => (ix && summaries ? new HistoryModel(ix, query, summaries, undefined, today) : null),
+    [ix, query, summaries, today],
+  );
 
   const onToggle = useCallback((key: string) => {
     setExpanded((prev) => {
@@ -94,7 +100,7 @@ export function HistoryScreen() {
         trailing={<FilterMenu grouping={grouping} view={view} onGrouping={onGrouping} onView={onView} />}
       />
       <div className="history__controls">
-        <PeriodSegments value={type} onChange={setType} />
+        <PeriodSelector value={type} onChange={setType} thumb />
         <label className="hsearch">
           <svg className="hsearch__glyph" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
             <circle cx="10.5" cy="10.5" r="6.5" />
