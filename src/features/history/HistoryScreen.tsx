@@ -21,6 +21,11 @@ let sessionSearch = '';
 
 const selectIx = (s: AppState) => (s.status === 'ready' ? selectIndex(s) : null);
 
+
+function toTop(): void {
+  if (window.scrollY > 0) window.scrollTo({ top: 0 });
+}
+
 export function HistoryScreen() {
   const app = useApp();
   const clock = useClock();
@@ -39,6 +44,7 @@ export function HistoryScreen() {
   const setType = useCallback((t: PeriodType) => {
     sessionType = t;
     setTypeState(t);
+    toTop();
   }, []);
   const setSearch = (q: string): void => {
     sessionSearch = q;
@@ -61,8 +67,22 @@ export function HistoryScreen() {
     });
   }, []);
 
-  const onGrouping = useCallback((g: HistoryGrouping) => void app.updateSettings({ historyGrouping: g }), [app]);
-  const onView = useCallback((v: HistoryView) => void app.updateSettings({ historyView: v }), [app]);
+  // A new period type, grouping or view is a different list: start it from the
+  // newest card rather than at whatever lies at the old scroll offset.
+  const onGrouping = useCallback(
+    (g: HistoryGrouping) => {
+      toTop();
+      void app.updateSettings({ historyGrouping: g });
+    },
+    [app],
+  );
+  const onView = useCallback(
+    (v: HistoryView) => {
+      toTop();
+      void app.updateSettings({ historyView: v });
+    },
+    [app],
+  );
 
   const searching = deferredSearch.trim() !== '';
   const stale = search !== deferredSearch;

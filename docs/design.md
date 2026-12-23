@@ -336,7 +336,15 @@ Sheet:
   §7.5) and snaps back if kept.
 - Open: slides up (`--dur-slow`, `--ease-spring-soft`), scrim fades in.
   Reduced motion: both fade.
-- Initial detent: ⋯ sheet half; Tags and Edit Transaction full.
+- Initial detent: ⋯ sheet half; Tags and Edit Transaction full. Questions
+  asked over Edit Transaction (Discard changes?, Delete repeating item?) are
+  nested sheets at half; "Apply change" (All occurrences / From a date
+  onward) opens full because its date field would not fit (decided in
+  Phase 5).
+- `Sheet` props (Phase 5): `closeLabel` (default "Close") and an optional
+  trailing `action` ({ label, onClick, disabled }) for Save. Every way of
+  closing (Close, Escape, scrim, drag) calls `onClose`; an owner with unsaved
+  changes keeps the sheet open there and asks, and a drag-dismiss snaps back.
 - `role="dialog"`, `aria-modal="true"`, labelled by its title; focus moves
   in on open, is trapped, and returns to the trigger on close; Escape
   closes.
@@ -531,6 +539,13 @@ screens chips wrap instead.
 - **Group by Tag row**: emoji well, name, "N% of spending" second line,
   total trailing, chevron; expanded entries indent 16px and show
   date · memo and amount.
+- **Virtualised** (Phase 5): each card is cut into absolutely placed slices
+  (header, divider, row, group row, foot), so card corners are drawn by the
+  first and last slice (`.hi--head`, `.hi--gap`). The page itself scrolls.
+- **Header** (Phase 5): the round filter button sits in the action row
+  (`LargeTitle` `trailing`), fixed on phone; under it the period selector and
+  a search field (`--fill`, radius `--r-sm`, 40px). A filter other than View
+  All fills the round button with `--accent`.
 
 ### 8.10 Buttons
 

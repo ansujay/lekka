@@ -93,6 +93,9 @@ describe('series', () => {
     const fresh = series('s2', 'expense', 'home', 1_000, 'monthly', '2026-12-23');
     const f = formOf({ type: 'series', series: fresh });
     expect(seriesPlan(fresh, f, { ...f, amount: '20' }, TODAY).ask).toBe(false);
+    // Moving a past start to today in the same edit: nothing before today to keep.
+    const init = formOf({ type: 'series', series: s });
+    expect(seriesPlan(s, init, { ...init, date: TODAY, amount: '20' }, TODAY).ask).toBe(false);
   });
 
   it('stopping is setting an End Date; clearing it removes the field', () => {

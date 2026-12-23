@@ -155,7 +155,11 @@ export function Sheet({
     if (phase !== 'enter') return;
     const p = panelRef.current;
     if (!p) return;
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Return focus to what opened the sheet; if focus was nowhere (a tap on a
+    // scrim leaves it on body), to the sheet beneath, if any.
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const below = stack[stack.length - 1]?.querySelector<HTMLElement>('.sheet') ?? null;
+    opener.current = active && active !== document.body ? active : below;
     const { full } = geometry();
     const start = detents.includes(initialDetent) ? initialDetent : (detents[0] ?? 'full');
     if (wide) {
@@ -180,8 +184,13 @@ export function Sheet({
       p.style.transition = EXIT;
       p.style.transform = `translateY(${p.offsetHeight}px)`;
     }
+    // Only while focus is still in a sheet (or nowhere): when two sheets close
+    // together (a question over Edit Transaction), the one beneath may already
+    // have given focus back to the screen, and the one above must not take it.
     const back = opener.current;
-    if (back?.isConnected) back.focus({ preventScroll: true });
+    const at = document.activeElement;
+    const ours = !at || at === document.body || at.closest('.sheet-root') !== null;
+    if (back?.isConnected && ours) back.focus({ preventScroll: true });
     const t = setTimeout(() => setPhase('closed'), 260);
     return () => clearTimeout(t);
   }, [phase, wide]);

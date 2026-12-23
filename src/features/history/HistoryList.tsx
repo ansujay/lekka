@@ -28,6 +28,7 @@ import {
   type Anchor,
   type HeightClass,
   type HistoryModel,
+  type Layout,
   type Item,
 } from './model';
 import { HeightCache } from './virtual';
@@ -79,6 +80,11 @@ export function HistoryList({
   // window, so focus is never lost (and returns to it when a sheet closes).
   const [keep, setKeep] = useState<string | null>(null);
 
+  // The anchor and the layout it was taken from (written in effects and
+  // scroll handlers only).
+  const anchor = useRef<Anchor | null>(null);
+  const laid = useRef<Layout | null>(null);
+
   const { layout, range } = model.window(expanded, heights, view.top, view.bottom, OVERSCAN);
 
   // The list's first paint, for the Playwright timing (diagnostics only).
@@ -103,6 +109,10 @@ export function HistoryList({
       const qTop = Math.floor(top / STEP) * STEP;
       const qBottom = Math.ceil((top + h) / STEP) * STEP;
       const locked = scrollLocked();
+      // Re-anchor to what is on screen now (against the layout on screen), so
+      // a jump of more than the overscan is not "corrected" by changes that
+      // happened above an anchor recorded before the jump.
+      if (!locked && laid.current) anchor.current = top > 0 ? anchorAt(laid.current, top) : null;
       setView((v) =>
         v.top === qTop && v.bottom === qBottom && v.locked === locked ? v : { top: qTop, bottom: qBottom, locked },
       );
@@ -169,7 +179,6 @@ export function HistoryList({
   // edit would shift the content. Keys are stable across models, so this
   // holds across edits too. While a sheet pins the body nothing is recorded,
   // and the render that follows the unlock (view.locked flips) applies it.
-  const anchor = useRef<Anchor | null>(null);
   useLayoutEffect(() => {
     const el = listRef.current;
     if (!el || scrollLocked()) return;
@@ -180,6 +189,7 @@ export function HistoryList({
     }
     const top = -el.getBoundingClientRect().top;
     anchor.current = top > 0 ? anchorAt(layout, top) : null;
+    laid.current = layout;
   });
 
   // ---- keyboard: arrows move between rows ----
@@ -205,10 +215,13 @@ export function HistoryList({
     if (key && key !== keep) setKeep(key);
   };
 
+  // In list order, so the kept row's DOM node never moves (moving a focused
+  // node blurs it) and Tab order stays the visual order.
   const indices: number[] = [];
-  for (let i = range.start; i < range.end; i++) indices.push(i);
   const keepIx = keep === null ? undefined : layout.indexOf.get(keep);
-  if (keepIx !== undefined && (keepIx < range.start || keepIx >= range.end)) indices.push(keepIx);
+  if (keepIx !== undefined && keepIx < range.start) indices.push(keepIx);
+  for (let i = range.start; i < range.end; i++) indices.push(i);
+  if (keepIx !== undefined && keepIx >= range.end) indices.push(keepIx);
 
   return (
     <div

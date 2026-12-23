@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors, nav, startFresh } from './helpers.ts';
+import { collectErrors, nav, restoreFile, startFresh, syntheticBackup } from './helpers.ts';
 
 const TABS = ['Transactions', 'Insights', 'History', 'Settings'] as const;
 
@@ -24,7 +24,9 @@ test('loads on Transactions and switches tabs', async ({ page }) => {
 test('tab bar is fixed and shrinks on scroll down (phone only)', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phone layout only');
   await page.goto('/lekka/');
-  await startFresh(page);
+  // History needs some data to scroll through.
+  await restoreFile(page, syntheticBackup(120));
+  await expect(nav(page)).toBeVisible();
   await nav(page).getByRole('button', { name: 'History' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   const bar = nav(page);

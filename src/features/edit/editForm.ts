@@ -141,7 +141,9 @@ export function seriesPlan(s: Series, initial: EditForm, f: EditForm, today: Loc
   if (amount !== s.amountMinor) changes.amountMinor = amount;
   if (f.frequency !== s.frequency) changes.frequency = f.frequency;
   const changed = changes.amountMinor !== undefined || changes.frequency !== undefined;
-  return { whole, changes, ask: changed && s.startDate < today };
+  // Ask only if, as edited, the series has occurrences before today.
+  const start = whole.startDate ?? s.startDate;
+  return { whole, changes, ask: changed && start < today };
 }
 
 /**

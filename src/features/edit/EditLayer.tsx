@@ -75,13 +75,15 @@ export default function EditLayer() {
     counter.current += 1;
     setUndo({ n: counter.current, message, undo: fn });
   }, []);
+  // Clears only the banner that finished, never a newer one.
+  const onUndoDone = useCallback((n: number) => setUndo((u) => (u?.n === n ? null : u)), []);
 
   return (
     <>
       {session.target && (
         <EditSheet key={session.n} target={session.target} open={target !== null} onUndoable={onUndoable} />
       )}
-      {undo && <UndoBanner key={undo.n} message={undo.message} onUndo={undo.undo} onDone={() => setUndo(null)} />}
+      {undo && <UndoBanner key={undo.n} n={undo.n} message={undo.message} onUndo={undo.undo} onDone={onUndoDone} />}
     </>
   );
 }
@@ -121,10 +123,12 @@ function EditSheet({
   const endRef = useRef<HTMLInputElement>(null);
   const focusEnd = useRef(false);
 
-  // A record deleted elsewhere (another tab) while opening: nothing to edit.
+  // A record deleted elsewhere (another tab, a restore) while open, or before
+  // it opened: nothing to edit, and a save would land on a deleted record.
+  const live = useAppState((s) => findRecord(target, s.dataset.entries, s.dataset.series) !== null);
   useEffect(() => {
-    if (!record) closeEdit();
-  }, [record]);
+    if (open && (!record || !live)) closeEdit();
+  }, [open, record, live]);
 
   useEffect(() => {
     if (focusEnd.current && confirm === null) {
@@ -153,7 +157,7 @@ function EditSheet({
   };
 
   const save = (): void => {
-    if (!dirty) return;
+    if (!dirty || !live) return;
     if (problem) {
       setShowProblem(true);
       if (problem === 'tag') setPicking(true);
@@ -339,9 +343,9 @@ function EditSheet({
                 className="pill-input"
                 value={form.date}
                 required
-                onChange={(e) => {
-                  if (isLocalDate(e.target.value)) set({ date: e.target.value });
-                }}
+                // Keep whatever is typed (a year goes in digit by digit, through
+                // values such as 0002-…); Save reports a date that is not valid.
+                onChange={(e) => set({ date: e.target.value })}
               />
             </li>
             {repeating && (
@@ -371,9 +375,7 @@ function EditSheet({
                       className="pill-input"
                       value={form.endDate}
                       min={isLocalDate(form.date) ? form.date : undefined}
-                      onChange={(e) => {
-                        if (e.target.value === '' || isLocalDate(e.target.value)) set({ endDate: e.target.value });
-                      }}
+                      onChange={(e) => set({ endDate: e.target.value })}
                     />
                     <button
                       type="button"
@@ -659,13 +661,15 @@ const UNDO_MS = 5000;
  * (Ctrl+Z) undoes while it shows.
  */
 function UndoBanner({
+  n,
   message,
   onUndo,
   onDone,
 }: {
+  readonly n: number;
   readonly message: string;
   readonly onUndo: () => void;
-  readonly onDone: () => void;
+  readonly onDone: (n: number) => void;
 }) {
   const [leaving, setLeaving] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -675,12 +679,16 @@ function UndoBanner({
     if (done.current) return;
     done.current = true;
     setLeaving(true);
-    window.setTimeout(onDone, 180);
-  }, [onDone]);
+    window.setTimeout(() => onDone(n), 180);
+  }, [onDone, n]);
 
   const undo = useCallback(() => {
     if (done.current) return;
-    onUndo();
+    try {
+      onUndo();
+    } catch {
+      // The record is gone (data replaced meanwhile): nothing to restore.
+    }
     leave();
   }, [onUndo, leave]);
 
@@ -693,6 +701,8 @@ function UndoBanner({
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        // Not while a sheet covers the screen (the banner is inert then).
+        if (document.getElementById('root')?.inert) return;
         const t = e.target;
         if (t instanceof Element && t.closest('input, textarea, [contenteditable="true"]')) return;
         e.preventDefault();
