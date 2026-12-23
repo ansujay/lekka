@@ -3,6 +3,7 @@ import { toLocalDate } from '../../core/dates';
 import { entry, series } from '../../core/test-support/fixtures';
 import {
   cleanAmount,
+  clampFrom,
   defaultFrom,
   entryPatch,
   formOf,
@@ -107,10 +108,21 @@ describe('series', () => {
     expect(problemOf({ ...init, endDate: '' }, 'series')).toBeNull();
   });
 
-  it('From date: defaults to today inside the series, and is checked', () => {
-    expect(defaultFrom(d('2026-06-05'), null, TODAY)).toBe('2026-12-23');
-    expect(defaultFrom(d('2026-06-05'), d('2026-09-30'), TODAY)).toBe('2026-09-30');
-    expect(defaultFrom(d('2026-12-23'), null, TODAY)).toBe('2026-12-24');
+  it('From date: defaults to the next due date inside the series, and is checked', () => {
+    // Monthly from 5 Jun: next due on or after 23 Dec is 5 Jan.
+    expect(defaultFrom(d('2026-06-05'), null, TODAY, 'monthly')).toBe('2027-01-05');
+    // An occurrence falling today is today.
+    expect(defaultFrom(d('2026-06-23'), null, TODAY, 'monthly')).toBe('2026-12-23');
+    // Month-end clamping: started 31 Aug, December's is the 31st.
+    expect(defaultFrom(d('2026-08-31'), null, TODAY, 'monthly')).toBe('2026-12-31');
+    expect(defaultFrom(d('2026-06-05'), null, TODAY, 'daily')).toBe('2026-12-23');
+    // No occurrence left before the End Date: fall back to today, held inside the series.
+    expect(defaultFrom(d('2026-06-05'), d('2026-12-31'), TODAY, 'monthly')).toBe('2026-12-23');
+    expect(defaultFrom(d('2026-06-05'), d('2026-09-30'), TODAY, 'monthly')).toBe('2026-09-30');
+    expect(defaultFrom(d('2026-12-23'), null, TODAY, 'daily')).toBe('2026-12-24');
+    expect(clampFrom(TODAY, d('2026-06-05'), null)).toBe('2026-12-23');
+    expect(clampFrom(TODAY, d('2026-12-23'), null)).toBe('2026-12-24');
+    expect(clampFrom(TODAY, d('2026-06-05'), d('2026-09-30'))).toBe('2026-09-30');
     expect(fromProblem('2026-12-23', d('2026-06-05'), null)).toBeNull();
     expect(fromProblem('2026-06-05', d('2026-06-05'), null)).toBe('beforeStart');
     expect(fromProblem('2027-01-01', d('2026-06-05'), d('2026-12-31'))).toBe('afterEnd');

@@ -221,6 +221,12 @@
   border-top: 0.5px solid var(--separator);
 }
 
+.apply__today {
+  min-height: 36px;
+  margin-left: var(--sp-3);
+  flex: none;
+}
+
 .apply__help {
   min-height: 2.7em;
   margin-top: var(--sp-2);

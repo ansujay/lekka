@@ -66,3 +66,13 @@ They are settled: do not change them without asking the owner.
     (shares, averages, projections) are carried at full precision as numbers
     of paise and rounded only for display, as the brief's "keep full
     precision" requires.
+15. **"From a date onward" defaults to the next due date** (2026-12-23).
+    When an amount or frequency change on a repeating item is applied "From
+    a date onward" in Edit Transaction, the default date is the series' next
+    due date: the first occurrence on or after today (today, if an occurrence
+    falls today), kept after the start and not after the End Date. If the
+    series has no occurrence left, it falls back to today. Today is one tap
+    away through a "Today" button next to the date. This overrides the
+    brief's "(default today)" (BRIEF §7.5) with the owner's approval. Why:
+    with today as the default, a monthly item due on the 1st and edited on
+    the 23rd is counted twice that month.
