@@ -9,14 +9,6 @@
 
 export type Durability = 'strict' | 'relaxed' | 'default';
 
-/** Wraps one request. Use only for requests whose transaction you then await. */
-export function requestResult<T>(req: IDBRequest<T>): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error('IndexedDB request failed'));
-  });
-}
-
 export interface UpgradeContext {
   readonly db: IDBDatabase;
   readonly tx: IDBTransaction;

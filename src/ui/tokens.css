@@ -198,7 +198,7 @@
     --scrim: rgb(0 0 0 / 0.5);
     --label-1: #f4f4f6;
     --label-2: #a6a6b0;
-    --label-3: #94949e;
+    --label-3: #94949e;       /* not on --sheet-fill or --fill: 3.9:1 and 4.2:1 there. Use --label-2 */
     --label-4: rgb(235 235 245 / 0.25);
     --separator: rgb(255 255 255 / 0.14);
     --separator-strong: rgb(255 255 255 / 0.26);
@@ -237,7 +237,7 @@
   --scrim: rgb(0 0 0 / 0.5);
   --label-1: #f4f4f6;
   --label-2: #a6a6b0;
-  --label-3: #94949e;
+  --label-3: #94949e;       /* not on --sheet-fill or --fill (see the dark block above) */
   --label-4: rgb(235 235 245 / 0.25);
   --separator: rgb(255 255 255 / 0.14);
   --separator-strong: rgb(255 255 255 / 0.26);
