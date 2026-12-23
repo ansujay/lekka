@@ -1,7 +1,7 @@
 # Core module contract (`src/core/`)
 
 Status: **frozen for Phase 2**, revised once at the Phase 2 gate review (see
-[Revisions](#revisions) at the end; each change is marked **R1**–**R12**; **R13** finalised the import contract in Phase 7 and **R14** is its architect review). This is the contract between the implementer
+[Revisions](#revisions) at the end; each change is marked **R1**–**R12**; **R13** finalised the import contract in Phase 7 and **R14** is its architect review; **R17** adds `nextOccurrenceOnOrAfter`). This is the contract between the implementer
 and the independent tester of the pure TypeScript core. It turns
 [BRIEF.md](../BRIEF.md) §5, §6, §7.4, §9 and §10 and
 [decisions.md](decisions.md) into exact types, signatures and numbers.
@@ -451,6 +451,12 @@ export function occurrenceDate(s: Series, n: number): LocalDate;
  */
 export function occurrencesBetween(s: Series, from: LocalDate, to: LocalDate): LocalDate[];
 export function countOccurrences(s: Series, from: LocalDate, to: LocalDate): number;
+
+/**
+ * The first occurrence on or after `date` (one falling on `date` counts), or
+ * null when the series ends before it. (R17)
+ */
+export function nextOccurrenceOnOrAfter(s: Series, date: LocalDate): LocalDate | null;
 
 /** Days in [from, to] on which the series is active, i.e. within [startDate, endDate ?? ∞]. */
 export function activeDays(s: Series, from: LocalDate, to: LocalDate): number;
@@ -2334,3 +2340,4 @@ implementer's original readings; where the two differ, this file wins.
 | R14 | §14, §16.8 | Architect review of the import core. **A repeat import is refused**: `importAdditions` returns `{ additions, alreadyPresent, priorImport, refused }`; new `priorImportCount` and `isImportId`. Entry ids use the parsed instant and paise, not the exported text. The end-date rule uses `referenceMonth` (`newestMonth` capped at the month of the new optional `today`); `detectSeries` and the review expose `referenceMonth`, `newestSeriesMonth`. New `tzCheck` / `bestMidnightOffset` warn about a wrong zone. Negative amounts are skipped as `negativeAmount` and must be shown prominently. A soft-deleted tag with a new tag's id is revived. The acceptance oracle no longer shares the parser. Rulings kept: candidates are midnight on the 1st only; `fractionalAmount`; "Untagged"; totals of imported data only; rescale from the exported monthly paise. |
 | R15 | §8, §10 | Phase 5–6 gate. `averages` is memoised inside core, per index and period type, for as long as `today` stays in the same period. `insights` and `chartPoints` keep their signatures and get the cached value, so the minute tick recomputes projections only. Results are unchanged (tested against an uncached index). |
 | R16 | §11, BRIEF §7.1/§7.4 | Phase 5–6 gate, UI rulings. **Today list** (Transactions, wide screens): a log of dated items, not the D period. It shows the one-offs dated today and each occurrence of a repeating item falling today, at the full amount and marked repeating; never shares. Its header totals add up the rows listed and so differ by design from History's "Today" card and Insights' D figures, which spread longer-interval items (§6.2). **History, D view**: a card is one day and its title is the date, so it has no date divider. **Upcoming**: a dated row after today (a future-dated one-off, or an occurrence later in the current period) is listed and counted as §6.2 and decisions #4 require, and labelled "Upcoming". **Edits** of a record that has been deleted meanwhile are refused by the store (`RangeError`), so "From a date onward" can never copy a live series out of a deleted one; Undo is unaffected. |
+| R17 | §5.1, decisions #15 | New `nextOccurrenceOnOrAfter(s, date): LocalDate \| null`: the first occurrence on or after `date` (one falling on `date` counts), with month-end clamping as `occurrenceDate`; `null` when `endDate` is before it. Edit Transaction uses it for the default "From a date onward" date. |

@@ -3,6 +3,7 @@
 // whether a series edit must ask "All occurrences" or "From a date onward".
 import { addDays, isLocalDate, maxDate, minDate } from '../../core/dates';
 import { roundRupees, rupeesToPaise } from '../../core/money';
+import { nextOccurrenceOnOrAfter } from '../../core/recurrence';
 import type { Patch, SeriesInput, EntryInput } from '../../core/ops';
 import type { Entry, Frequency, Kind, LocalDate, Paise, Series } from '../../core/types';
 
@@ -147,13 +148,23 @@ export function seriesPlan(s: Series, initial: EditForm, f: EditForm, today: Loc
 }
 
 /**
- * The default "From" date: today, kept inside the series (after its start,
- * not after its end). `start` and `end` are the form's values.
+ * The default "From" date (decisions #15): the series' next due date, the
+ * first occurrence on or after today (today itself when one falls today),
+ * kept inside the series (after its start, not after its end). When the
+ * series has no occurrence left, it falls back to today under the same
+ * limits. `start` and `end` are the form's values; `frequency` is the
+ * series' stored one.
  */
-export function defaultFrom(start: LocalDate, end: LocalDate | null, today: LocalDate): LocalDate {
-  let d = maxDate(today, addDays(start, 1));
-  if (end) d = minDate(d, end);
-  return d;
+export function defaultFrom(start: LocalDate, end: LocalDate | null, today: LocalDate, frequency: Frequency): LocalDate {
+  const probe = { startDate: start, frequency } as Series;
+  const next = nextOccurrenceOnOrAfter(end ? { ...probe, endDate: end } : probe, today);
+  return clampFrom(next ?? today, start, end);
+}
+
+/** `d` kept inside the series: after its start, not after its end. */
+export function clampFrom(d: LocalDate, start: LocalDate, end: LocalDate | null): LocalDate {
+  const lo = maxDate(d, addDays(start, 1));
+  return end ? minDate(lo, end) : lo;
 }
 
 export type FromProblem = 'beforeStart' | 'afterEnd' | 'invalid';

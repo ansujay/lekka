@@ -6,6 +6,7 @@ import {
   activeDays,
   contributionMode,
   countOccurrences,
+  nextOccurrenceOnOrAfter,
   occurrencesBetween,
   seriesContribution,
 } from './recurrence';
@@ -132,5 +133,35 @@ describe('shares §16.3', () => {
     expect(c(ended, 'M:2026-12-01')).toBeCloseTo(1341.397849, TOL);
     expect(activeDays(ended, d('2026-12-01'), d('2026-12-31'))).toBe(10);
     expect(c(mk('monthly', '2027-01-01', 100, { endDate: d('2026-12-01') }), 'D:2027-01-01')).toBe(0);
+  });
+});
+
+describe('nextOccurrenceOnOrAfter (R17)', () => {
+  const next = (s: Series, date: string): string | null => nextOccurrenceOnOrAfter(s, d(date));
+
+  it('finds the first occurrence on or after the date, including the date itself', () => {
+    const s = mk('monthly', '2026-06-05');
+    expect(next(s, '2026-12-23')).toBe('2027-01-05');
+    expect(next(s, '2026-12-05')).toBe('2026-12-05');
+    expect(next(s, '2026-12-06')).toBe('2027-01-05');
+  });
+
+  it('returns the start when the date is before it', () => {
+    expect(next(mk('weekly', '2026-06-05'), '2026-01-01')).toBe('2026-06-05');
+  });
+
+  it('clamps at month ends and steps by the frequency', () => {
+    expect(next(mk('monthly', '2026-01-31'), '2027-02-01')).toBe('2027-02-28');
+    expect(next(mk('yearly', '2028-02-29'), '2029-01-01')).toBe('2029-02-28');
+    expect(next(mk('quarterly', '2026-01-31'), '2026-12-23')).toBe('2027-01-31');
+    expect(next(mk('weekly', '2026-12-01'), '2026-12-23')).toBe('2026-12-29');
+    expect(next(mk('daily', '2026-12-01'), '2026-12-23')).toBe('2026-12-23');
+  });
+
+  it('is null when the series ends before the next occurrence', () => {
+    const s = mk('monthly', '2026-06-05', 100, { endDate: d('2026-12-31') });
+    expect(next(s, '2026-12-23')).toBeNull();
+    expect(next(s, '2026-12-05')).toBe('2026-12-05');
+    expect(next(mk('monthly', '2026-06-05', 100, { endDate: d('2026-12-04') }), '2026-12-05')).toBeNull();
   });
 });

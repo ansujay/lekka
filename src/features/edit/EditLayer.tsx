@@ -16,6 +16,7 @@ import { groupRupees } from '../transactions/useEntry';
 import { closeEdit, useEditTarget, type EditTarget } from './editTarget';
 import {
   cleanAmount,
+  clampFrom,
   defaultFrom,
   entryPatch,
   formOf,
@@ -217,7 +218,9 @@ function EditSheet({
     }
     const plan = seriesPlan(record.series, initial, form, today);
     if (plan.ask) {
-      setFrom(defaultFrom(form.date as LocalDate, form.endDate ? (form.endDate as LocalDate) : null, today));
+      setFrom(
+        defaultFrom(form.date as LocalDate, form.endDate ? (form.endDate as LocalDate) : null, today, record.series.frequency),
+      );
       setApplyMode('from');
       setConfirm('apply');
       return;
@@ -226,6 +229,13 @@ function EditSheet({
     if (Object.keys(patch).length > 0) app.editSeries(record.series.id, patch);
     finish();
   };
+
+  // The "Today" shortcut: today, held inside the series like the default.
+  const todayFrom = clampFrom(
+    today,
+    isLocalDate(form.date) ? form.date : today,
+    isLocalDate(form.endDate) ? form.endDate : null,
+  );
 
   const applyProblem =
     applyMode === 'from'
@@ -660,6 +670,11 @@ function EditSheet({
                 onChange={(e) => setFrom(e.target.value)}
                 aria-describedby={`${ids}-from-help`}
               />
+              {from !== todayFrom && (
+                <button type="button" className="btn btn--secondary apply__today" onClick={() => setFrom(todayFrom)}>
+                  Today
+                </button>
+              )}
             </div>
           )}
         </fieldset>
