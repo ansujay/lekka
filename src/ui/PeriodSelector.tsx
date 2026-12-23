@@ -7,8 +7,10 @@
 // the selected segment is marked `is-on` and a `.period-seg__thumb` slides
 // under it (the CSS for that lives with the caller, History today); without
 // it the selected segment is marked `is-selected`, the static look.
-import { useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { PERIOD_TYPES, type PeriodType } from '../core/types';
+import { reducedMotion } from './motion';
+import { SNAPPY, springTo } from './spring';
 
 export const PERIOD_SHORT: Readonly<Record<PeriodType, string>> = { D: 'D', W: 'W', '2W': '2W', M: 'M', '3M': '3M', Y: 'Y' };
 export const PERIOD_LONG: Readonly<Record<PeriodType, string>> = {
@@ -55,6 +57,61 @@ export function PeriodSelector({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const index = PERIOD_TYPES.indexOf(value);
+  const drag = useRef<{ id: number; x0: number; from: number; x: number; t: number; v: number } | null>(null);
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), []);
+
+  // I1: the thumb can be dragged along the track; on release it springs to the
+  // nearest segment, carrying the drag's speed, and that segment is chosen.
+  const thumbOf = (): HTMLElement | null => ref.current?.querySelector<HTMLElement>('.period-seg__thumb') ?? null;
+  const segWidth = (): number => (thumbOf()?.offsetWidth ?? 0);
+  const onDown = (e: PointerEvent<HTMLButtonElement>, on: boolean): void => {
+    if (!thumb || !on || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    stop.current?.();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const from = index * segWidth();
+    drag.current = { id: e.pointerId, x0: e.clientX, from, x: from, t: e.timeStamp, v: 0 };
+  };
+  const onMove = (e: PointerEvent<HTMLButtonElement>): void => {
+    const d = drag.current;
+    const th = thumbOf();
+    if (!d || d.id !== e.pointerId || !th) return;
+    const max = (PERIOD_TYPES.length - 1) * segWidth();
+    const x = Math.max(0, Math.min(max, d.from + e.clientX - d.x0));
+    if (!ref.current?.dataset['drag'] && Math.abs(x - d.from) < 4) return;
+    const dt = (e.timeStamp - d.t) / 1000;
+    if (dt > 0) d.v = (x - d.x) / dt;
+    d.x = x;
+    d.t = e.timeStamp;
+    if (ref.current) ref.current.dataset['drag'] = '';
+    th.style.transform = `translateX(${x}px)`;
+  };
+  const onUp = (e: PointerEvent<HTMLButtonElement>): void => {
+    const d = drag.current;
+    drag.current = null;
+    const group = ref.current;
+    const th = thumbOf();
+    if (!d || d.id !== e.pointerId || !group?.dataset['drag'] || !th) return;
+    delete group.dataset['drag'];
+    const w = segWidth();
+    const next = w > 0 ? Math.max(0, Math.min(PERIOD_TYPES.length - 1, Math.round((d.x + d.v * 0.08) / w))) : index;
+    const t = PERIOD_TYPES[next];
+    if (reducedMotion()) th.style.transform = '';
+    else {
+      th.style.transition = 'none';
+      stop.current = springTo(d.x, next * w, d.v, {
+        ...SNAPPY,
+        onUpdate: (x) => {
+          th.style.transform = `translateX(${x}px)`;
+        },
+        onDone: () => {
+          th.style.transform = '';
+          th.style.transition = '';
+        },
+      });
+    }
+    if (t && t !== value) onChange(t);
+  };
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -90,6 +147,10 @@ export function PeriodSelector({
             tabIndex={on ? 0 : -1}
             className={`segmented__item${thumb ? ' period-seg__item' : ''}${on ? selected : ''}`}
             onClick={() => onChange(t)}
+            onPointerDown={(e) => onDown(e, on)}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
           >
             {PERIOD_SHORT[t]}
           </button>

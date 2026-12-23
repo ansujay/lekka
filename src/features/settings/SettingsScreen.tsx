@@ -8,6 +8,8 @@ import { ChunkBoundary } from '../../ui/ChunkBoundary';
 import { LargeTitle } from '../../ui/LargeTitle';
 import { lazyChunk } from '../../ui/lazyChunk';
 import { Sheet } from '../../ui/Sheet';
+import { reducedMotion } from '../../ui/motion';
+import { applyTheme } from '../../state/theme';
 import { InstallNotice } from '../data/InstallNotice';
 import { backUpNow, backupOutcomeMessage, csvOutcomeMessage, exportCsv } from '../data/operations';
 import { RestoreButton } from '../data/RestoreButton';
@@ -163,6 +165,25 @@ function DeleteAllSheet({
   );
 }
 
+/**
+ * A1: a theme the user picks crossfades the whole page (a same-document View
+ * Transition, Safari 18+). The theme is applied inside the callback, after the
+ * old page is captured. Without the API, or under reduced motion, it switches
+ * at once. A change of the system's scheme is never animated (theme.ts).
+ */
+function crossfadeTheme(apply: () => void): void {
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  if (typeof doc.startViewTransition !== 'function' || reducedMotion() || document.visibilityState !== 'visible') {
+    apply();
+    return;
+  }
+  try {
+    doc.startViewTransition(apply);
+  } catch {
+    apply();
+  }
+}
+
 export function SettingsScreen() {
   const app = useApp();
   const now = useNow();
@@ -275,7 +296,13 @@ export function SettingsScreen() {
               role="radio"
               aria-checked={theme === t.id}
               className={`segmented__item${theme === t.id ? ' is-selected' : ''}`}
-              onClick={() => void app.updateSettings({ theme: t.id })}
+              onClick={() => {
+                if (t.id === theme) return;
+                crossfadeTheme(() => {
+                  applyTheme(t.id);
+                  void app.updateSettings({ theme: t.id });
+                });
+              }}
             >
               {t.label}
             </button>

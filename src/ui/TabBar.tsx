@@ -1,5 +1,7 @@
+import { useLayoutEffect, useRef } from 'react';
 import { TABS, type TabId } from '../state/tabs';
 import { TabIcon } from './icons';
+import { canAnimate, ms, play, reducedMotion, token } from './motion';
 
 /**
  * A dot on a destination that wants attention (a backup is due, BRIEF §8).
@@ -32,8 +34,22 @@ interface TabBarProps {
 /** Floating glass capsule. position: fixed (never sticky: iOS 26). */
 export function TabBar({ active, badge = null, compact, onSelect }: TabBarProps) {
   const index = TABS.findIndex((t) => t.id === active);
+  const navRef = useRef<HTMLElement>(null);
+  const shown = useRef(active);
+  // N1: the newly active icon pops (scale .86 → 1), never on first paint.
+  useLayoutEffect(() => {
+    if (shown.current === active) return;
+    shown.current = active;
+    const icon = navRef.current?.querySelector('.tabbar__tab.is-active svg');
+    if (icon && !reducedMotion() && canAnimate()) {
+      play(icon, [{ transform: 'scale(.86)' }, { transform: 'none' }], {
+        duration: ms('spring-snappy-dur'),
+        easing: token('spring-snappy'),
+      });
+    }
+  }, [active]);
   return (
-    <nav className={`tabbar glass${compact ? ' tabbar--compact' : ''}`} aria-label="Main">
+    <nav ref={navRef} className={`tabbar glass glass-spec${compact ? ' tabbar--compact' : ''}`} aria-label="Main">
       <div className="tabbar__pill" style={{ transform: `translateX(${index * 100}%)` }} aria-hidden="true" />
       {TABS.map((t) => {
         const isActive = t.id === active;

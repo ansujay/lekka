@@ -633,7 +633,7 @@
   color: var(--income);
   font-size: 2rem;
   font-weight: 700;
-  animation: import-pop var(--dur-slow) var(--ease-spring);
+  animation: import-pop var(--spring-pop-dur) var(--spring-pop);
 }
 
 @keyframes import-pop {
