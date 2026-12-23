@@ -556,8 +556,8 @@ control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
   `--label-3`. Separators inset 16px.
 - Inputs in rows: borderless, values right aligned, `--fs-input`. Amounts
   use `inputmode="numeric"` and tabular figures.
-- Toggle: 51×31, track `--fill` off / `--accent` on, white 27px knob with a
-  shadow; the whole row toggles it (`role="switch"`).
+- Toggle: 51×31, track `--fill` off / `--accent` on, white 27px knob
+  (`--knob`) with a shadow; the whole row toggles it (`role="switch"`).
 - Date: native `<input type="date">` shown as a value pill (`--fill`, radius
   8, padding 6px 10px).
 - Repeat: a row opening a popover (Never, Daily, Weekly, Monthly, Quarterly,

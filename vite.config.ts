@@ -8,10 +8,12 @@ const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, 'package.json')
 // Shown in Settings so a device can tell which release it is running.
 const sha = process.env['GITHUB_SHA']?.slice(0, 7);
 const appVersion = sha ? `${pkg.version} (${sha})` : pkg.version;
+// Build date for Settings → About (UTC calendar date of the build).
+const buildDate = new Date().toISOString().slice(0, 10);
 
 export default defineConfig({
   base: '/lekka/',
-  define: { __APP_VERSION__: JSON.stringify(appVersion) },
+  define: { __APP_VERSION__: JSON.stringify(appVersion), __BUILD_DATE__: JSON.stringify(buildDate) },
   plugins: [react(), devCsp(), lekkaServiceWorker()],
   build: {
     target: 'es2022',

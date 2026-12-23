@@ -1,0 +1,347 @@
+/* Buttons, rows, switches and the first-run screen (docs/design.md 8.10, 8.12).
+   Loaded with the Settings and first-run chunks, not at boot. */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--hit);
+  padding: 0 var(--sp-5);
+  border-radius: var(--r-full);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  transition: transform var(--dur-press) var(--ease-out), filter var(--dur-press) var(--ease-out);
+}
+
+.btn--large {
+  min-height: 50px;
+  width: 100%;
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn--secondary {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.btn--destructive {
+  background: var(--expense-tint);
+  color: var(--expense);
+}
+
+.btn:active:not(:disabled) {
+  filter: brightness(0.94);
+  transform: scale(0.98);
+}
+
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* A whole grouped-list row that is one button. */
+.group__row--action {
+  padding: 0;
+}
+
+.row-action {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 48px;
+  padding: var(--sp-2) var(--sp-4);
+  text-align: left;
+  color: var(--accent);
+  font-size: var(--fs-body);
+}
+
+.row-action:active:not(:disabled) {
+  background: var(--fill);
+}
+
+.row-action:disabled,
+.row-action[aria-disabled='true'] {
+  color: var(--label-3);
+  cursor: default;
+}
+
+.row-action--destructive {
+  justify-content: center;
+  color: var(--expense);
+}
+
+.row-action__value {
+  color: var(--label-2);
+  font-size: var(--fs-subhead);
+}
+
+.row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2) 0;
+  min-width: 0;
+}
+
+.row-text__sub {
+  color: var(--label-2);
+  font-size: var(--fs-subhead);
+}
+
+.group-footer {
+  margin: 6px var(--sp-4) 0;
+  color: var(--label-2);
+  font-size: var(--fs-footnote);
+  line-height: var(--lh-body);
+}
+
+.status-line {
+  min-height: calc(var(--fs-subhead) * 1.35);
+  margin: var(--sp-2) var(--sp-4) 0;
+  color: var(--label-2);
+  font-size: var(--fs-subhead);
+}
+
+.callout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0;
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--accent-tint);
+  color: var(--label-1);
+}
+
+.callout p {
+  margin: 0;
+}
+
+/* Toggle (8.12): 51x31, the whole row is its label. */
+.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  position: relative;
+  width: 51px;
+  height: 31px;
+  margin: 0;
+  border-radius: var(--r-full);
+  background: var(--fill);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-in-out);
+}
+
+.switch::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: var(--knob);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.18), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+  transition: transform var(--dur-base) var(--ease-spring-soft);
+}
+
+.switch:checked {
+  background: var(--accent);
+}
+
+.switch:checked::before {
+  transform: translateX(20px);
+}
+
+.toggle-row {
+  cursor: pointer;
+}
+
+.inline-input {
+  width: 4.5em;
+  min-height: var(--hit);
+  border: 0;
+  background: transparent;
+  color: var(--label-2);
+  text-align: right;
+  font-size: var(--fs-input);
+}
+
+.text-input {
+  width: 100%;
+  min-height: var(--hit);
+  padding: 0 var(--sp-3);
+  border: 0.5px solid var(--separator-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--label-1);
+}
+
+.field-label {
+  display: block;
+  margin: var(--sp-4) 0 6px;
+  color: var(--label-2);
+  font-size: var(--fs-footnote);
+}
+
+.sheet-text {
+  margin: 0 0 var(--sp-3);
+  color: var(--label-1);
+  line-height: var(--lh-body);
+}
+
+.sheet-text--secondary {
+  color: var(--label-2);
+  font-size: var(--fs-subhead);
+}
+
+.sheet-error {
+  margin: var(--sp-3) 0 0;
+  color: var(--expense);
+  font-size: var(--fs-subhead);
+}
+
+.sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-top: var(--sp-5);
+}
+
+/* Radio choices inside a grouped list (Merge / Replace everything). */
+.choice-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  cursor: pointer;
+}
+
+.choice-row input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+fieldset.group {
+  border: 0;
+  min-inline-size: 0;
+}
+
+/* ---------- First run ---------- */
+
+.first-run {
+  min-height: 100dvh;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: calc(var(--safe-t) + var(--sp-10)) calc(var(--gutter) + var(--safe-r)) calc(var(--safe-b) + var(--sp-6))
+    calc(var(--gutter) + var(--safe-l));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.first-run h1 {
+  margin: 0;
+  font-size: var(--fs-large-title);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+}
+
+.first-run__lead {
+  margin: 0 0 var(--sp-3);
+  color: var(--label-2);
+  line-height: var(--lh-body);
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 64px;
+  padding: var(--sp-3) var(--sp-5);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  text-align: left;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+.choice:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.choice:disabled {
+  cursor: default;
+}
+
+.choice__title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.choice__text {
+  color: var(--label-2);
+  font-size: var(--fs-subhead);
+}
+
+.choice--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.choice--primary .choice__text {
+  color: var(--on-accent);
+}
+
+.choice:disabled .choice__title {
+  color: var(--label-2);
+}
+
+.notice {
+  margin-top: var(--sp-5);
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  line-height: var(--lh-body);
+}
+
+.notice h2 {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.notice p,
+.notice ul {
+  margin: 0 0 var(--sp-2);
+  color: var(--label-2);
+  font-size: var(--fs-subhead);
+}
+
+.notice ul {
+  padding-left: var(--sp-5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .choice,
+  .switch,
+  .switch::before {
+    transition-duration: var(--dur-fade);
+  }
+}

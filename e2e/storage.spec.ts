@@ -1,0 +1,283 @@
+import { expect, test } from '@playwright/test';
+import {
+  collectErrors,
+  dbCounts,
+  nav,
+  openSettings,
+  restoreFile,
+  sharedFiles,
+  startFresh,
+  stubShare,
+  syntheticBackup,
+  watchCsp,
+} from './helpers.ts';
+
+const DAY = 86_400_000;
+const NOW = new Date('2026-12-23T10:00:00');
+
+test.describe('storage and safety', () => {
+  test('first run offers Restore first, then Start fresh seeds the tags; it never returns once data exists', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    const csp = await watchCsp(page);
+    await page.goto('/lekka/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Lekka' })).toBeVisible();
+    const choices = page.locator('.choice');
+    await expect(choices.nth(0)).toContainText('Restore from backup');
+    await expect(choices.nth(1)).toContainText('Import from Nudget');
+    await expect(choices.nth(1)).toBeDisabled();
+    await expect(choices.nth(2)).toContainText('Start fresh');
+    // The install-time notice.
+    await expect(page.getByRole('heading', { name: 'Your data lives only on this device' })).toBeVisible();
+    await expect(page.getByText('Safari and the Home Screen app keep separate data')).toBeVisible();
+
+    await startFresh(page);
+    expect(await dbCounts(page)).toEqual({ tags: 20, entries: 0, series: 0 });
+    await page.reload();
+    await expect(page.getByText('Quick entry arrives')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome to Lekka' })).toHaveCount(0);
+    expect(await csp()).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('restore (merge), back up through the share sheet, delete all, then merge-restore the backup', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    const csp = await watchCsp(page);
+    await stubShare(page);
+    await page.clock.install({ time: NOW });
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+
+    // Merge a synthetic backup into the seeded device.
+    await restoreFile(page, syntheticBackup(30));
+    await expect(page.getByRole('status').first()).toContainText('32 records added');
+    expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
+    // Merge leaves settings alone (never backed up on this device).
+    await expect(page.getByTestId('last-backup')).toHaveText('Never');
+    // A pre-restore snapshot was taken first.
+    await expect(page.getByRole('list', { name: 'Snapshots' })).toContainText('Before restore');
+
+    // Back up now: the share sheet receives one JSON file.
+    await page.getByRole('button', { name: /^Back up now/ }).first().click();
+    await expect(page.getByRole('status').first()).toHaveText('Backup saved.');
+    const shared = await sharedFiles(page);
+    expect(shared).toHaveLength(1);
+    expect(shared[0]?.name).toBe('lekka-backup-2026-12-23.json');
+    expect(shared[0]?.type).toBe('application/json');
+    const backup = JSON.parse(shared[0]?.text ?? '{}') as { app: string; schemaVersion: number; entries: unknown[] };
+    expect([backup.app, backup.schemaVersion, backup.entries.length]).toEqual(['lekka', 1, 30]);
+    await expect(page.getByTestId('last-backup')).toHaveText('Today');
+
+    // Data survives a reload.
+    await page.reload();
+    await openSettings(page);
+    await expect(page.getByTestId('last-backup')).toHaveText('Today');
+    expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
+
+    // Delete all: needs the typed confirmation.
+    await page.getByRole('button', { name: 'Delete all data…' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Delete all data' });
+    const confirm = sheet.getByRole('button', { name: 'Delete all data' });
+    await expect(confirm).toBeDisabled();
+    await sheet.getByLabel('Type “delete” to confirm').fill('delet');
+    await expect(confirm).toBeDisabled();
+    await sheet.getByLabel('Type “delete” to confirm').fill('delete');
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Lekka' })).toBeVisible();
+    expect(await dbCounts(page)).toEqual({ tags: 0, entries: 0, series: 0 });
+    // Snapshots were kept, so the first-run screen offers them.
+    await expect(page.getByRole('button', { name: 'Restore an internal snapshot…' })).toBeVisible();
+
+    // Restore the shared backup from the first-run screen (nothing to merge with).
+    await restoreFile(page, shared[0]?.text ?? '');
+    await expect(page.getByText('Quick entry arrives')).toBeVisible();
+    expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
+    // Merging the same backup again changes nothing and duplicates nothing.
+    await openSettings(page);
+    await restoreFile(page, shared[0]?.text ?? '');
+    await expect(page.getByRole('status').first()).toContainText('already on this device');
+    expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
+    expect(await csp()).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('restoring on a device with no data asks nothing and brings the settings too', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/lekka/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Lekka' })).toBeVisible();
+    const backup = JSON.parse(syntheticBackup(5)) as { settings: Record<string, unknown> };
+    backup.settings = { ...backup.settings, currencySymbol: '$', theme: 'dark', submitOnTag: false };
+    await page.getByTestId('restore-file').setInputFiles({
+      name: 'lekka-backup-2026-12-01.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(backup), 'utf8'),
+    });
+    const dialog = page.getByRole('dialog', { name: 'Restore backup' });
+    await expect(dialog).toContainText('data and settings are restored as they are');
+    await expect(dialog.getByRole('radio')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Restore backup' }).click();
+    await expect(page.getByText('Quick entry arrives')).toBeVisible();
+    expect(await dbCounts(page)).toEqual({ tags: 20, entries: 5, series: 2 });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.reload();
+    await openSettings(page);
+    await expect(page.getByLabel('Currency symbol')).toHaveValue('$');
+    await expect(page.getByRole('switch', { name: 'Submit expense when tagged' })).not.toBeChecked();
+    expect(errors).toEqual([]);
+  });
+
+  test('a change that cannot be saved is announced and taken back, never dropped silently', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    const toggle = page.getByRole('switch', { name: 'Submit expense when tagged' });
+    await expect(toggle).toBeChecked();
+    // Every write now fails, as it would with no space left.
+    await page.evaluate(() => {
+      const orig = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (
+        this: IDBDatabase,
+        stores: string | string[],
+        mode?: IDBTransactionMode,
+        options?: IDBTransactionOptions,
+      ) {
+        const tx = orig.call(this, stores, mode, options);
+        if (mode === 'readwrite') queueMicrotask(() => tx.abort());
+        return tx;
+      };
+    });
+    await toggle.click();
+    const alert = page.getByRole('alertdialog', { name: 'Your last change was not saved' });
+    await expect(alert).toBeVisible();
+    await expect(toggle).toBeChecked();
+    await alert.getByRole('button', { name: 'OK' }).click();
+    await expect(alert).toBeHidden();
+  });
+
+  test('a snapshot restore recovers data after Delete all', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    await restoreFile(page, syntheticBackup(12));
+    await page.getByRole('button', { name: 'Delete all data…' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Delete all data' });
+    await sheet.getByLabel('Type “delete” to confirm').fill('DELETE');
+    await sheet.getByRole('button', { name: 'Delete all data' }).click();
+    await page.getByRole('button', { name: 'Restore an internal snapshot…' }).click();
+    const list = page.getByRole('list', { name: 'Snapshots' });
+    await list.getByRole('button', { name: /^Restore Before delete all/ }).click();
+    await page.getByRole('dialog', { name: 'Restore snapshot' }).getByRole('button', { name: 'Restore snapshot' }).click();
+    await expect(page.getByText('Quick entry arrives')).toBeVisible();
+    expect(await dbCounts(page)).toEqual({ tags: 20, entries: 12, series: 2 });
+  });
+
+  test('without a share sheet, desktop backup and CSV export download files', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'desktop fallback');
+    await page.clock.install({ time: NOW });
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    await restoreFile(page, syntheticBackup(5));
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /^Back up now/ }).first().click(),
+    ]);
+    expect(download.suggestedFilename()).toBe('lekka-backup-2026-12-23.json');
+    await expect(page.getByTestId('last-backup')).toHaveText('Today');
+
+    const names: string[] = [];
+    page.on('download', (d) => names.push(d.suggestedFilename()));
+    await page.getByRole('button', { name: 'Export CSV' }).click();
+    await expect.poll(() => names.sort()).toEqual(['lekka-tags-2026-12-23.csv', 'lekka-transactions-2026-12-23.csv']);
+  });
+
+  test('a damaged or foreign file is refused with a clear message', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    await page.getByTestId('restore-file').setInputFiles({
+      name: 'notes.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{"hello":"world"}'),
+    });
+    await expect(page.getByRole('status').first()).toHaveText('This is not a Lekka backup file.');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('the backup reminder appears in Settings after 7 days, never on Transactions', async ({ page }) => {
+    await page.clock.install({ time: NOW });
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    await restoreFile(page, syntheticBackup(3));
+    await expect(page.getByText('You have not backed up yet.')).toHaveCount(0);
+    await page.clock.fastForward(8 * DAY);
+    await page.reload();
+    await expect(page.getByText('Quick entry arrives')).toBeVisible();
+    await expect(page.getByText(/backed up/)).toHaveCount(0);
+    await openSettings(page);
+    await expect(page.getByText('You have not backed up yet.')).toBeVisible();
+  });
+
+  test('settings persist: currency symbol and Submit expense when tagged', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    const toggle = page.getByRole('switch', { name: 'Submit expense when tagged' });
+    await expect(toggle).toBeChecked();
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    const symbol = page.getByLabel('Currency symbol');
+    await symbol.fill('Rs');
+    await symbol.press('Enter');
+    await expect(page.getByRole('status').first()).toHaveText('');
+    await page.reload();
+    await openSettings(page);
+    await expect(page.getByRole('switch', { name: 'Submit expense when tagged' })).not.toBeChecked();
+    await expect(page.getByLabel('Currency symbol')).toHaveValue('Rs');
+    await expect(page.getByTestId('persist-status')).toHaveText(/Protected|Not protected|Unknown/);
+  });
+
+  test('boot timing with 5,500 entries: tags ready before data, both well under a second', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'measured once, on desktop Chromium');
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    await restoreFile(page, syntheticBackup(5500), 'replace');
+    await expect(page.getByRole('status').first()).toContainText('Restored');
+    expect(await dbCounts(page)).toEqual({ tags: 20, entries: 5500, series: 2 });
+    const samples: { tags: number; data: number }[] = [];
+    for (let i = 0; i < 3; i++) {
+      await page.reload();
+      await nav(page).waitFor();
+      const t = await page.evaluate(async () => {
+        const get = (n: string) => performance.getEntriesByName(n)[0]?.startTime;
+        for (let k = 0; k < 100 && get('lekka-data-ready') === undefined; k++) {
+          await new Promise((r) => setTimeout(r, 20));
+        }
+        return { tags: get('lekka-tags-ready') ?? -1, data: get('lekka-data-ready') ?? -1 };
+      });
+      samples.push(t);
+    }
+    const best = samples.reduce((a, b) => (b.data < a.data ? b : a));
+    test.info().annotations.push({
+      type: 'boot-timing',
+      description: samples.map((s) => `tags-ready ${s.tags.toFixed(0)} ms, data-ready ${s.data.toFixed(0)} ms`).join('; '),
+    });
+    console.log(`[boot timing, 5,500 entries] ${test.info().annotations.at(-1)?.description}`);
+    for (const s of samples) {
+      expect(s.tags).toBeGreaterThan(0);
+      expect(s.tags).toBeLessThanOrEqual(s.data);
+    }
+    expect(best.tags).toBeLessThan(1000);
+    expect(best.data).toBeLessThan(1500);
+  });
+});

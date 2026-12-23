@@ -44,6 +44,10 @@ They are settled: do not change them without asking the owner.
       deterministic.
     - Settings are per device: Merge leaves them alone, and only Replace
       restores them.
+    - A restore into a device with no data at all (the first-run screen, or
+      after Delete all) has nothing to merge with, so it is carried out as a
+      Replace and brings the backup's settings too. The device keeps its own
+      device id. No Merge/Replace choice is shown there.
 11. **Start fresh** seeds these tags, in this order, with emoji from the
     common-names table.
     - Expense: Food, Groceries, Home, Travel, Transport, Gift, Education,
