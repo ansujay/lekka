@@ -53,6 +53,26 @@ function line(from: { x: number; y: number }, to: { x: number; y: number }, step
   }));
 }
 
+/**
+ * Applies the app's own `display-mode: standalone` rules, as if it ran from
+ * the Home Screen (no browser lets a test emulate that media feature).
+ */
+async function asInstalled(page: Page): Promise<void> {
+  const applied = await page.evaluate(() => {
+    let n = 0;
+    for (const sheet of document.styleSheets) {
+      for (const rule of sheet.cssRules) {
+        if (rule instanceof CSSMediaRule && /display-mode:\s*standalone/.test(rule.media.mediaText)) {
+          rule.media.mediaText = 'all';
+          n++;
+        }
+      }
+    }
+    return n;
+  });
+  expect(applied).toBeGreaterThan(0);
+}
+
 /** Taps Back without moving focus (as a tap on iOS, which does not blur the field being typed in). */
 async function backNoBlur(page: Page): Promise<void> {
   await page.evaluate(() => document.querySelector<HTMLElement>('.subpage-bar__back')?.click());
@@ -106,7 +126,7 @@ test.describe('Settings rows', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    for (const name of ['Expense Tags', 'Income Tags', 'Device Diagnostics']) {
+    for (const name of ['Expense Tags', 'Income Tags', 'About Lekka', 'Device Diagnostics']) {
       const row = page.getByRole('button', { name, exact: true });
       await expect(row).toHaveClass(/row-action--nav/);
       await expect(row.locator('.row-action__chev')).toHaveCount(1);
@@ -261,6 +281,40 @@ test.describe('pushed pages', () => {
     await expect(sub.getByRole('status')).toContainText('Salary moved to position 3 of 4');
     await expect(sub).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test('About Lekka explains the app; the Home Screen tips show only in a browser tab', async ({ page }) => {
+    const errors = collectErrors(page);
+    const csp = await watchCsp(page);
+    await page.goto('/lekka/');
+    await expect(page.getByTestId('install-tip')).toBeVisible();
+    await startFresh(page);
+    await openSettings(page);
+    await page.getByRole('button', { name: 'About Lekka', exact: true }).click();
+    const sub = page.getByRole('region', { name: 'About Lekka' });
+    await expect(sub.getByRole('heading', { level: 1, name: 'About Lekka' })).toBeFocused();
+    for (const name of ['Getting Started', 'How the Numbers Work', 'Your Data']) {
+      await expect(sub.getByRole('heading', { level: 2, name })).toBeVisible();
+    }
+    // The icon really loaded.
+    expect(await sub.locator('img').evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBeGreaterThan(0);
+    const install = sub.getByRole('heading', { name: 'Add It to Your Home Screen' });
+    await expect(install).toBeVisible();
+    await asInstalled(page);
+    await expect(install).toBeHidden();
+    await expect(sub.getByRole('heading', { name: 'Back Up Now and Then' })).toBeVisible();
+    await sub.getByRole('button', { name: 'Back to Settings' }).click();
+    await expect(page.getByRole('button', { name: 'About Lekka', exact: true })).toBeFocused();
+    expect(await csp()).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('the welcome screen’s Home Screen tip is gone once installed', async ({ page }) => {
+    await page.goto('/lekka/');
+    await expect(page.getByTestId('install-tip')).toBeVisible();
+    await asInstalled(page);
+    await expect(page.getByTestId('install-tip')).toBeHidden();
+    await expect(page.getByRole('button', { name: /^Start Fresh / })).toBeVisible();
   });
 
   test('Device Diagnostics shows the checks in the app, within the CSP', async ({ page }) => {

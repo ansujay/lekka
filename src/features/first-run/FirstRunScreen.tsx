@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import '../../ui/controls.css';
+import './first-run.css';
 import { useApp, useAppState } from '../../state/react';
 import { Sheet } from '../../ui/Sheet';
 import { InstallNotice } from '../data/InstallNotice';
@@ -48,6 +49,10 @@ export function FirstRunScreen() {
     <main className="first-run" aria-labelledby="first-run-title">
       <h1 id="first-run-title">Welcome to Lekka</h1>
       <p className="first-run__lead">There is no data on this device yet. How would you like to start?</p>
+      <p className="first-run__install" data-testid="install-tip">
+        <strong>On iPhone, add Lekka to your Home Screen first.</strong> In Safari, tap Share, then Add to Home Screen,
+        and start from there. What you enter in Safari doesn’t carry over.
+      </p>
       <RestoreButton className="choice choice--primary" onDone={setMessage}>
         <span className="choice__title">Restore from Backup…</span>
         <span className="choice__text">Choose a lekka-backup file from Files or iCloud Drive.</span>
