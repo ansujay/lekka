@@ -211,6 +211,24 @@ function Shell() {
     setMove({ tab, dir: to > from ? 1 : -1 });
   }
   useEffect(() => onTabRequest((id) => go(id, false)), [go]);
+  // The other tabs' code, fetched once the launch is over (the data is in and
+  // the page is idle), so the first tap on a tab shows it at once. Without
+  // this React shows the blank fallback and keeps it up for 300 ms.
+  const ready = useAppState((s) => s.status === 'ready');
+  useEffect(() => {
+    if (!ready) return;
+    const warm = (): void => {
+      InsightsScreen.preload();
+      HistoryScreen.preload();
+      SettingsScreen.preload();
+    };
+    if (typeof requestIdleCallback === 'function') {
+      const id = requestIdleCallback(warm, { timeout: 4000 });
+      return () => cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(warm, 500);
+    return () => window.clearTimeout(id);
+  }, [ready]);
   // The backup prompt (BRIEF §8: after 7 days or 50 new entries). On the entry
   // screen nothing may appear or move (§7.1), so the prompt is a dot on the
   // Settings destination, where the reminder and "Back up now" are.

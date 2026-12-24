@@ -9,10 +9,18 @@ import { NOW, smallBackup, TZ } from './history-fixture.ts';
 test.use({ serviceWorkers: 'block', timezoneId: TZ });
 
 test('a screen whose code fails to load shows a retry, the rest of the app keeps working, and the retry loads it', async ({ page }) => {
+  // From the start: the tabs' code is preloaded once the launch is over, and
+  // that preload fails quietly.
+  let failing = true;
+  let attempts = 0;
+  await page.route(/\/assets\/InsightsScreen-[^/]+\.js$/, (route) => {
+    attempts++;
+    return failing ? route.abort('internetdisconnected') : route.continue();
+  });
   await page.goto('/lekka/');
   await startFresh(page);
-  let failing = true;
-  await page.route(/\/assets\/InsightsScreen-[^/]+\.js$/, (route) => (failing ? route.abort('internetdisconnected') : route.continue()));
+  await expect.poll(() => attempts).toBeGreaterThan(0);
+  await expect(page.getByTestId('chunk-error')).toHaveCount(0);
 
   await nav(page).getByRole('button', { name: 'Insights' }).click();
   const problem = page.getByTestId('chunk-error');
