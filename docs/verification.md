@@ -427,3 +427,16 @@ installed to the Home Screen (standalone). Current Safari is 26.x.
     expected).
 12. Show `crypto.randomUUID` and the `structuredClone` availability. The data
     layer depends on both.
+
+### Pushed pages in Settings (decisions #21; by hand, on the iPhone)
+
+13. Edge swipe back on Expense Tags, from the installed app: it follows the
+    finger, pops past a third, springs back short of it, and scrolling up
+    and down from the edge still scrolls.
+14. The same with the keyboard up (a tag name being edited): the swipe pops,
+    the new name is kept, and nothing jumps vertically as the keyboard goes.
+15. Open `/lekka/diag.html` (so the app has session history), come back with
+    "‹ Back to Lekka", push a page and swipe back: does iOS's own back swipe
+    compete with Lekka's? Note which one wins.
+16. In a Safari tab (not installed): the same swipe; note whether Safari
+    navigates back instead.

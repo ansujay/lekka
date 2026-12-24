@@ -932,8 +932,13 @@ The iOS navigation-stack pattern, inside the Settings tab
   35%).
 - **State**: which page is pushed lives in memory (`src/state/subpage.ts`)
   for the session, like every tab's place (§8.1).
-- Semantics: the page is a `region` labelled by its `h1`; the root under it
-  is `inert` and `visibility: hidden`.
+- Semantics: the page is a `region` labelled by its `h1`. The root is
+  `inert` whenever a page is up or moving (push, page, swipe), and
+  `visibility: hidden` once the page has settled over it; during a pop it
+  is live again. The page is `inert` while it pops.
+- Edits are kept: popping (any way) first blurs a field being edited on the
+  page, so a tag name being typed is committed; a tag row that goes away
+  with a name still in draft (a tab switch) commits it too.
 
 ## 9. Accessibility checklist
 

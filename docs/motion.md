@@ -322,8 +322,17 @@ risk, and a priority:
 - Technique: touch events on the page layer (`touchmove` non-passive, as
   the sheet's content drag); the layer is `touch-action: pan-y`, so a
   sideways move stays cancelable. Velocity from the last 100ms of samples.
-- Risk: on iOS the system has no edge-swipe of its own in a Home Screen web
-  app; confirm on a device that nothing competes with it.
+- Risk: iOS can have a system back swipe of its own from the same edge: in
+  a Safari tab, and in a Home Screen web app once it has session history
+  (for example after opening `diag.html` and coming back). Then the system's
+  swipe may take the gesture, or both may act. Unverified; see the device
+  checks in verification.md (pushed pages).
+- Robustness: only the finger that started the swipe moves the page
+  (`Touch.identifier`; a second finger changes nothing), its end is heard on
+  the document (the touched node may be gone), and a pop asked for during
+  the swipe (the Settings tab) takes over from where the layers are. A name
+  being edited is blurred (so committed) before the layers freeze, which
+  also lets the keyboard go first.
 
 ### 3.3 Sheets, banners, popovers
 
