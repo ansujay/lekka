@@ -3,7 +3,7 @@
 // a dismissing tap outside a menu does nothing else, and the keyboard room
 // in sheets is zero with no keyboard. Real touches go through CDP (Chromium).
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
-import { collectErrors, nav, openSettings, restoreFile, startFresh } from './helpers.ts';
+import { collectErrors, nav, openSettings, openTagsSheet, restoreFile, startFresh } from './helpers.ts';
 import { historyBackup, NOW, TZ } from './history-fixture.ts';
 
 test.use({ timezoneId: TZ });
@@ -64,8 +64,7 @@ test.describe('sheet drags yield to controls that own the drag (touch)', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    await page.getByRole('button', { name: /^Income Tags/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'Income Tags' });
+    const sheet = await openTagsSheet(page, 'Income');
     await expect(sheet).toBeVisible();
     const before = await atRest(sheet);
     const handle = sheet.getByRole('slider', { name: 'Reorder Salary' });
@@ -109,8 +108,7 @@ test.describe('sheet drags yield to controls that own the drag (touch)', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    await page.getByRole('button', { name: /^Income Tags/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'Income Tags' });
+    const sheet = await openTagsSheet(page, 'Income');
     const before = await atRest(sheet);
     const body = sheet.locator('.sheet__body');
     const box = await body.boundingBox();
@@ -129,8 +127,7 @@ test.describe('sheet drags from the content still work (touch)', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    await page.getByRole('button', { name: /^Income Tags/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'Income Tags' });
+    const sheet = await openTagsSheet(page, 'Income');
     await atRest(sheet);
     const box = await sheet.locator('.sheet__body').boundingBox();
     if (!box) throw new Error('no body');
@@ -254,8 +251,7 @@ test.describe('keyboard room in sheets', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    await page.getByRole('button', { name: /^Expense Tags/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'Expense Tags' });
+    const sheet = await openTagsSheet(page, 'Expense');
     await expect(sheet).toBeVisible();
     const before = await atRest(sheet);
     const kb = () => page.locator('.sheet-root').evaluate((el) => getComputedStyle(el).getPropertyValue('--kb').trim());

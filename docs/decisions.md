@@ -123,3 +123,28 @@ They are settled: do not change them without asking the owner.
 20. **Tab bar labels always show** (2026-12-24). The tab bar no longer
     shrinks to icons when a screen is scrolled down; the owner preferred the
     labels visible at all times.
+21. **A chevron means a push: Settings pushes real pages** (2026-12-24).
+    The owner found the Settings rows inconsistent ("a bit jarring"): every
+    row with a › did something different. Expense Tags and Income Tags
+    opened a sheet, Import from Nudget a full-screen flow with Cancel,
+    Device Diagnostics left the app for `diag.html` (with no way back in the
+    installed app), and Restore from Backup opened a file picker. On iOS a
+    chevron promises a pushed page with "‹ Back" and an edge swipe, so the
+    owner approved making that true and dropping the chevron everywhere
+    else:
+    - Expense Tags, Income Tags and Device Diagnostics are pages pushed
+      inside the Settings tab, with "‹ Settings", an edge swipe back,
+      Escape, and a re-tap of the Settings tab to pop (design.md §8.16,
+      motion.md N6, N7). The tag editor is shared with the Tags sheet,
+      which Edit Tags on Transactions still opens (a modal task from the
+      entry screen). The diagnostics run in the app; `diag.html` stays as
+      a standalone fallback for when the app cannot start.
+    - Restore from Backup… and Import from Nudget… are action rows (accent
+      text, no chevron), ending in "…" because a further choice follows.
+      The import keeps its full-screen modal flow with Cancel: a multi-step
+      task that can be abandoned is modal in the HIG, not a push. The
+      import's Time Zone row (it opens a sheet) loses its chevron too and
+      shows its value in accent. The welcome screen's choices take the same
+      wording.
+    Why: one meaning per affordance is what makes the app feel native; the
+    pushed pages also give Diagnostics a way back and keep Settings' place.

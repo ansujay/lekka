@@ -1,4 +1,4 @@
-import { expect, type ConsoleMessage, type Page } from '@playwright/test';
+import { expect, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
 import { serializeBackup } from '../src/core/backup.ts';
 import { seedTags } from '../src/core/tags.ts';
 import { defaultSettings, type Entry, type LocalDate, type Series } from '../src/core/types.ts';
@@ -39,6 +39,34 @@ export async function startFresh(page: Page): Promise<void> {
 export async function openSettings(page: Page): Promise<void> {
   await nav(page).getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+}
+
+/**
+ * Opens the Tags sheet for `kind` from Edit Tags on Transactions (the sheet's
+ * only trigger; Settings pushes a page instead), flipping the entry mode first
+ * if needed.
+ */
+export async function openTagsSheet(page: Page, kind: 'Expense' | 'Income'): Promise<Locator> {
+  await nav(page).getByRole('button', { name: 'Transactions' }).click();
+  const tile = page.getByTestId('amount-tile');
+  const mode = kind.toLowerCase();
+  if ((await tile.getAttribute('data-mode')) !== mode) await tile.click();
+  await expect(tile).toHaveAttribute('data-mode', mode);
+  await page.getByRole('button', { name: 'Edit Tags' }).click();
+  const dialog = page.getByRole('dialog', { name: `${kind} Tags` });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** Pushes the Expense Tags or Income Tags page from Settings. Returns the page. */
+export async function openTagsPage(page: Page, kind: 'Expense' | 'Income'): Promise<Locator> {
+  await openSettings(page);
+  await page.getByRole('button', { name: `${kind} Tags` }).click();
+  const sub = page.getByRole('region', { name: `${kind} Tags` });
+  await expect(sub.getByRole('heading', { level: 1, name: `${kind} Tags` })).toBeFocused();
+  // Arrived: the page is no longer a moving layer.
+  await expect(page.locator('.stack__page')).not.toHaveClass(/is-frozen/);
+  return sub;
 }
 
 /** Counts of records in lekka-db, read directly. */

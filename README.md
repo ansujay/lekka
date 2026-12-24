@@ -47,9 +47,10 @@ npm run test:e2e     # Playwright against the built site (vite preview)
   (`npx playwright install --with-deps webkit`, needs sudo on Linux); use
   `--project=chromium --project=chromium-mobile` where it cannot run. CI runs
   WebKit too, and a deploy waits for it.
-- `/lekka/diag.html` is the device checklist page (storage, IndexedDB
-  durability, share sheet, blur performance). In the app it is under
-  Settings, About, Device Diagnostics.
+- The device checklist (storage, IndexedDB durability, share sheet, blur
+  performance) is a page in the app, Settings › About › Device Diagnostics,
+  and also opens standalone at `/lekka/diag.html`, for when the app itself
+  cannot start. Both render `src/diag/checks.ts`.
 - `node scripts/make-icons.mjs` regenerates the app icons in `public/icons/`.
 - The site is served from `/lekka/` and shares its origin with other GitHub
   Pages projects of the same account. **Never rename the repository.** Caches

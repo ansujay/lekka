@@ -1,12 +1,12 @@
 // The time zone the old app ran in (BRIEF §9.1: timestamps are UTC, read in
 // a zone chosen here; default the device's). A row showing the zone that
-// opens a searchable list in a sheet.
+// opens a searchable list in a sheet. It opens a sheet, not a page, so it has
+// no chevron (docs/design.md 8.12): the value is accent, as a tappable value.
 import { useId, useMemo, useState } from 'react';
 import { Sheet } from '../../ui/Sheet';
 import { Check } from '../../ui/icons';
 import { useClock } from '../../state/react';
 import { allTimeZones, deviceTimeZone, filterZones, formatOffset, zoneLabel, zoneOffsetMinutes } from './importView';
-import { Chevron } from '../../ui/icons';
 
 /** Most rows rendered at once; searching narrows the rest. */
 const SHOWN = 80;
@@ -36,7 +36,6 @@ export function ZoneRow({ tz, onChange, disabled }: { readonly tz: string; reado
               <span className="row-action__value">
                 {zoneLabel(tz)} <span className="import-zone__offset">{offsetText(tz, now)}</span>
               </span>
-              <Chevron className="row-action__chev" size={20} />
             </span>
           </button>
         </li>

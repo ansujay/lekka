@@ -20,7 +20,16 @@ export function rememberScroll(key: string): void {
  * once the screen has mounted, before paint.
  */
 export function restoreScroll(key: string): void {
-  const y = positions.get(key) ?? 0;
+  jumpScroll(positions.get(key) ?? 0);
+}
+
+/** Remembers `y` as where screen `key` is, when the page offset now is not (a move in flight). */
+export function rememberScrollAt(key: string, y: number): void {
+  positions.set(key, y);
+}
+
+/** Puts the page at `y`. For a pushed page and its pop (Settings), which swap what the page offset belongs to. */
+export function jumpScroll(y: number): void {
   if (Math.abs(window.scrollY - y) < 1) return;
   window.scrollTo(0, y);
 }

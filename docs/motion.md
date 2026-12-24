@@ -282,6 +282,61 @@ risk, and a priority:
 - The tab bar keeps its height and labels while scrolling (decisions.md #20),
   so there is no compacting animation.
 
+**N6. Push and pop a page in Settings** (P1; owner, 2026-12-24)
+- Where: a chevron row in Settings (Expense Tags, Income Tags, Device
+  Diagnostics) pushes; "‹ Settings", Escape or tapping the Settings tab
+  again pops (design.md §8.16).
+- What moves:
+  - Push: the page slides in from the trailing edge,
+    `translateX(100%) → 0`; the root moves `0 → translateX(−30%)` beneath
+    it and a dim over it fades in (black 10%, dark 35%). All three on
+    `--spring-sheet` over `--spring-sheet-dur` (no overshoot: nothing
+    sideways bounces). The page casts a soft leading-edge shadow while it
+    moves.
+  - Pop: the same in reverse, on the same spring (the root is arriving, so
+    it is not an exit).
+  - Interruptible: a pop during the push turns it round from where each
+    layer is at that moment.
+  - The tab bar does not move.
+- RM: the page crossfades in or out over `--dur-fade` (linear) and the root
+  stays where it is.
+- Technique: WAAPI with `fill: forwards` on the two frozen layers and the
+  dim, cancelled once the next state is committed (both layers are fixed
+  for the move, so only `transform` and `opacity` change). Focus moves to
+  the page's title as the push starts, and back to the row once the pop is
+  done.
+- Cost: compositor only.
+
+**N7. Interactive pop (edge swipe)** (P1)
+- Trigger: a horizontal drag from within 24px of the leading edge of a
+  pushed page.
+- What moves: the page follows the finger 1:1; the root goes from −30% to 0
+  in proportion and its dim thins with it. On release: past a third of the
+  width, or a rightward flick over 500px/s (and not a leftward flick), it
+  completes; otherwise it returns. Either way a JS spring (`springTo`,
+  §4.2, the `--spring-sheet` response and ζ) carries on at the release
+  velocity, as a released sheet does (S2).
+- RM: dragging still follows the finger (direct manipulation); the release
+  completes or returns at once, with no spring.
+- Technique: touch events on the page layer (`touchmove` non-passive, as
+  the sheet's content drag); the layer is `touch-action: pan-y`, so a
+  sideways move stays cancelable. Velocity from the last 100ms of samples.
+- Risk: iOS can have a system back swipe of its own from the same edge: in
+  a Safari tab, and in a Home Screen web app once it has session history
+  (for example after opening `diag.html` and coming back). Then the system's
+  swipe may take the gesture, or both may act. Unverified; see the device
+  checks in verification.md (pushed pages).
+- Robustness: only the finger that started the swipe moves the page
+  (`Touch.identifier`; a second finger changes nothing). Its end is heard on
+  the document; the end of a touch whose node was removed mid-swipe never
+  arrives, so the next touch anywhere settles the swipe, and Escape or the
+  Settings tab pop it. A `touchcancel` (the system took the touch) always
+  springs back, never completes the pop. A pop asked for during the swipe
+  takes over from where the layers are; under RM it fades from there. A
+  name being edited is blurred (so committed) before the layers freeze; the
+  blur starts the keyboard's dismissal, and whether the layers freeze at
+  the page's own offset with the keyboard up is device check 14.
+
 ### 3.3 Sheets, banners, popovers
 
 **S1. Sheet present** (P1)

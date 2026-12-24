@@ -87,9 +87,11 @@
   font-size: var(--fs-subhead);
 }
 
-/* A row that opens another view or sheet (iOS disclosure row): label-1 text
-   and a trailing chevron in --label-3. Rows that act at once (Back Up Now,
-   Export CSV) stay accent text with no chevron. */
+/* A row that pushes a page (iOS disclosure row): label-1 text and a trailing
+   chevron in --label-3. A chevron means a push and nothing else. Rows that
+   act, or start a task in a picker, sheet or flow (Back Up Now, Export CSV,
+   Restore from Backup…, Import from Nudget…), are accent text with no
+   chevron; "…" marks the ones where a further choice follows. */
 .row-action--nav {
   color: var(--label-1);
 }

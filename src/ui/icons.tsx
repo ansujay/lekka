@@ -78,6 +78,19 @@ export function Chevron({ className, size = 14 }: { readonly className?: string;
   );
 }
 
+/**
+ * Back chevron for a pushed page's "‹ Settings" button: taller than the
+ * disclosure chevron and a step heavier (2 at 24px), so it sits with the
+ * 17px label beside it as iOS's does.
+ */
+export function ChevronBack({ className, size = 24 }: { readonly className?: string; readonly size?: number }) {
+  return (
+    <Svg size={size} className={className}>
+      <path d="M15 4.5L7.5 12l7.5 7.5" {...line(2)} />
+    </Svg>
+  );
+}
+
 /** Check: a step heavier than the rule (2.25 at 22px and up, else 2.5). */
 export function Check({ size = 16, strokeWidth, className, style }: GlyphProps) {
   return (

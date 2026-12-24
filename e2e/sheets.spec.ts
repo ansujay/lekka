@@ -1,12 +1,18 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { collectErrors, openSettings, restoreFile, startFresh, syntheticBackup, watchCsp } from './helpers.ts';
+import {
+  collectErrors,
+  nav,
+  openSettings,
+  openTagsSheet,
+  restoreFile,
+  startFresh,
+  syntheticBackup,
+  watchCsp,
+} from './helpers.ts';
 
-async function openTags(page: Page, kind: 'Expense' | 'Income') {
-  await page.getByRole('button', { name: new RegExp(`^${kind} Tags`) }).click();
-  const dialog = page.getByRole('dialog', { name: `${kind} tags` });
-  await expect(dialog).toBeVisible();
-  return dialog;
-}
+// The Tags sheet opens from Edit Tags on Transactions; Settings pushes the
+// same editor as a page (settings-nav.spec.ts).
+const openTags = openTagsSheet;
 
 /** Opens the Archived section if it is collapsed. */
 async function expandArchived(sheet: Locator, count: number): Promise<void> {
@@ -241,7 +247,8 @@ test.describe('sheet', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    const trigger = page.getByRole('button', { name: /^Expense Tags/ });
+    await nav(page).getByRole('button', { name: 'Transactions' }).click();
+    const trigger = page.getByRole('button', { name: 'Edit Tags' });
     await trigger.focus();
     await trigger.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Expense Tags' });

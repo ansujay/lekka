@@ -1,0 +1,14 @@
+/* The standalone page (diag.html) only. */
+
+body {
+  margin: 0;
+  padding: calc(var(--safe-t) + var(--sp-4)) calc(var(--sp-4) + var(--safe-r)) calc(var(--sp-10) + var(--safe-b))
+    calc(var(--sp-4) + var(--safe-l));
+  background: var(--bg);
+  color: var(--label-1);
+}
+
+.diag-back {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-subhead);
+}

@@ -109,8 +109,11 @@
   flex: none;
 }
 
+/* The value opens the zone sheet: accent, like a tappable value (no chevron:
+   that is for a row that pushes a page). */
 .import-zone .row-action__value {
   text-align: right;
+  color: var(--accent);
 }
 
 .import-zone__offset,
