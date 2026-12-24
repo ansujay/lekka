@@ -8,10 +8,10 @@ import { formatDateTime, plural } from './operations';
 
 const REASON: Record<SnapshotReason, string> = {
   daily: 'Daily',
-  'pre-import': 'Before import',
-  'pre-restore': 'Before restore',
-  'pre-migration': 'Before app update',
-  'pre-delete-all': 'Before delete all',
+  'pre-import': 'Before Import',
+  'pre-restore': 'Before Restore',
+  'pre-migration': 'Before App Update',
+  'pre-delete-all': 'Before Delete All',
 };
 
 const day = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -96,7 +96,7 @@ export function SnapshotList({ onDone }: { readonly onDone: (message: string) =>
           ))}
         </ul>
       )}
-      <Sheet open={confirm !== null} title="Restore snapshot" onClose={() => !busy && setConfirm(null)} {...FIT_SHEET}>
+      <Sheet open={confirm !== null} title="Restore Snapshot" onClose={() => !busy && setConfirm(null)} {...FIT_SHEET}>
         {confirm && (
           <>
             <p className="sheet-text">
@@ -108,7 +108,7 @@ export function SnapshotList({ onDone }: { readonly onDone: (message: string) =>
             </p>
             <div className="sheet-actions">
               <button type="button" className="btn btn--primary btn--large" disabled={busy} onClick={restore}>
-                {busy ? 'Restoring…' : 'Restore snapshot'}
+                {busy ? 'Restoring…' : 'Restore Snapshot'}
               </button>
             </div>
           </>

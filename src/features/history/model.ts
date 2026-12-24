@@ -464,6 +464,32 @@ export function cardTitle(p: Period, today: LocalDate): string {
   }
 }
 
+/**
+ * The period for the compact bar once History is scrolled (docs/design.md
+ * §8.3): the card title, always with its year ("December 2026",
+ * "14 – 20 Dec 2026", "Mon 21 Dec 2026"), since the bar has no other context.
+ */
+export function barTitle(p: Period): string {
+  const s = ymd(p.start);
+  switch (p.type) {
+    case 'D':
+      return `${weekday(p.start)} ${s.d} ${MONTHS[s.m - 1]} ${s.y}`;
+    case 'W':
+    case '2W': {
+      const e = ymd(p.end);
+      const sameYear = s.y === e.y;
+      const startText = sameYear ? `${s.d} ${MONTHS[s.m - 1]}` : `${s.d} ${MONTHS[s.m - 1]} ${s.y}`;
+      const left = s.m === e.m && sameYear ? `${s.d}` : startText;
+      return `${left} – ${e.d} ${MONTHS[e.m - 1]} ${e.y}`;
+    }
+    case 'M':
+      return `${MONTHS_LONG[s.m - 1]} ${s.y}`;
+    case '3M':
+    case 'Y':
+      return cardTitle(p, p.start);
+  }
+}
+
 export const FREQUENCY_WORD: Readonly<Record<Frequency, string>> = {
   daily: 'daily',
   weekly: 'weekly',

@@ -7,7 +7,7 @@ All data stays in the browser on each device; the hosted site is static files.
 
 Phases 0 to 7 are built, and Phase 8 (polish) is in progress.
 
-- Transactions: keypad entry, tags, memo, repeating items, budget header.
+- Transactions: keypad entry, tags, note, repeating items, budget header.
 - History: virtualised list, filters, grouping, edit and delete.
 - Insights: period summaries, tag breakdown, charts.
 - Data: backup and restore, CSV export, internal snapshots, import from Nudget.
@@ -49,7 +49,7 @@ npm run test:e2e     # Playwright against the built site (vite preview)
   WebKit too, and a deploy waits for it.
 - `/lekka/diag.html` is the device checklist page (storage, IndexedDB
   durability, share sheet, blur performance). In the app it is under
-  Settings, About, Device diagnostics.
+  Settings, About, Device Diagnostics.
 - `node scripts/make-icons.mjs` regenerates the app icons in `public/icons/`.
 - The site is served from `/lekka/` and shares its origin with other GitHub
   Pages projects of the same account. **Never rename the repository.** Caches

@@ -58,14 +58,14 @@ export class ChunkBoundary extends Component<Props, State> {
       <>
         {variant === 'overlay' && onDismiss && (
           <button type="button" className="btn-plain" onClick={this.dismiss}>
-            Not now
+            Not Now
           </button>
         )}
         <button type="button" className="btn-plain" onClick={() => window.location.reload()}>
           Reload
         </button>
         <button type="button" className="btn-plain btn-plain--strong" onClick={this.retry}>
-          Try again
+          Try Again
         </button>
       </>
     );

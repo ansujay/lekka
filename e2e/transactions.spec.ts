@@ -118,7 +118,7 @@ test.describe('Transactions entry', () => {
     const sheet = page.getByTestId('options-sheet');
     await expect(sheet).toBeVisible();
     await sheet.getByLabel('Repeat').selectOption('monthly');
-    await sheet.getByLabel('Savings percentage').fill('20');
+    await sheet.getByLabel('Savings Percentage').fill('20');
     await expect(sheet.getByTestId('split-spending')).toHaveText('₹40,000');
     await expect(sheet.getByTestId('split-savings')).toHaveText('₹10,000');
     await sheet.getByRole('button', { name: 'Done' }).click();
@@ -128,7 +128,7 @@ test.describe('Transactions entry', () => {
     await expect(amount(page)).toHaveText('₹0');
     // Mode stays income; repeat is back to Never.
     await expect(page.getByTestId('amount-tile')).toHaveAttribute('data-mode', 'income');
-    await expect(page.getByTestId('options-button')).toHaveAttribute('aria-label', 'Date and repeat');
+    await expect(page.getByTestId('options-button')).toHaveAttribute('aria-label', 'Date and Repeat');
 
     const db = await readDb(page);
     expect(db.entries).toHaveLength(0);
@@ -226,11 +226,11 @@ test.describe('Transactions entry', () => {
     expect((await readDb(page)).entries).toHaveLength(0);
   });
 
-  test('with "Submit expense when tagged" off, a tag selects and ✓ saves', async ({ page }) => {
+  test('with "Submit Expense When Tagged" off, a tag selects and ✓ saves', async ({ page }) => {
     await page.goto('/lekka/');
     await startFresh(page);
     await nav(page).getByRole('button', { name: 'Settings' }).click();
-    await page.getByRole('switch', { name: /Submit expense when tagged/ }).click();
+    await page.getByRole('switch', { name: /Submit Expense When Tagged/ }).click();
     await nav(page).getByRole('button', { name: 'Transactions' }).click();
     await typeKeys(page, '99');
     await chip(page, 'Health').click();

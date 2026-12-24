@@ -8,6 +8,7 @@ import { useAppState } from '../../state/react';
 import { selectIndex } from '../../state/selectors';
 import { openEdit, preloadEdit } from '../edit/editTarget';
 import { flipList, offsetsOf } from '../../ui/motion';
+import { InlineRepeat } from '../../ui/icons';
 
 interface Row {
   readonly id: string;
@@ -132,7 +133,7 @@ export const TodayList = memo(function TodayList({
                     {r.frequency && (
                       <>
                         {' '}
-                        <span aria-hidden="true">↻</span>
+                        <InlineRepeat />
                         <span className="sr-only">repeating</span>
                       </>
                     )}

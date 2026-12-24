@@ -49,7 +49,7 @@ export function FirstRunScreen() {
       <h1 id="first-run-title">Welcome to Lekka</h1>
       <p className="first-run__lead">There is no data on this device yet. How would you like to start?</p>
       <RestoreButton className="choice choice--primary" onDone={setMessage}>
-        <span className="choice__title">Restore from backup</span>
+        <span className="choice__title">Restore from Backup</span>
         <span className="choice__text">Choose a lekka-backup file from Files or iCloud Drive.</span>
       </RestoreButton>
       <button type="button" className="choice" disabled={!ready} onClick={openImport}>
@@ -57,12 +57,12 @@ export function FirstRunScreen() {
         <span className="choice__text">Bring in the expenses and incomes files exported from Nudget.</span>
       </button>
       <button type="button" className="choice" disabled={!ready || busy} onClick={startFresh}>
-        <span className="choice__title">Start fresh</span>
+        <span className="choice__title">Start Fresh</span>
         <span className="choice__text">Begin with a standard set of tags you can change.</span>
       </button>
       {hasSnapshots && (
         <button type="button" className="btn-plain" onClick={() => setSnapshotsOpen(true)}>
-          Restore an internal snapshot…
+          Restore an Internal Snapshot…
         </button>
       )}
       <p className="status-line" role="status" aria-live="polite">

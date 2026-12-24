@@ -115,7 +115,7 @@ function StorageAlert() {
         aria-describedby="storage-alert-text"
       >
         <p id="storage-alert-title" className="storage-alert__title">
-          {stale ? 'Reload Lekka to continue' : 'Your last change was not saved'}
+          {stale ? 'Reload Lekka to Continue' : 'Your last change was not saved'}
         </p>
         <p id="storage-alert-text" className="storage-alert__text">
           {stale

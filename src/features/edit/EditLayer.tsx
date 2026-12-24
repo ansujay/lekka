@@ -12,7 +12,7 @@ import { useApp, useAppState, useClock } from '../../state/react';
 import { nextSegment } from '../../ui/PeriodSelector';
 import { Sheet } from '../../ui/Sheet';
 import { FIT_SHEET } from '../../ui/sheetMath';
-import { UpDownGlyph } from '../transactions/glyphs';
+import { CrossGlyph, MinusGlyph, PlusGlyph, UpDownGlyph } from '../../ui/icons';
 import { groupRupees } from '../transactions/useEntry';
 import { closeEdit, noteRestored, useEditTarget, type EditTarget } from './editTarget';
 import {
@@ -321,7 +321,7 @@ function EditSheet({
   const amountRupees = Number(form.amount || '0');
   const spend = spendingRupees(amountRupees, form.savingsPct);
   const repeating = type === 'series';
-  const variant = `${repeating ? 'Repeating ' : ''}${kind === 'income' ? 'income' : 'expense'}`;
+  const variant = `${repeating ? 'Repeating ' : ''}${kind === 'income' ? 'Income' : 'Expense'}`;
 
   return (
     <>
@@ -336,7 +336,7 @@ function EditSheet({
         <div className="edit" data-testid="edit-sheet" data-variant={`${type}-${kind}`}>
           <p className="edit__kind">
             <span className={`edit__badge edit__badge--${kind}`}>
-              {kind === 'income' ? '+' : '−'} {variant.charAt(0).toUpperCase() + variant.slice(1)}
+              {kind === 'income' ? '+' : '−'} {variant}
             </span>
           </p>
 
@@ -360,13 +360,15 @@ function EditSheet({
                 <button
                   type="button"
                   className="edit__clear"
-                  aria-label="Clear tag"
+                  aria-label="Clear Tag"
                   onClick={() => {
                     set({ tagId: null });
                     setPicking(true);
                   }}
                 >
-                  <span aria-hidden="true">✕</span>
+                  <span aria-hidden="true">
+                    <CrossGlyph strokeWidth={3} />
+                  </span>
                 </button>
               )}
             </li>
@@ -405,7 +407,7 @@ function EditSheet({
             )}
             <li className="group__row">
               <label htmlFor={`${ids}-memo`} className="edit__label">
-                Memo
+                Note
               </label>
               <input
                 id={`${ids}-memo`}
@@ -450,7 +452,7 @@ function EditSheet({
                     id={`${ids}-end`}
                     type="button"
                     className="pill-input edit__none"
-                    aria-label="End Date: None. Set an end date"
+                    aria-label="End Date: None. Set End Date"
                     onClick={() => {
                       focusEnd.current = true;
                       set({ endDate: suggestedEnd(form.date, today) });
@@ -472,10 +474,12 @@ function EditSheet({
                     <button
                       type="button"
                       className="edit__clear"
-                      aria-label="Remove end date"
+                      aria-label="Remove End Date"
                       onClick={() => set({ endDate: '' })}
                     >
-                      <span aria-hidden="true">✕</span>
+                      <span aria-hidden="true">
+                    <CrossGlyph strokeWidth={3} />
+                  </span>
                     </button>
                   </span>
                 )}
@@ -565,11 +569,11 @@ function EditSheet({
                 <button
                   type="button"
                   className="round-btn"
-                  aria-label="Save 1% less"
+                  aria-label="Save 1% Less"
                   disabled={form.savingsPct <= 0}
                   onClick={() => set({ savingsPct: Math.max(0, form.savingsPct - 1) })}
                 >
-                  −
+                  <MinusGlyph />
                 </button>
                 <input
                   type="range"
@@ -578,7 +582,7 @@ function EditSheet({
                   max={100}
                   step={1}
                   value={form.savingsPct}
-                  aria-label="Savings percentage"
+                  aria-label="Savings Percentage"
                   aria-valuetext={`${form.savingsPct}% saved, ${100 - form.savingsPct}% to spend`}
                   style={{ ['--pct' as string]: `${form.savingsPct}%` }}
                   onChange={(e) => set({ savingsPct: Number(e.target.value) })}
@@ -586,11 +590,11 @@ function EditSheet({
                 <button
                   type="button"
                   className="round-btn"
-                  aria-label="Save 1% more"
+                  aria-label="Save 1% More"
                   disabled={form.savingsPct >= 100}
                   onClick={() => set({ savingsPct: Math.min(100, form.savingsPct + 1) })}
                 >
-                  +
+                  <PlusGlyph />
                 </button>
               </div>
             </section>
@@ -602,7 +606,7 @@ function EditSheet({
 
           {repeating && (
             <p className="edit__note">
-              Changes to the tag{kind === 'income' ? ', memo and budget split' : ' and memo'} apply to every occurrence. To
+              Changes to the tag{kind === 'income' ? ', note and budget split' : ' and note'} apply to every occurrence. To
               stop this item, set an End Date.
             </p>
           )}
@@ -617,7 +621,7 @@ function EditSheet({
         </div>
       </Sheet>
 
-      <ConfirmSheet open={confirm === 'discard'} title="Discard changes?" onCancel={() => setConfirm(null)}>
+      <ConfirmSheet open={confirm === 'discard'} title="Discard Changes?" onCancel={() => setConfirm(null)}>
         <p className="sheet-text">Your changes to this transaction have not been saved.</p>
         <div className="sheet-actions">
           <button type="button" className="btn btn--large btn--destructive" onClick={finish}>
@@ -629,7 +633,7 @@ function EditSheet({
         </div>
       </ConfirmSheet>
 
-      <ConfirmSheet open={confirm === 'apply'} title="Apply change" onCancel={() => setConfirm(null)}>
+      <ConfirmSheet open={confirm === 'apply'} title="Apply Change" onCancel={() => setConfirm(null)}>
         <p className="sheet-text">
           This item has repeated since {longDate(form.date)}. Apply the new{' '}
           {form.amount !== initial.amount && form.frequency !== initial.frequency
@@ -640,7 +644,7 @@ function EditSheet({
           to:
         </p>
         <fieldset className="group apply">
-          <legend className="sr-only">Apply to</legend>
+          <legend className="sr-only">Apply To</legend>
           <label className="choice-row">
             <input
               type="radio"
@@ -649,7 +653,7 @@ function EditSheet({
               onChange={() => setApplyMode('all')}
             />
             <span className="row-text">
-              <span>All occurrences</span>
+              <span>All Occurrences</span>
               <span className="row-text__sub">Past periods change too.</span>
             </span>
           </label>
@@ -661,7 +665,7 @@ function EditSheet({
               onChange={() => setApplyMode('from')}
             />
             <span className="row-text">
-              <span>From a date onward</span>
+              <span>From a Date Onward</span>
               <span className="row-text__sub">Earlier occurrences keep the old values.</span>
             </span>
           </label>
@@ -705,7 +709,7 @@ function EditSheet({
         </div>
       </ConfirmSheet>
 
-      <ConfirmSheet open={confirm === 'deleteSeries'} title="Delete repeating item?" onCancel={() => setConfirm(null)}>
+      <ConfirmSheet open={confirm === 'deleteSeries'} title="Delete Repeating Item?" onCancel={() => setConfirm(null)}>
         <p className="sheet-text">
           This removes the item from every period, including past ones, so past totals change too.
         </p>

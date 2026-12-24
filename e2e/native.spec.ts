@@ -64,8 +64,8 @@ test.describe('sheet drags yield to controls that own the drag (touch)', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    await page.getByRole('button', { name: /^Income tags/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'Income tags' });
+    await page.getByRole('button', { name: /^Income Tags/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Income Tags' });
     await expect(sheet).toBeVisible();
     const before = await atRest(sheet);
     const handle = sheet.getByRole('slider', { name: 'Reorder Salary' });
@@ -89,10 +89,10 @@ test.describe('sheet drags yield to controls that own the drag (touch)', () => {
     await page.getByTestId('amount-tile').click();
     await expect(page.getByTestId('amount-tile')).toHaveAttribute('data-mode', 'income');
     await page.getByTestId('options-button').click();
-    const dialog = page.getByRole('dialog', { name: 'Income options' });
+    const dialog = page.getByRole('dialog', { name: 'Income Options' });
     await expect(dialog).toBeVisible();
     const before = await atRest(dialog);
-    const slider = dialog.getByLabel('Savings percentage');
+    const slider = dialog.getByLabel('Savings Percentage');
     const box = await slider.boundingBox();
     if (!box) throw new Error('no slider');
     const y = box.y + box.height / 2;
@@ -109,8 +109,8 @@ test.describe('sheet drags yield to controls that own the drag (touch)', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    await page.getByRole('button', { name: /^Income tags/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'Income tags' });
+    await page.getByRole('button', { name: /^Income Tags/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Income Tags' });
     const before = await atRest(sheet);
     const body = sheet.locator('.sheet__body');
     const box = await body.boundingBox();
@@ -129,8 +129,8 @@ test.describe('sheet drags from the content still work (touch)', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    await page.getByRole('button', { name: /^Income tags/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'Income tags' });
+    await page.getByRole('button', { name: /^Income Tags/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Income Tags' });
     await atRest(sheet);
     const box = await sheet.locator('.sheet__body').boundingBox();
     if (!box) throw new Error('no body');
@@ -212,7 +212,7 @@ test.describe('tabs keep their place', () => {
   });
 });
 
-test.describe('History filter menu', () => {
+test.describe('History Filter menu', () => {
   test('a tap outside the open menu only closes it', async ({ page }) => {
     await boot(page, historyBackup());
     await nav(page).getByRole('button', { name: 'History' }).click();
@@ -254,8 +254,8 @@ test.describe('keyboard room in sheets', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    await page.getByRole('button', { name: /^Expense tags/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'Expense tags' });
+    await page.getByRole('button', { name: /^Expense Tags/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Expense Tags' });
     await expect(sheet).toBeVisible();
     const before = await atRest(sheet);
     const kb = () => page.locator('.sheet-root').evaluate((el) => getComputedStyle(el).getPropertyValue('--kb').trim());

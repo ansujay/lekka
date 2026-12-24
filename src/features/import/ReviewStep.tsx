@@ -2,7 +2,7 @@
 // pressed. Warnings come first, above everything the user might compare or
 // edit: a wrong time zone, skipped lines (negative amounts by name), every
 // series looking ended, and the entries worth a second look.
-import { useId, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import {
   editImportSeries,
   editImportTag,
@@ -12,6 +12,7 @@ import {
   type ImportSeriesPatch,
 } from '../../core/import';
 import { formatMoney } from '../../core/money';
+import { Check, Chevron, InfoGlyph, TagGlyph, WarningGlyph } from '../../ui/icons';
 import { useAppState, useClock } from '../../state/react';
 import {
   allTimeZones,
@@ -179,7 +180,7 @@ export function ReviewStep({
       {warnings.length > 0 && (
         <section aria-labelledby="import-warnings" className="import-section">
           <h2 id="import-warnings" className="group-title">
-            Check before importing
+            Check Before Importing
           </h2>
           <div className="import-warnings" data-testid="import-warnings">
             {warnings.map((w) => (
@@ -189,7 +190,7 @@ export function ReviewStep({
         </section>
       )}
 
-      <h2 className="sr-only">Time zone</h2>
+      <h2 className="sr-only">Time Zone</h2>
       <ZoneRow tz={tz} onChange={onTz} disabled={committing} />
       <p className="group-footer" role="status" aria-live="polite">
         {replanning
@@ -202,7 +203,7 @@ export function ReviewStep({
       {/* Series */}
       <section aria-labelledby="import-series" className="import-section">
         <h2 id="import-series" className="group-title">
-          Repeating items
+          Repeating Items
         </h2>
         {review.series.length === 0 ? (
           <p className="group-footer">No repeating items were found: every row is imported as a one-off entry.</p>
@@ -214,8 +215,8 @@ export function ReviewStep({
             </p>
             {active.length > 0 && (
               <>
-                <h3 className="import-subtitle">Still running ({active.length.toLocaleString('en-IN')})</h3>
-                <ul className="group import-series-list" aria-label="Repeating items still running">
+                <h3 className="import-subtitle">Still Running ({active.length.toLocaleString('en-IN')})</h3>
+                <ul className="group import-series-list" aria-label="Repeating Items Still Running">
                   {active.map((s) => (
                     <SeriesItem key={s.id} series={s} tag={tagsById.get(s.tagId)} symbol={symbol} defaultEnd={defaultEnd} onEdit={editSeries} onInvalid={() => (rejected.current = true)} />
                   ))}
@@ -226,8 +227,9 @@ export function ReviewStep({
               <details className="import-details" open={active.length === 0}>
                 <summary>
                   <span>Ended ({ended.length.toLocaleString('en-IN')})</span>
+                  <Chevron className="import-details__chev" />
                 </summary>
-                <ul className="group import-series-list" aria-label="Repeating items that ended">
+                <ul className="group import-series-list" aria-label="Repeating Items That Ended">
                   {ended.map((s) => (
                     <SeriesItem key={s.id} series={s} tag={tagsById.get(s.tagId)} symbol={symbol} defaultEnd={defaultEnd} onEdit={editSeries} onInvalid={() => (rejected.current = true)} />
                   ))}
@@ -248,7 +250,7 @@ export function ReviewStep({
             <p className="group-footer import-section__lead">
               New tags, most used first. Tap an emoji to change it.
             </p>
-            <ul className="group import-tags" aria-label="Tags to create" data-testid="import-new-tags">
+            <ul className="group import-tags" aria-label="Tags to Create" data-testid="import-new-tags">
               {created.map((t) => (
                 <TagRow key={t.id} name={t.name} kind={t.kind} uses={t.uses} emoji={t.emoji ?? ''} onEmoji={(e) => setEmoji(t.id, e)} />
               ))}
@@ -256,11 +258,11 @@ export function ReviewStep({
           </>
         )}
         {matched.length > 0 && (
-          <ul className="group import-tags" aria-label="Tags that match existing ones">
+          <ul className="group import-tags" aria-label="Tags That Match Existing Ones">
             {matched.map((t) => (
               <li key={t.id} className="group__row">
                 <span className="import-tag__emoji" aria-hidden="true">
-                  {t.emoji ?? '•'}
+                  {t.emoji ?? <TagGlyph className="glyph-tag" />}
                 </span>
                 <span className="row-text import-tag__text">
                   <span>{t.name}</span>
@@ -279,10 +281,11 @@ export function ReviewStep({
       {rows.length > 0 && (
         <section aria-labelledby="import-months" className="import-section">
           <h2 id="import-months" className="group-title">
-            Monthly totals
+            Monthly Totals
           </h2>
           <p className="group-footer import-section__lead">
-            Compare with Nudget’s monthly totals. Lekka’s figure is first; the file’s own sum is under it. ✓ means they
+            Compare with Nudget’s monthly totals. Lekka’s figure is first; the file’s own sum is under it. <Check className="glyph-inline" />
+            <span className="sr-only">A tick</span> means they
             agree to within {symbol}1.
           </p>
           <div className="group import-months">
@@ -299,7 +302,8 @@ export function ReviewStep({
           {olderRows.length > 0 && (
             <details className="import-details">
               <summary>
-                <span>Earlier months ({olderRows.length.toLocaleString('en-IN')})</span>
+                <span>Earlier Months ({olderRows.length.toLocaleString('en-IN')})</span>
+                <Chevron className="import-details__chev" />
               </summary>
               <div className="group import-months">
                 <MonthsTable rows={olderRows} symbol={symbol} testId="import-months-earlier" />
@@ -319,7 +323,7 @@ export function ReviewStep({
         {suspect && (
           <label className="import-ack" htmlFor={ackId}>
             <input id={ackId} type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-            <span>Import in {zoneLabel(review.tz)} anyway</span>
+            <span>Import in {zoneLabel(review.tz)} Anyway</span>
           </label>
         )}
         {fixFirst && (
@@ -404,7 +408,7 @@ function MonthCell({
         file {formatMoney(file, symbol)}{' '}
         {ok ? (
           <span className="import-ok" role="img" aria-label="matches">
-            ✓
+            <Check size={16} />
           </span>
         ) : (
           <span className="import-off">differs by {formatMoney(diff, symbol)}</span>
@@ -479,6 +483,16 @@ function IssueList({ issues, review }: { readonly issues: readonly ImportIssue[]
   );
 }
 
+/** A warning's title after a drawn mark: info, or a warning triangle when `strong`. */
+function WarningTitle({ strong = false, children }: { readonly strong?: boolean; readonly children: ReactNode }) {
+  return (
+    <p className="import-warning__title">
+      {strong ? <WarningGlyph className="import-warning__icon" /> : <InfoGlyph className="import-warning__icon" />}
+      {children}
+    </p>
+  );
+}
+
 function WarningCard({
   warning: w,
   review,
@@ -495,7 +509,7 @@ function WarningCard({
     case 'nothing':
       return (
         <div className="import-warning import-warning--strong" role="alert">
-          <p className="import-warning__title">Nothing to import</p>
+          <WarningTitle strong>Nothing to import</WarningTitle>
           <p>No rows could be read from the chosen files. Check that they are the files Nudget exported.</p>
         </div>
       );
@@ -504,9 +518,9 @@ function WarningCard({
     case 'ignored':
       return (
         <div className="import-warning" role="note">
-          <p className="import-warning__title">
+          <WarningTitle>
             {w.files.length === 1 ? 'A file was ignored' : `${w.files.length} files were ignored`}
-          </p>
+          </WarningTitle>
           <p>
             {review.issues
               .filter((i) => (i.code === 'badHeader' || i.code === 'duplicateFile') && w.files.includes(i.file))
@@ -521,7 +535,7 @@ function WarningCard({
       const negative = list.filter((i) => i.code === 'negativeAmount');
       return (
         <div className="import-warning import-warning--strong" role="note" data-testid="import-skipped">
-          <p className="import-warning__title">{plural(w.count, 'line', 'lines')} will not be imported</p>
+          <WarningTitle strong>{plural(w.count, 'line', 'lines')} will not be imported</WarningTitle>
           {negative.length > 0 && (
             <p>
               {plural(negative.length, 'line has', 'lines have')} a negative amount (
@@ -535,7 +549,10 @@ function WarningCard({
           )}
           <p>Monthly totals below leave them out too, so they may differ from Nudget’s by those amounts.</p>
           <details className="import-details import-details--inline">
-            <summary>Show the lines</summary>
+            <summary>
+              <span>Show the Lines</span>
+              <Chevron className="import-details__chev" />
+            </summary>
             <IssueList issues={list} review={review} />
           </details>
         </div>
@@ -544,7 +561,7 @@ function WarningCard({
     case 'ended':
       return (
         <div className="import-warning" role="note" data-testid="import-ended">
-          <p className="import-warning__title">Every repeating item looks ended</p>
+          <WarningTitle>Every repeating item looks ended</WarningTitle>
           <p>
             The newest repeating rows are from{' '}
             {w.newestSeriesMonth ? monthLabel(w.newestSeriesMonth) : 'no month'}, but the files run to{' '}
@@ -559,10 +576,13 @@ function WarningCard({
       const kept = keptIssues(review.issues);
       return (
         <div className="import-warning" role="note" data-testid="import-flagged">
-          <p className="import-warning__title">{plural(w.count, 'entry', 'entries')} to check</p>
+          <WarningTitle>{plural(w.count, 'entry', 'entries')} to check</WarningTitle>
           <p>Imported as one-off entries, but they look unusual. You can edit them after the import.</p>
           <details className="import-details import-details--inline">
-            <summary>Show the entries</summary>
+            <summary>
+              <span>Show the Entries</span>
+              <Chevron className="import-details__chev" />
+            </summary>
             <ul className="import-issues">
               {review.flagged.map((f) => {
                 const e = entries.get(f.entryId);
@@ -627,7 +647,7 @@ function ZoneWarning({
   );
   return (
     <div className="import-warning import-warning--strong" role="alert" data-testid="import-tz-warning">
-      <p className="import-warning__title">The time zone looks wrong</p>
+      <WarningTitle strong>The time zone looks wrong</WarningTitle>
       <p>
         In {zoneLabel(tz)}, {plural(found, 'row falls', 'rows fall')} at midnight on the 1st, where Nudget put repeating
         items. At {formatOffset(offset)}, {plural(best, 'row does', 'rows do')}. In the wrong zone repeating items are

@@ -202,7 +202,7 @@ test.describe('Rotation', () => {
     await startFresh(page);
     // Tag selection (rather than save on tap), so a selection exists to keep.
     await nav(page).getByRole('button', { name: 'Settings' }).tap();
-    await page.getByRole('switch', { name: /Submit expense when tagged/ }).tap();
+    await page.getByRole('switch', { name: /Submit Expense When Tagged/ }).tap();
     await nav(page).getByRole('button', { name: 'Transactions' }).tap();
     for (const k of '2805') await page.getByTestId(`key-${k}`).tap();
     await page.getByTestId('memo').fill('rent share');

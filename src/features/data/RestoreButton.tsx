@@ -84,11 +84,11 @@ export function RestoreButton({
         type="file"
         accept=".json,application/json,text/plain"
         hidden
-        aria-label="Choose a backup file"
+        aria-label="Choose a Backup File"
         data-testid="restore-file"
         onChange={onFile}
       />
-      <Sheet open={backup !== null} title="Restore backup" onClose={close} {...FIT_SHEET}>
+      <Sheet open={backup !== null} title="Restore Backup" onClose={close} {...FIT_SHEET}>
         {backup && counts && (
           <>
             <p className="sheet-text">
@@ -102,7 +102,7 @@ export function RestoreButton({
             ) : (
               <>
                 <fieldset className="group">
-                  <legend className="sr-only">How to restore</legend>
+                  <legend className="sr-only">How to Restore</legend>
                   <label className="choice-row group__row">
                     <input type="radio" name={name} checked={mode === 'merge'} onChange={() => setMode('merge')} />
                     <span className="row-text">
@@ -116,7 +116,7 @@ export function RestoreButton({
                   <label className="choice-row group__row">
                     <input type="radio" name={name} checked={mode === 'replace'} onChange={() => setMode('replace')} />
                     <span className="row-text">
-                      <span>Replace everything</span>
+                      <span>Replace Everything</span>
                       <span className="row-text__sub">
                         Use only the backup’s data and settings. What is on this device now is replaced.
                       </span>
@@ -138,10 +138,10 @@ export function RestoreButton({
                 {busy
                   ? 'Restoring…'
                   : emptyDevice
-                    ? 'Restore backup'
+                    ? 'Restore Backup'
                     : mode === 'merge'
-                      ? 'Merge backup'
-                      : 'Replace everything'}
+                      ? 'Merge Backup'
+                      : 'Replace Everything'}
               </button>
             </div>
           </>

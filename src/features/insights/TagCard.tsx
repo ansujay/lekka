@@ -3,8 +3,9 @@ import { tagFigures } from '../../core/figures';
 import type { TagCard as Card } from '../../core/insights';
 import { formatMoney, roundRupees } from '../../core/money';
 import { Roll } from '../../ui/Roll';
+import { TagGlyph } from '../../ui/icons';
 import type { PeriodType, Tag } from '../../core/types';
-import { Chevron, Collapse, MeasureChart, useSessionOpen } from './parts';
+import { CardChevron, Collapse, MeasureChart, useSessionOpen } from './parts';
 import type { InsightsData } from './useInsights';
 import { byEnd, comparison, unitName } from './wording';
 
@@ -41,13 +42,13 @@ export function TagCard({
         onClick={() => setOpen(!open)}
       >
         <span className="icard__emoji" aria-hidden="true">
-          {tag.emoji ?? '•'}
+          {tag.emoji ?? <TagGlyph className="glyph-tag" />}
         </span>
         <span className="icard__tagtext">
           <span className="icard__tagrow">
             <span className="icard__tagname">{tag.name}</span>
             <Roll className="icard__amount" text={formatMoney(card.actual, symbol)} value={roundRupees(card.actual)} order={order} />
-            <Chevron />
+            <CardChevron />
           </span>
           <span key={line} id={sentenceId} className="icard__sentence fade-in">
             {line}

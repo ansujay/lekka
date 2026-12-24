@@ -4,6 +4,7 @@
 // move, Enter/Space choose, Escape closes and returns focus to the button.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { HistoryGrouping, HistoryView } from '../../core/types';
+import { Check, FilterGlyph } from '../../ui/icons';
 
 const GROUPINGS: readonly { value: HistoryGrouping; label: string }[] = [
   { value: 'date', label: 'Group by Date' },
@@ -11,24 +12,12 @@ const GROUPINGS: readonly { value: HistoryGrouping; label: string }[] = [
 ];
 const VIEWS: readonly { value: HistoryView; label: string }[] = [
   { value: 'all', label: 'View All' },
-  { value: 'nonRecurring', label: 'View Non-Recurring' },
-  { value: 'recurring', label: 'View Recurring' },
+  { value: 'nonRecurring', label: 'View Non-Repeating' },
+  { value: 'recurring', label: 'View Repeating' },
 ];
 
-function FilterGlyph() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-      <path d="M4 7h16M7 12h10M10 17h4" />
-    </svg>
-  );
-}
-
-function Check({ on }: { readonly on: boolean }) {
-  return (
-    <svg className="fmenu__check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ visibility: on ? 'visible' : 'hidden' }}>
-      <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </svg>
-  );
+function MenuCheck({ on }: { readonly on: boolean }) {
+  return <Check className="fmenu__check" size={16} style={{ visibility: on ? 'visible' : 'hidden' }} />;
 }
 
 export function FilterMenu({
@@ -111,7 +100,7 @@ export function FilterMenu({
           id={`${id}-menu`}
           className="fmenu glass glass-spec"
           role="menu"
-          aria-label="History filter"
+          aria-label="History Filter"
           onKeyDown={onKey}
         >
           <div role="group" aria-label="Grouping" className="fmenu__group">
@@ -128,7 +117,7 @@ export function FilterMenu({
                   close(true);
                 }}
               >
-                <Check on={grouping === g.value} />
+                <MenuCheck on={grouping === g.value} />
                 {g.label}
               </button>
             ))}
@@ -148,7 +137,7 @@ export function FilterMenu({
                   close(true);
                 }}
               >
-                <Check on={view === v.value} />
+                <MenuCheck on={view === v.value} />
                 {v.label}
               </button>
             ))}

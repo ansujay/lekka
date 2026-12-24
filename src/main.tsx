@@ -14,6 +14,13 @@ import { registerServiceWorker } from './register-sw';
 void app.bootstrap();
 applyCachedTheme();
 
+// No pinch zoom, as in a native app. `touch-action: pan-x pan-y` on <html>
+// (shell.css) stops pinch and double-tap zoom where it is honoured; iOS Safari
+// also starts its own pinch through these non-standard gesture events.
+const noZoom = (e: Event): void => e.preventDefault();
+document.addEventListener('gesturestart', noZoom, { passive: false });
+document.addEventListener('gesturechange', noZoom, { passive: false });
+
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
 createRoot(root).render(

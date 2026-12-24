@@ -6,6 +6,7 @@ import type { ChartPoint } from '../../core/insights';
 import type { PeriodType } from '../../core/types';
 import { formatMoney } from '../../core/money';
 import { BarChart, type ChartBar } from './BarChart';
+import { Chevron } from '../../ui/icons';
 
 /** One up arrow, turned to show the direction (I2): down is 180°, flat is 90°. It turns on a spring. No comparison yet: a dash. */
 export function Arrow({ dir }: { readonly dir: Direction }) {
@@ -15,7 +16,7 @@ export function Arrow({ dir }: { readonly dir: Direction }) {
         d={dir === 'none' ? 'M6 12h12' : 'M12 19V5M6 11l6-6 6 6'}
         fill="none"
         stroke="currentColor"
-        strokeWidth="2.2"
+        strokeWidth="2.25"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -23,12 +24,8 @@ export function Arrow({ dir }: { readonly dir: Direction }) {
   );
 }
 
-export function Chevron() {
-  return (
-    <svg className="icard__chevron" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+export function CardChevron() {
+  return <Chevron className="icard__chevron" size={14} />;
 }
 
 // Cards left open stay open when you come back to Insights from another tab

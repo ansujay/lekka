@@ -194,7 +194,7 @@ export function TransactionsScreen() {
   }, [sheet, onCheck]);
 
   return (
-    <section className="tx" aria-labelledby="transactions-title">
+    <section className="tx" data-fixed-screen="" aria-labelledby="transactions-title">
       <h1 id="transactions-title" className="sr-only">
         Transactions
       </h1>

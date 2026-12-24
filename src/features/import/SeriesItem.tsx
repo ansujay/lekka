@@ -4,7 +4,7 @@
 import { useId, useState } from 'react';
 import type { ImportSeries, ImportSeriesPatch, ImportTag } from '../../core/import';
 import type { Frequency, LocalDate } from '../../core/types';
-import { UpDownGlyph } from '../transactions/glyphs';
+import { Chevron, TagGlyph, UpDownGlyph } from '../../ui/icons';
 import {
   FREQUENCY_OPTIONS,
   dateLabel,
@@ -95,7 +95,7 @@ export function SeriesItem({
         }}
       >
         <span className="import-series__emoji" aria-hidden="true">
-          {tag?.emoji ?? '•'}
+          {tag?.emoji ?? <TagGlyph className="glyph-tag" />}
         </span>
         <span className="import-series__text">
           <span className="import-series__name">
@@ -113,9 +113,7 @@ export function SeriesItem({
           </span>
           <span className="import-series__per">{perText(s.frequency)}</span>
         </span>
-        <span className="import-series__chev" aria-hidden="true">
-          ›
-        </span>
+        <Chevron className="import-series__chev" size={14} />
       </button>
       {s.spread && !open && (
         <p className="import-series__note">
@@ -192,9 +190,9 @@ export function SeriesItem({
                   type="button"
                   className="btn-plain"
                   onClick={() => edit({ endDate: s.detected.endDate ?? (defaultEnd && defaultEnd >= s.startDate ? defaultEnd : s.startDate) })}
-                  aria-label={`Set an end date for ${label}`}
+                  aria-label={`Set an End Date for ${label}`}
                 >
-                  Set end
+                  Set End
                 </button>
               </span>
             ) : (
@@ -215,7 +213,7 @@ export function SeriesItem({
                   onClick={() => edit({ endDate: null })}
                   aria-label={`${label} is still running`}
                 >
-                  Still running
+                  Still Running
                 </button>
               </span>
             )}
@@ -245,9 +243,9 @@ export function SeriesItem({
               </div>
             ) : (
               <div className="import-field">
-                <span>Savings split</span>
+                <span>Savings Split</span>
                 <button type="button" className="btn-plain" onClick={() => setSplitOpen(true)}>
-                  Set savings split
+                  Set Savings Split
                 </button>
               </div>
             ))}

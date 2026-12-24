@@ -1,6 +1,6 @@
 import { memo, useRef, type ReactNode } from 'react';
 import { checkAction, isSamePress } from './entry';
-import { BackspaceGlyph, CheckGlyph } from './glyphs';
+import { BackspaceGlyph, Check } from '../../ui/icons';
 import { entryStore, useEntry } from './useEntry';
 
 const LONG_PRESS_MS = 500;
@@ -102,7 +102,7 @@ export const Keypad = memo(function Keypad({
       ))}
       <Key
         className="key--icon"
-        label="Delete digit"
+        label="Delete Digit"
         testId="key-backspace"
         skipTab={wide}
         onPress={() => entryStore.dispatch({ type: 'backspace' })}
@@ -115,13 +115,13 @@ export const Keypad = memo(function Keypad({
       </Key>
       <Key
         className={`key--check${action === 'none' ? ' is-disabled' : ''}`}
-        label={action === 'pickTag' ? 'Save: choose a tag' : 'Save'}
+        label={action === 'pickTag' ? 'Save: Choose a Tag' : 'Save'}
         disabled={action === 'none'}
         testId="key-save"
         skipTab={wide}
         onPress={onCheck}
       >
-        <CheckGlyph />
+        <Check size={26} />
       </Key>
     </div>
   );

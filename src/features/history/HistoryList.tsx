@@ -11,6 +11,7 @@ import type { LocalDate } from '../../core/types';
 import { openEdit, wasRestored } from '../edit/editTarget';
 import { canAnimate, fadeIn, ms, play, reducedMotion, token } from '../../ui/motion';
 import { Roll } from '../../ui/Roll';
+import { Chevron, InlineRepeat, RepeatGlyph } from '../../ui/icons';
 import {
   anchorAt,
   anchorShift,
@@ -37,7 +38,7 @@ import {
   type Layout,
   type Item,
 } from './model';
-import { HeightCache, windowRange, type Range } from './virtual';
+import { HeightCache, indexAt, windowRange, type Range } from './virtual';
 
 /** Rendered beyond each edge of the viewport, in px. */
 const OVERSCAN = 800;
@@ -96,6 +97,7 @@ export function HistoryList({
   onToggle,
   symbol,
   today,
+  onCurrent,
 }: {
   /** Which list this is (period type and grouping): its measured heights are kept under it. */
   readonly listKey: string;
@@ -105,8 +107,31 @@ export function HistoryList({
   readonly onToggle: (key: string) => void;
   readonly symbol: string;
   readonly today: LocalDate;
+  /** The card under the compact bar's bottom edge (its period key), whenever it changes. */
+  readonly onCurrent?: (card: string | null) => void;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
+  // The card at the top of what is visible, for the compact bar (§8.3).
+  const current = useRef<string | null>(null);
+  const onCurrentRef = useRef(onCurrent);
+  useLayoutEffect(() => {
+    onCurrentRef.current = onCurrent;
+  }, [onCurrent]);
+  const reportCurrent = useCallback((l: Layout): void => {
+    const el = listRef.current;
+    const report = onCurrentRef.current;
+    if (!el || !report) return;
+    // The bar is fixed at the top of the viewport; its height is its bottom
+    // edge (0 on wide, where it is not shown). Not its rect: while a tab
+    // slides in, the screen's transform makes the fixed bar scroll with it.
+    const bar = document.querySelector<HTMLElement>('.navbar');
+    const edge = bar ? bar.offsetHeight : 0;
+    const it = l.items[indexAt(l.offsets, Math.max(0, edge - el.getBoundingClientRect().top))];
+    const card = it ? it.card : null;
+    if (card === current.current) return;
+    current.current = card;
+    report(card);
+  }, []);
   const [heights, setHeights] = useState(() => heightsFor(listKey));
   const [, setMeasured] = useState(0);
   const [view, setView] = useState({ top: 0, bottom: 1200, locked: false });
@@ -157,6 +182,7 @@ export function HistoryList({
       setView((v) =>
         v.top === qTop && v.bottom === qBottom && v.locked === locked ? v : { top: qTop, bottom: qBottom, locked },
       );
+      if (laid.current) reportCurrent(laid.current);
     };
     const onScroll = (): void => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -178,7 +204,7 @@ export function HistoryList({
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
     };
-  }, [listKey]);
+  }, [listKey, reportCurrent]);
 
   // ---- measurement ----
   // One ResizeObserver for every mounted item, created on first use (outside
@@ -231,6 +257,7 @@ export function HistoryList({
     const top = -el.getBoundingClientRect().top;
     anchor.current = top > 0 ? anchorAt(layout, top) : null;
     laid.current = layout;
+    reportCurrent(layout);
   });
 
   // ---- motion (docs/motion.md H1, H2, H4, H6) ----
@@ -450,32 +477,15 @@ export function HistoryList({
   );
 }
 
-function Chevron({ open }: { readonly open: boolean }) {
-  return (
-    <svg
-      className={`hrow__chev${open ? ' is-open' : ''}`}
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4.5 2.5L8 6l-3.5 3.5" />
-    </svg>
-  );
+function RowChevron({ open }: { readonly open: boolean }) {
+  return <Chevron className={`hrow__chev${open ? ' is-open' : ''}`} size={12} />;
 }
 
 function Repeat() {
   return (
     <>
       {' '}
-      <span className="hrow__rep" aria-hidden="true">
-        ↻
-      </span>
+      <InlineRepeat />
     </>
   );
 }
@@ -598,7 +608,7 @@ const ItemView = memo(function ItemView({
             data-testid="repeating-group"
           >
             <span className="hrow__well hrow__well--rep" aria-hidden="true">
-              ↻
+              <RepeatGlyph size={20} />
             </span>
             <span className="hrow__text">
               <span className="hrow__name">Repeating · {g.count}</span>
@@ -607,7 +617,7 @@ const ItemView = memo(function ItemView({
               {g.income > 0 && <span className="amount--income">+{formatMoney(g.income, symbol)}</span>}
               {g.spending > 0 && <span className="amount--expense">−{formatMoney(g.spending, symbol)}</span>}
             </span>
-            <Chevron open={item.open} />
+            <RowChevron open={item.open} />
           </button>
         </div>
       );
@@ -668,7 +678,7 @@ const ItemView = memo(function ItemView({
               <span className="hrow__sub">{pct}</span>
             </span>
             <span className={`hrow__amount amount--${g.kind}`}>{signedMoney(g.kind, g.total, symbol)}</span>
-            <Chevron open={item.open} />
+            <RowChevron open={item.open} />
           </button>
         </div>
       );

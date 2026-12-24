@@ -191,14 +191,14 @@ test.describe('History', () => {
     await expect(groceries).toHaveAttribute('aria-expanded', 'true');
     await expect(list.getByRole('button', { name: /^Groceries, ₹920, 23 Dec, note: veggies$/ })).toBeVisible();
 
-    await chooseFilter(page, 'View Recurring');
-    await expect(page.getByTestId('history-filter')).toHaveAttribute('aria-label', 'Filter, View Recurring');
+    await chooseFilter(page, 'View Repeating');
+    await expect(page.getByTestId('history-filter')).toHaveAttribute('aria-label', 'Filter, View Repeating');
     await page.reload();
     await expect(nav(page)).toBeVisible();
     const again = await openHistory(page);
     await page.getByTestId('history-filter').click();
     await expect(page.getByRole('menuitemradio', { name: 'Group by Tag' })).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('menuitemradio', { name: 'View Recurring' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('menuitemradio', { name: 'View Repeating' })).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toBeHidden();
     await expect(page.getByTestId('history-filter')).toBeFocused();
@@ -230,6 +230,50 @@ test.describe('History', () => {
   });
 });
 
+test.describe('History compact bar', () => {
+  test('scrolled, the bar names the period on screen, with its year; at the top it says History', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'the compact bar is the phone layout');
+    await boot(page, historyBackup({ entries: 600 }));
+    await openHistory(page);
+    const bar = page.locator('.navbar');
+    const barTitle = page.getByTestId('navbar-title');
+    // The bar is decoration: its text changes are never read out.
+    await expect(bar).toHaveAttribute('aria-hidden', 'true');
+    await expect(bar.locator('[aria-live]')).toHaveCount(0);
+    await expect(bar).not.toHaveClass(/is-collapsed/);
+    await expect(barTitle).toHaveText('History');
+
+    for (const y of [1500, 4000, 9000]) {
+      await page.evaluate((top) => scrollTo(0, top), y);
+      await expect(bar).toHaveClass(/is-collapsed/);
+      // The card under the bar's bottom edge: the list item there carries its
+      // card's key ("M:2026-10-01"), whose month and year the bar must show.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const edge = document.querySelector<HTMLElement>('.navbar')?.offsetHeight ?? 0;
+              const under = [...document.querySelectorAll<HTMLElement>('.hi:not(.hi--ghost)')].find((el) => {
+                const r = el.getBoundingClientRect();
+                return r.top <= edge && r.bottom > edge;
+              });
+              const m = /\|M:(\d{4})-(\d{2})-01/.exec(under?.dataset['key'] ?? '');
+              const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+              const expected = m ? `${months[Number(m[2]) - 1]} ${m[1]}` : '?';
+              const text = document.querySelector('[data-testid="navbar-title"]')?.textContent ?? '';
+              return text === expected ? 'ok' : `${expected} / ${text}`;
+            }),
+          { message: `bar title at ${y}` },
+        )
+        .toBe('ok');
+    }
+
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(bar).not.toHaveClass(/is-collapsed/);
+    await expect(barTitle).toHaveText('History');
+  });
+});
+
 test.describe('Edit Transaction', () => {
   test('edit a one-off: amount, date and tag persist', async ({ page }) => {
     const errors = collectErrors(page);
@@ -243,7 +287,7 @@ test.describe('Edit Transaction', () => {
     await expect(dlg.getByRole('button', { name: 'Save', exact: true })).toHaveAttribute('aria-disabled', 'true');
     await dlg.getByTestId('edit-amount').fill('315');
     await dlg.getByLabel('Date').fill('2026-12-15');
-    await dlg.getByRole('button', { name: 'Clear tag' }).click();
+    await dlg.getByRole('button', { name: 'Clear Tag' }).click();
     await expect(dlg.getByRole('button', { name: /^Tag/ })).toHaveAttribute('aria-expanded', 'true');
     await dlg.getByRole('radiogroup', { name: 'Tag' }).getByRole('radio', { name: /Groceries/ }).click();
     await dlg.getByRole('button', { name: 'Save', exact: true }).click();
@@ -288,9 +332,9 @@ test.describe('Edit Transaction', () => {
     await dlg.getByTestId('edit-amount').fill('22000');
     await dlg.getByRole('button', { name: 'Save', exact: true }).click();
 
-    const ask = page.getByRole('dialog', { name: 'Apply change' });
+    const ask = page.getByRole('dialog', { name: 'Apply Change' });
     await expect(ask).toBeVisible();
-    await expect(ask.getByRole('radio', { name: /From a date onward/ })).toBeChecked();
+    await expect(ask.getByRole('radio', { name: /From a Date Onward/ })).toBeChecked();
     // Decisions #15: the default is the next due date (5 Jan), not today.
     await expect(ask.getByLabel('From', { exact: true })).toHaveValue('2027-01-05');
     await expect(ask.getByRole('button', { name: 'Today' })).toBeVisible();
@@ -326,7 +370,7 @@ test.describe('Edit Transaction', () => {
     await dlg.getByTestId('edit-amount').fill('22000');
     await dlg.getByRole('button', { name: 'Save', exact: true }).click();
 
-    const ask = page.getByRole('dialog', { name: 'Apply change' });
+    const ask = page.getByRole('dialog', { name: 'Apply Change' });
     const from = ask.getByLabel('From', { exact: true });
     await expect(from).toHaveValue('2027-01-05');
     await ask.getByRole('button', { name: 'Today' }).click();
@@ -347,7 +391,7 @@ test.describe('Edit Transaction', () => {
     await list.getByRole('button', { name: /^Home, repeating monthly, ₹20,000, 5 Dec/ }).click();
     const dlg = sheet(page);
     await dlg.getByRole('button', { name: 'Delete Repeating Item' }).click();
-    const ask = page.getByRole('dialog', { name: 'Delete repeating item?' });
+    const ask = page.getByRole('dialog', { name: 'Delete Repeating Item?' });
     await expect(ask).toContainText('including past ones');
     await ask.getByRole('button', { name: 'Set End Date Instead' }).click();
     await expect(ask).toBeHidden();
@@ -360,7 +404,7 @@ test.describe('Edit Transaction', () => {
     // Now delete it for real.
     await list.getByRole('button', { name: /^Home, repeating monthly, ₹20,000, 5 Dec/ }).click();
     await dlg.getByRole('button', { name: 'Delete Repeating Item' }).click();
-    await page.getByRole('dialog', { name: 'Delete repeating item?' }).getByRole('button', { name: 'Delete Repeating Item' }).click();
+    await page.getByRole('dialog', { name: 'Delete Repeating Item?' }).getByRole('button', { name: 'Delete Repeating Item' }).click();
     await expect(dlg).toBeHidden();
     await expect(list.getByRole('button', { name: /^Home, repeating/ })).toHaveCount(0);
     expect((await readDb(page)).series.find((s) => s.id === 's-s-rent')?.deletedAt).toBeDefined();
@@ -373,13 +417,13 @@ test.describe('Edit Transaction', () => {
     const row = list.getByRole('button', { name: /^Food, ₹280, 14 Dec, note: lunch$/ });
     await row.click();
     const dlg = sheet(page);
-    await dlg.getByLabel('Memo').fill('team lunch');
+    await dlg.getByLabel('Note', { exact: true }).fill('team lunch');
     await dlg.getByRole('button', { name: 'Close' }).click();
-    const ask = page.getByRole('dialog', { name: 'Discard changes?' });
+    const ask = page.getByRole('dialog', { name: 'Discard Changes?' });
     await expect(ask).toBeVisible();
     await ask.getByRole('button', { name: 'Keep Editing' }).click();
     await expect(ask).toBeHidden();
-    await expect(dlg.getByLabel('Memo')).toHaveValue('team lunch');
+    await expect(dlg.getByLabel('Note', { exact: true })).toHaveValue('team lunch');
     // A tap on the scrim asks too (the drag-dismiss path calls the same onClose).
     await page.mouse.click(4, 4);
     await expect(ask).toBeVisible();
@@ -424,7 +468,7 @@ test.describe('Edit Transaction', () => {
     await page.keyboard.press('Escape');
     await expect(group).toBeHidden();
     await expect(dlg).toBeVisible();
-    await expect(page.getByRole('dialog', { name: 'Discard changes?' })).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'Discard Changes?' })).toBeHidden();
     await expect(tagRow).toBeFocused();
     await expect(tagRow).toContainText('Groceries');
     // Enter on a chip confirms and closes the picker.
@@ -455,14 +499,14 @@ test.describe('Edit Transaction', () => {
     await expect(status).toHaveText('Restored.');
   });
 
-  test('a series deleted in another tab while "Apply change" is open: both sheets close and nothing is written', async ({ page, context }) => {
+  test('a series deleted in another tab while "Apply Change" is open: both sheets close and nothing is written', async ({ page, context }) => {
     await boot(page, smallBackup());
     const list = await openHistory(page);
     await list.getByRole('button', { name: /^Home, repeating monthly, ₹20,000, 5 Dec, note: Rent$/ }).click();
     const dlg = sheet(page);
     await dlg.getByTestId('edit-amount').fill('22000');
     await dlg.getByRole('button', { name: 'Save', exact: true }).click();
-    const ask = page.getByRole('dialog', { name: 'Apply change' });
+    const ask = page.getByRole('dialog', { name: 'Apply Change' });
     await expect(ask).toBeVisible();
 
     // The same app in a second tab deletes the series.
@@ -472,7 +516,7 @@ test.describe('Edit Transaction', () => {
     const otherList = await openHistory(other);
     await otherList.getByRole('button', { name: /^Home, repeating monthly, ₹20,000, 5 Dec, note: Rent$/ }).click();
     await sheet(other).getByRole('button', { name: 'Delete Repeating Item' }).click();
-    await other.getByRole('dialog', { name: 'Delete repeating item?' }).getByRole('button', { name: 'Delete Repeating Item' }).click();
+    await other.getByRole('dialog', { name: 'Delete Repeating Item?' }).getByRole('button', { name: 'Delete Repeating Item' }).click();
     await expect(sheet(other)).toBeHidden();
 
     await expect(ask).toBeHidden();
@@ -485,7 +529,7 @@ test.describe('Edit Transaction', () => {
     await other.close();
   });
 
-  test('a series that starts today is edited whole, without the "Apply change" question', async ({ page }) => {
+  test('a series that starts today is edited whole, without the "Apply Change" question', async ({ page }) => {
     await boot(page, smallBackup());
     // Move the rent's start to today, then change its amount: no occurrence lies before today.
     const list = await openHistory(page);
@@ -495,7 +539,7 @@ test.describe('Edit Transaction', () => {
     await dlg.getByTestId('edit-amount').fill('21000');
     await dlg.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(dlg).toBeHidden();
-    await expect(page.getByRole('dialog', { name: 'Apply change' })).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'Apply Change' })).toBeHidden();
     const series = (await readDb(page)).series.filter((s) => s.tagId === 'seed-expense-home');
     expect(series).toHaveLength(1);
     expect(series[0]).toMatchObject({ id: 's-s-rent', startDate: TODAY, amountMinor: 2_100_000 });
@@ -533,8 +577,8 @@ test.describe('Edit Transaction', () => {
     const dlg = sheet(page);
     await expect(dlg.getByTestId('edit-sheet')).toHaveAttribute('data-variant', 'series-income');
     await expect(dlg.getByText('Spending Money')).toBeVisible();
-    await expect(dlg.getByRole('slider', { name: 'Savings percentage' })).toHaveValue('20');
-    await dlg.getByRole('button', { name: 'Save 1% more' }).click();
+    await expect(dlg.getByRole('slider', { name: 'Savings Percentage' })).toHaveValue('20');
+    await dlg.getByRole('button', { name: 'Save 1% More' }).click();
     await dlg.getByRole('button', { name: 'Save', exact: true }).click();
     // A split change applies to the whole series without asking.
     await expect(dlg).toBeHidden();
@@ -854,7 +898,7 @@ test.describe('History at scale', () => {
     if (!picked) throw new Error('no row near the middle of the screen');
     const row = list.locator(`[data-key="${picked.key}"] button`);
     await row.click();
-    await sheet(page).getByLabel('Memo').fill('moved?');
+    await sheet(page).getByLabel('Note', { exact: true }).fill('moved?');
     await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
     await expect(sheet(page)).toBeHidden();
     await expect(row).toHaveAccessibleName(/note: moved\?$/);

@@ -518,7 +518,7 @@ risk, and a priority:
 
 **A4. First-run entrance** (P2)
 - Where: the first-run screen only.
-- What moves: the mark, the title, the "Start fresh" and "Import from
+- What moves: the mark, the title, the "Start Fresh" and "Import from
   Nudget" buttons, and the footnote rise 12px and fade in, using
   `--spring-soft`, staggered by 50ms. That is a deliberate, slower stagger
   for a one-time moment. The mark goes from `scale(.9)` to 1 with
@@ -656,7 +656,8 @@ Sources:
 - **Typed digits in the amount tile.** They appear instantly. A per-digit
   effect would make fast typing look laggy.
 - **Layout on Transactions.** No size, position or reflow animation of the
-  tile, memo, chips or keypad, ever. Mode flips change colour only.
+  tile, memo, chips or keypad, ever. A mode flip turns the tile over in
+  place (design.md §8.5); nothing else moves.
 - **Anything because time passed.** No idle loops, pulses, auto-carousels or
   attention-seeking badges. The backup dot appears without animation.
 - **Rows arriving through scrolling.** No reveal-on-scroll or scroll-linked

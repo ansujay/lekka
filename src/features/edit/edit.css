@@ -81,7 +81,6 @@
   place-items: center;
   margin-right: var(--sp-1);
   color: var(--label-2);
-  font-size: 0.8rem;
 }
 
 .edit__clear span {

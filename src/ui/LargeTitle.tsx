@@ -5,8 +5,19 @@ import { reducedMotion } from './motion';
  *  once the large one has passed under it (phone). On wide screens the bar is
  *  hidden and the title is a plain header. `trailing` holds round action
  *  buttons: fixed in the action row on phone (they stay while the title
- *  scrolls away), at the end of the title row on wide. */
-export function LargeTitle({ title, trailing }: { readonly title: string; readonly trailing?: ReactNode }) {
+ *  scrolls away), at the end of the title row on wide. `compactTitle`, when
+ *  given, replaces the title in the collapsed bar (History shows the period
+ *  on screen). The bar is aria-hidden, so its text changing is never read
+ *  out; the h1 stays the screen's name. */
+export function LargeTitle({
+  title,
+  trailing,
+  compactTitle,
+}: {
+  readonly title: string;
+  readonly trailing?: ReactNode;
+  readonly compactTitle?: string | null | undefined;
+}) {
   const barRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [collapsed, setCollapsed] = useState(false);
@@ -58,7 +69,9 @@ export function LargeTitle({ title, trailing }: { readonly title: string; readon
     <>
       <div ref={barRef} className={`navbar${collapsed ? ' is-collapsed' : ''}`} aria-hidden="true">
         <span className="navbar__bg glass glass--flat" />
-        <span className="navbar__title">{title}</span>
+        <span className="navbar__title" data-testid="navbar-title">
+          {(collapsed && compactTitle) || title}
+        </span>
       </div>
       <header className="large-title">
         <h1 ref={titleRef}>{title}</h1>

@@ -49,7 +49,7 @@ installed to the Home Screen (standalone). Current Safari is 26.x.
 **Implication for Lekka**
 - The design in §8 holds.
 - Settings should show the value of `persisted()` honestly, with three states:
-  "Protected", "Not protected (back up regularly)", and "Unknown".
+  "Protected", "Not Protected", and "Unknown".
 - Don't block anything on the result, and don't nag if it is `false`.
 - The real risk is in Safari (the browser), not the installed app. Tell the
   owner that data typed into Safari can be deleted after 7 days. Only the Home

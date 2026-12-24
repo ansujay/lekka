@@ -87,6 +87,27 @@
   font-size: var(--fs-subhead);
 }
 
+/* A row that opens another view or sheet (iOS disclosure row): label-1 text
+   and a trailing chevron in --label-3. Rows that act at once (Back Up Now,
+   Export CSV) stay accent text with no chevron. */
+.row-action--nav {
+  color: var(--label-1);
+}
+
+.row-action__trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.row-action__chev {
+  flex: none;
+  margin-right: -4px;
+  color: var(--label-3);
+}
+
 .row-text {
   display: flex;
   flex-direction: column;

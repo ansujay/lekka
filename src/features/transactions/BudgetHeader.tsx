@@ -8,7 +8,7 @@ import type { AppState } from '../../state/app';
 import { useAppState } from '../../state/react';
 import { selectIndex } from '../../state/selectors';
 import { Roll } from '../../ui/Roll';
-import { MoreGlyph } from './glyphs';
+import { MoreGlyph } from '../../ui/icons';
 
 const identity = (s: AppState): AppState => s;
 
@@ -51,7 +51,7 @@ export const BudgetHeader = memo(function BudgetHeader({
     <header className="tx-header">
       <p className="tx-header__text" data-testid="budget-header">
         {value === null ? (
-          <span className="skeleton" aria-label="Loading this month’s budget" role="img" />
+          <span className="skeleton" aria-label="Loading This Month’s Budget" role="img" />
         ) : (
           <span className="tx-header__fill">
             <Roll className="tx-header__fig" text={formatMoney(Math.abs(value), symbol)} value={roundRupees(value)} />{' '}
@@ -65,7 +65,7 @@ export const BudgetHeader = memo(function BudgetHeader({
       <button
         type="button"
         className="round-btn tx-header__more"
-        aria-label={optionsActive ? 'Date and repeat (changed)' : 'Date and repeat'}
+        aria-label={optionsActive ? 'Date and Repeat (Changed)' : 'Date and Repeat'}
         aria-haspopup="dialog"
         onClick={onOptions}
         data-testid="options-button"

@@ -321,3 +321,34 @@ test.describe('motion', () => {
     await expect(on).toHaveText('Y');
   });
 });
+
+test.describe('tile flip', () => {
+  test('a mode change turns the tile over, each way, but not on first paint or on coming back', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const tile = page.getByTestId('amount-tile');
+    const anim = () => tile.evaluate((el) => getComputedStyle(el).animationName);
+    expect(await anim()).toBe('none');
+    await tile.click();
+    await expect(tile).toHaveAttribute('data-mode', 'income');
+    expect(await anim()).toBe('tx-flip-to-income');
+    await tile.click();
+    await expect(tile).toHaveAttribute('data-mode', 'expense');
+    expect(await anim()).toBe('tx-flip-to-expense');
+    // Leaving and coming back does not replay it.
+    await nav(page).getByRole('button', { name: 'History' }).click();
+    await nav(page).getByRole('button', { name: 'Transactions' }).click();
+    await expect(tile).toBeVisible();
+    expect(await anim()).toBe('none');
+  });
+
+  test('reduced motion: no turn, the colours crossfade', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const tile = page.getByTestId('amount-tile');
+    await tile.click();
+    await expect(tile).toHaveAttribute('data-mode', 'income');
+    expect(await tile.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+  });
+});

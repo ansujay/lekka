@@ -8,6 +8,7 @@ import type { Dataset, Entry, PeriodType } from '../../core/types';
 import {
   anchorAt,
   anchorShift,
+  barTitle,
   cardTitle,
   DEFAULT_HEIGHTS,
   diffItems,
@@ -237,6 +238,17 @@ describe('words', () => {
     expect(cardTitle(periodContaining('W', d('2026-11-30')), TODAY)).toBe('30 Nov – 6 Dec');
     expect(cardTitle(periodContaining('W', d('2026-12-30')), TODAY)).toBe('28 Dec 2026 – 3 Jan 2027');
     expect(cardTitle(periodContaining('2W', d('2025-06-10')), TODAY)).toBe('9 – 22 Jun 2025');
+  });
+
+  it('the compact bar title always carries the year', () => {
+    expect(barTitle(periodContaining('M', d('2026-12-05')))).toBe('December 2026');
+    expect(barTitle(periodContaining('M', d('2025-03-05')))).toBe('March 2025');
+    expect(barTitle(periodContaining('3M', d('2026-11-05')))).toBe('Oct – Dec 2026');
+    expect(barTitle(periodContaining('Y', d('2026-11-05')))).toBe('2026');
+    expect(barTitle(periodContaining('D', TODAY))).toBe('Wed 23 Dec 2026');
+    expect(barTitle(periodContaining('W', d('2026-12-23')))).toBe('21 – 27 Dec 2026');
+    expect(barTitle(periodContaining('W', d('2026-11-30')))).toBe('30 Nov – 6 Dec 2026');
+    expect(barTitle(periodContaining('W', d('2026-12-30')))).toBe('28 Dec 2026 – 3 Jan 2027');
   });
 
   it('dividers, share lines, percentages and row labels', () => {

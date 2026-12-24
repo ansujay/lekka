@@ -7,6 +7,7 @@ import { useUpdateReady } from '../../state/updateReady';
 import { nextSegment } from '../../ui/PeriodSelector';
 import { persistenceStatus, type PersistStatus } from '../../storage/persist';
 import { ChunkBoundary } from '../../ui/ChunkBoundary';
+import { Check, Chevron } from '../../ui/icons';
 import { LargeTitle } from '../../ui/LargeTitle';
 import { lazyChunk } from '../../ui/lazyChunk';
 import { Sheet } from '../../ui/Sheet';
@@ -24,6 +25,9 @@ const TagsSheet = lazyChunk(() => import('../tags/TagsSheet').then((m) => ({ def
 
 type ThemeChoice = Settings['theme'];
 
+/** Disclosure chevron size on rows that open a view or sheet (about 12px tall). */
+const CHEVRON = 20;
+
 const THEMES: readonly { id: ThemeChoice; label: string }[] = [
   { id: 'system', label: 'System' },
   { id: 'light', label: 'Light' },
@@ -32,7 +36,7 @@ const THEMES: readonly { id: ThemeChoice; label: string }[] = [
 
 const PERSIST_TEXT: Record<PersistStatus, string> = {
   protected: 'Protected',
-  'not-protected': 'Not protected',
+  'not-protected': 'Not Protected',
   unknown: 'Unknown',
 };
 
@@ -116,7 +120,7 @@ function CurrencyRow() {
   };
   return (
     <li className="group__row">
-      <label htmlFor={id}>Currency symbol</label>
+      <label htmlFor={id}>Currency Symbol</label>
       <input
         id={id}
         className="inline-input"
@@ -174,20 +178,20 @@ function DeleteAllSheet({
     );
   };
   return (
-    <Sheet open={open} title="Delete all data" onClose={close} {...FIT_SHEET}>
+    <Sheet open={open} title="Delete All Data" onClose={close} {...FIT_SHEET}>
       <p className="sheet-text">
         This removes every entry, repeating item and tag from this device, and resets settings.
       </p>
       <p className="sheet-text sheet-text--secondary">
         Back up first if you may want this data again. Internal snapshots are kept, so a mistake can still be undone
-        from Restore an internal snapshot.
+        from Snapshots.
       </p>
       <button
         type="button"
         className="btn btn--secondary btn--large"
         onClick={() => void onBackup().then(setNote)}
       >
-        Back up first
+        Back Up First
       </button>
       <p className="status-line" role="status" aria-live="polite">
         {note}
@@ -216,7 +220,7 @@ function DeleteAllSheet({
           disabled={!confirmed || busy}
           onClick={run}
         >
-          {busy ? 'Deleting…' : 'Delete all data'}
+          {busy ? 'Deleting…' : 'Delete All Data'}
         </button>
       </div>
     </Sheet>
@@ -283,7 +287,7 @@ export function SettingsScreen() {
               `${backup.newEntries.toLocaleString('en-IN')} ${backup.newEntries === 1 ? 'entry is' : 'entries are'} not in a backup.`}
           </p>
           <button type="button" className="btn btn--primary" onClick={onBackup}>
-            Back up now
+            Back Up Now
           </button>
         </div>
       )}
@@ -292,13 +296,14 @@ export function SettingsScreen() {
       <ul className="group">
         <li className="group__row group__row--action">
           <button type="button" className="row-action" disabled={!ready} onClick={onBackup}>
-            <span>Back up now</span>
+            <span>Back Up Now</span>
             <span className="row-action__value">Last: {lastBackupText(backup.daysSinceBackup)}</span>
           </button>
         </li>
         <li className="group__row group__row--action">
-          <RestoreButton className="row-action" onDone={setMessage}>
-            <span>Restore from backup</span>
+          <RestoreButton className="row-action row-action--nav" onDone={setMessage}>
+            <span>Restore from Backup</span>
+            <Chevron className="row-action__chev" size={CHEVRON} />
           </RestoreButton>
         </li>
         <li className="group__row group__row--action">
@@ -307,8 +312,9 @@ export function SettingsScreen() {
           </button>
         </li>
         <li className="group__row group__row--action">
-          <button type="button" className="row-action" disabled={!ready} onClick={openImport}>
+          <button type="button" className="row-action row-action--nav" disabled={!ready} onClick={openImport}>
             <span>Import from Nudget</span>
+            <Chevron className="row-action__chev" size={CHEVRON} />
           </button>
         </li>
       </ul>
@@ -317,13 +323,13 @@ export function SettingsScreen() {
       </p>
       <ul className="group">
         <li className="group__row">
-          <span>Last backup</span>
+          <span>Last Backup</span>
           <span className="group__value" data-testid="last-backup">
             {lastBackupText(backup.daysSinceBackup)}
           </span>
         </li>
         <li className="group__row">
-          <span>Persistent storage</span>
+          <span>Persistent Storage</span>
           <span className="group__value" data-testid="persist-status">
             {persist ? PERSIST_TEXT[persist] : '…'}
           </span>
@@ -349,7 +355,7 @@ export function SettingsScreen() {
             disabled={!ready}
             onClick={() => setDeleteOpen(true)}
           >
-            Delete all data…
+            Delete All Data…
           </button>
         </li>
       </ul>
@@ -368,12 +374,12 @@ export function SettingsScreen() {
           <li key={kind} className="group__row group__row--action">
             <button
               type="button"
-              className="row-action"
+              className="row-action row-action--nav"
               disabled={!ready}
               onClick={() => setTags({ kind, open: true })}
             >
-              <span>{kind === 'expense' ? 'Expense tags' : 'Income tags'}</span>
-              <span className="row-action__value">Manage</span>
+              <span>{kind === 'expense' ? 'Expense Tags' : 'Income Tags'}</span>
+              <Chevron className="row-action__chev" size={CHEVRON} />
             </button>
           </li>
         ))}
@@ -383,7 +389,7 @@ export function SettingsScreen() {
       <ul className="group">
         <li className="group__row">
           <label className="toggle-row" htmlFor={submitId}>
-            Submit expense when tagged
+            Submit Expense When Tagged
           </label>
           <input
             id={submitId}
@@ -396,7 +402,10 @@ export function SettingsScreen() {
           />
         </li>
       </ul>
-      <p className="group-footer">When off, tapping a tag selects it and ✓ saves.</p>
+      <p className="group-footer">
+        When off, tapping a tag selects it and <Check className="glyph-inline" />
+        <span className="sr-only">the tick</span> saves.
+      </p>
 
       <h2 className="group-title">About</h2>
       <ul className="group">
@@ -410,12 +419,13 @@ export function SettingsScreen() {
           </li>
         )}
         <li className="group__row">
-          <span>Build date</span>
+          <span>Build Date</span>
           <span className="group__value">{formatCalendarDate(__BUILD_DATE__)}</span>
         </li>
         <li className="group__row group__row--action">
-          <a className="row-action" href={`${import.meta.env.BASE_URL}diag.html`}>
-            <span>Device diagnostics</span>
+          <a className="row-action row-action--nav" href={`${import.meta.env.BASE_URL}diag.html`}>
+            <span>Device Diagnostics</span>
+            <Chevron className="row-action__chev" size={CHEVRON} />
           </a>
         </li>
       </ul>

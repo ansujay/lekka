@@ -171,7 +171,7 @@ export type FromProblem = 'beforeStart' | 'afterEnd' | 'invalid';
 
 export const FROM_PROBLEM_TEXT: Readonly<Record<FromProblem, string>> = {
   invalid: 'Choose a date.',
-  beforeStart: 'Choose a date after the start date, or All occurrences.',
+  beforeStart: 'Choose a date after the start date, or All Occurrences.',
   afterEnd: 'Choose a date on or before the End Date.',
 };
 

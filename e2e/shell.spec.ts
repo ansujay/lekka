@@ -55,7 +55,7 @@ test('persistent storage status refreshes when the app returns to view', async (
   await startFresh(page);
   await openSettings(page);
   const status = page.getByTestId('persist-status');
-  await expect(status).toHaveText('Not protected');
+  await expect(status).toHaveText('Not Protected');
   await expect(page.getByTestId('persist-advice')).toContainText('back up regularly');
   await page.evaluate(() => {
     (window as unknown as { __persisted: boolean }).__persisted = true;
@@ -70,7 +70,7 @@ test('the tagged-submit toggle is a native switch', async ({ page }) => {
   await page.goto('/lekka/');
   await startFresh(page);
   await openSettings(page);
-  await expect(page.getByRole('switch', { name: 'Submit expense when tagged' })).toHaveAttribute('switch', '');
+  await expect(page.getByRole('switch', { name: 'Submit Expense When Tagged' })).toHaveAttribute('switch', '');
 });
 
 test('no update cue when no new worker is waiting', async ({ page }) => {
@@ -80,19 +80,29 @@ test('no update cue when no new worker is waiting', async ({ page }) => {
   await expect(page.getByTestId('update-ready')).toHaveCount(0);
 });
 
-test('the document never rubber-bands or pans sideways, on any screen', async ({ page }) => {
+test('the document never pans sideways or zooms; only the fixed entry screen has no bounce', async ({ page }) => {
   await page.goto('/lekka/');
   await startFresh(page);
   for (const name of ['Transactions', 'Insights', 'History', 'Settings'] as const) {
     await nav(page).getByRole('button', { name }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeAttached();
     const s = await page.evaluate(() => ({
-      html: getComputedStyle(document.documentElement).overscrollBehaviorY,
-      body: getComputedStyle(document.body).overscrollBehaviorX,
+      htmlY: getComputedStyle(document.documentElement).overscrollBehaviorY,
+      bodyY: getComputedStyle(document.body).overscrollBehaviorY,
+      htmlX: getComputedStyle(document.documentElement).overscrollBehaviorX,
+      bodyX: getComputedStyle(document.body).overscrollBehaviorX,
       clip: getComputedStyle(document.body).overflowX,
+      touch: getComputedStyle(document.documentElement).touchAction,
     }));
-    expect(s.html, name).toBe('none');
-    expect(s.body, name).toBe('none');
+    // Transactions never moves; the scrolling tabs keep iOS's vertical
+    // rubber-band, as native lists do.
+    const y = name === 'Transactions' ? 'none' : 'auto';
+    expect(s.htmlY, name).toBe(y);
+    expect(s.bodyY, name).toBe(y);
+    expect(s.htmlX, name).toBe('none');
+    expect(s.bodyX, name).toBe('none');
+    // Panning only: no pinch or double-tap zoom.
+    expect(s.touch, name).toBe('pan-x pan-y');
     // The screen slides in a few px sideways when a tab opens; clip keeps that
     // from ever widening the page, and once settled nothing sticks out.
     expect(s.clip, name).toBe('clip');

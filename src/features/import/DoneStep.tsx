@@ -1,6 +1,7 @@
 // Step 3: what was imported, and where to go next.
 import type { LocalDate } from '../../core/types';
 import { dateLabel, plural } from './importView';
+import { Check } from '../../ui/icons';
 
 export interface DoneSummary {
   readonly entries: number;
@@ -21,7 +22,7 @@ export function DoneStep({
     <>
       <div className="import-done" role="status" data-testid="import-done">
         <span className="import-done__mark" aria-hidden="true">
-          ✓
+          <Check size={34} />
         </span>
         <p className="import-done__text">
           Imported {plural(s.entries, 'entry', 'entries')}, {plural(s.series, 'repeating item', 'repeating items')} and{' '}

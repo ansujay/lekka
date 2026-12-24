@@ -25,16 +25,16 @@ test('a screen whose code fails to load shows a retry, the rest of the app keeps
   // Back on Insights it fails again (the failure is not cached for good)...
   await nav(page).getByRole('button', { name: 'Insights' }).click();
   await expect(problem).toBeVisible();
-  await problem.getByRole('button', { name: 'Try again' }).click();
+  await problem.getByRole('button', { name: 'Try Again' }).click();
   await expect(problem).toBeVisible();
   // ...and loads once the network is back.
   failing = false;
-  await problem.getByRole('button', { name: 'Try again' }).click();
+  await problem.getByRole('button', { name: 'Try Again' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();
   await expect(problem).toHaveCount(0);
 });
 
-test('Edit Transaction whose code fails to load says so over the page; Try again opens the sheet', async ({ page }) => {
+test('Edit Transaction whose code fails to load says so over the page; Try Again opens the sheet', async ({ page }) => {
   await page.clock.install({ time: NOW });
   // From the start: the chunk is preloaded by the screens whose rows open it
   // (Today on wide screens, History), and that preload fails quietly.
@@ -50,13 +50,13 @@ test('Edit Transaction whose code fails to load says so over the page; Try again
   await row.click();
   const problem = page.getByTestId('chunk-error');
   await expect(problem.getByRole('alert')).toContainText('didn’t load');
-  // "Not now" puts it away and the list is usable again.
-  await problem.getByRole('button', { name: 'Not now' }).click();
+  // "Not Now" puts it away and the list is usable again.
+  await problem.getByRole('button', { name: 'Not Now' }).click();
   await expect(problem).toHaveCount(0);
   await row.click();
   await expect(problem).toBeVisible();
   failing = false;
-  await problem.getByRole('button', { name: 'Try again' }).click();
+  await problem.getByRole('button', { name: 'Try Again' }).click();
   await expect(page.getByRole('dialog', { name: 'Edit Transaction' })).toBeVisible();
   await expect(problem).toHaveCount(0);
 });

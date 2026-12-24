@@ -63,7 +63,7 @@ export function PriorImport({ count }: { readonly count: number }) {
   return (
     <>
       <div className="callout import-callout" role="note" data-testid="import-prior">
-        <p className="import-callout__title">Already imported</p>
+        <p className="import-callout__title">Already Imported</p>
         <p>
           Lekka already holds {plural(count, 'record', 'records')} from a Nudget import. Importing again would double or
           cut parts of your history, so it is not offered.
@@ -78,13 +78,13 @@ export function PriorImport({ count }: { readonly count: number }) {
         <p className="group-footer">Looking for the snapshot…</p>
       ) : snap === null ? (
         <p className="import__lead-text">
-          The snapshot from before the import is no longer on this device. To start over, use Settings → Delete all data
+          The snapshot from before the import is no longer on this device. To start over, use Settings → Delete All Data
           (back up first), or restore a backup made before the import.
         </p>
       ) : (
         <div className="import__actions">
           <button type="button" className="btn btn--secondary btn--large" onClick={() => setConfirm(true)}>
-            Restore the pre-import snapshot
+            Restore the Pre-Import Snapshot
           </button>
           <p className="group-footer">
             Taken {formatDateTime(snap.createdAt)} · {plural(snap.counts.entries, 'entry', 'entries')}
@@ -95,7 +95,7 @@ export function PriorImport({ count }: { readonly count: number }) {
       <p className="status-line" role="status" aria-live="polite">
         {message}
       </p>
-      <Sheet open={confirm} title="Restore snapshot" onClose={() => !busy && setConfirm(false)}>
+      <Sheet open={confirm} title="Restore Snapshot" onClose={() => !busy && setConfirm(false)}>
         {snap && (
           <>
             <p className="sheet-text">
@@ -118,7 +118,7 @@ export function PriorImport({ count }: { readonly count: number }) {
             </p>
             <div className="sheet-actions">
               <button type="button" className="btn btn--primary btn--large" disabled={busy} onClick={restore}>
-                {busy ? 'Restoring…' : 'Restore snapshot'}
+                {busy ? 'Restoring…' : 'Restore Snapshot'}
               </button>
             </div>
           </>

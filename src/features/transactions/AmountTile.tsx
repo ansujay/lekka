@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import { afterSavings, amountOf, displayDigits } from './entry';
-import { SwapGlyph } from './glyphs';
+import { Check, SwapGlyph } from '../../ui/icons';
 import { entryStore, groupRupees, useEntry } from './useEntry';
 
 const SAVED_LABEL_MS = 900;
@@ -98,7 +98,10 @@ export const AmountTile = memo(function AmountTile({
   return (
     <button
       type="button"
-      className={`tile ${income ? 'tile--income' : 'tile--expense'}`}
+      // A mode change turns the tile over like a card (owner, 2026-12-24): to
+      // income one way, back to expense the other. Never on first paint or on
+      // coming back to this tab (flips starts at 0 on mount).
+      className={`tile ${income ? 'tile--income' : 'tile--expense'}${flips > 0 ? (income ? ' tile--flip-in' : ' tile--flip-out') : ''}`}
       aria-label={`${label}, ${money}${sub ? `, ${sub}` : ''}. Switch to ${income ? 'expense' : 'income'}`}
       onClick={() => entryStore.dispatch({ type: 'toggleMode' })}
       data-testid="amount-tile"
@@ -111,7 +114,11 @@ export const AmountTile = memo(function AmountTile({
           key={labelKey}
           className={labelKey !== mountKey ? 'tile__label-text tile__label-text--in' : 'tile__label-text'}
         >
-          {saving ? '✓ Saved' : (hint ?? (income ? '+ Income' : '− Expense'))}
+          {saving ? (
+            <>
+              <Check size={16} className="tile__check" /> Saved
+            </>
+          ) : (hint ?? (income ? '+ Income' : '− Expense'))}
         </span>
       </span>
       <span className="tile__swap" aria-hidden="true">

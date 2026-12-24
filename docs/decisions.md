@@ -66,9 +66,9 @@ They are settled: do not change them without asking the owner.
     (shares, averages, projections) are carried at full precision as numbers
     of paise and rounded only for display, as the brief's "keep full
     precision" requires.
-15. **"From a date onward" defaults to the next due date** (2026-12-23).
+15. **"From a Date Onward" defaults to the next due date** (2026-12-23).
     When an amount or frequency change on a repeating item is applied "From
-    a date onward" in Edit Transaction, the default date is the series' next
+    a Date Onward" in Edit Transaction, the default date is the series' next
     due date: the first occurrence on or after today (today, if an occurrence
     falls today), kept after the start and not after the End Date. If the
     series has no occurrence left, it falls back to today. Today is one tap
@@ -87,3 +87,20 @@ They are settled: do not change them without asking the owner.
     the width beside the safe-area inset is spare. The four tabs stay one
     tap away; the sidebar was not used because its 248px is too wide for a
     667px screen (docs/design.md §7).
+17. **Wording follows Apple's HIG capitalisation; "Note" and "Repeating"**
+    (2026-12-24). The owner overrode the brief's wording. Title-style
+    capitalisation (every word capitalised except articles, coordinating
+    conjunctions and prepositions of four letters or fewer, unless first or
+    last) is used for button labels, sheet and screen titles, menu items,
+    tab titles, segmented items, list row labels, section headings and form
+    field labels: "Delete All Data", "Back Up Now", "Restore from Backup",
+    "Expense Tags". Sentence-style is used for messages, descriptions,
+    footers, placeholders, alert body text and status announcements ("Add a
+    note", "Backup saved."). The entry field is "Note" everywhere in the UI,
+    so Edit Transaction's "Memo" (BRIEF §7.5) is now "Note", and the History
+    filter says "Repeating" like the rest of the app: "View Non-Repeating"
+    and "View Repeating" (BRIEF's "View Non-Recurring"). Only UI text
+    changed: CSV column headers, backup keys, data field names (`memo`,
+    `nonRecurring`) and import parsing are unchanged, and the Delete All
+    Data sheet still asks for the word "delete". BRIEF.md is left as
+    written; this entry takes precedence over its wording.
