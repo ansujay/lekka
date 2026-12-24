@@ -213,7 +213,7 @@ motion.md wins. What follows is a summary.
 | Token | Value | Use |
 | --- | --- | --- |
 | `--dur-press` | 80ms | Key and chip press-in |
-| `--dur-fast` | 160ms | Label fades, tab bar compacting, exits |
+| `--dur-fast` | 160ms | Label fades, exits |
 | `--dur-base` | 240ms | Colour changes, row collapse, scrim |
 | `--dur-slow` | 360ms | Kept for compatibility; springs carry their own durations |
 | `--dur-fade` | 160ms | Opacity-only fades; kept under reduced motion |
@@ -312,15 +312,13 @@ Dimensions are CSS px (= iOS points).
   variant) and label `--accent`, label 600, plus a pill behind the tab:
   inset 4px from the bar, radius full, `--fill-selected`. The pill slides
   between tabs (translateX, `--dur-slow`, `--ease-spring-soft`).
-- **Compact on scroll**: on screens that scroll (Insights, History,
-  Settings), scrolling down more than 8px sets compact: height
-  `--tab-h-compact` 48px, labels fade out (`--dur-fast`), icons stay.
-  Scrolling up 8px, reaching the top, or reaching the end restores it.
-  Transactions never scrolls, so its bar is always full. Scroll containers
-  keep `padding-bottom: var(--tab-clear)` so nothing reflows.
+- **Labels always show**: the bar keeps its full height and its labels on
+  every screen, whatever the scroll (the owner chose this over compacting
+  on scroll, decisions.md #20). Scroll containers keep
+  `padding-bottom: var(--tab-clear)` so nothing hides under it.
 - **Each tab keeps its place** for the session (memory only; a cold start
   opens Transactions at the top): switching away and back restores the
-  scroll offset and the compact state, and screens keep their open state
+  scroll offset, and screens keep their open state
   (History's period, search and open groups, with its measured row heights
   so the offset lands on the same rows; Insights' period and open cards).
 - **Re-tapping the active tab** pops a page pushed in it to the tab's root
@@ -550,10 +548,14 @@ automatically. Enter blurs it.
 
 **Chip rows.** One horizontal scroller holding two flex rows that scroll
 together (`overflow-x: auto`, padding-inline and `scroll-padding-inline`
-16px, scrollbar hidden, `overscroll-behavior-x: contain`). Row 1 holds the
-first ceil(n/2) tags in tag order, row 2 the rest followed by Edit Tags, so
-reading order runs left to right, then down. Income mode: one row. On wide
-screens chips wrap instead. On touch (`pointer: coarse`) each chip's hit area
+16px, scrollbar hidden, `overscroll-behavior-x: contain`). Expense tags fill
+the two rows column by column in tag order: tag 1 top-left, tag 2 under it,
+tag 3 beside tag 1, and so on, with Edit Tags in the next slot. The top of
+the tag list is therefore always what shows without scrolling, and adding or
+archiving a tag never moves the others between rows (decisions.md #19).
+Arrow keys follow the layout: Right / Left move two along the list, Down /
+Up switch rows. Income mode: one row. On wide screens chips wrap instead, in
+list order (`order` on each chip), and Right / Left move one along. On touch (`pointer: coarse`) each chip's hit area
 is 44px tall without changing its look: an invisible `::before` reaching
 (44 − `--chip-h`) / 2 above and below, which the strip's 4px slack and the
 44px row pitch (`--chip-h` + `--chip-gap`, 40 + 8 or 36 + 8) hold without
@@ -904,7 +906,7 @@ The iOS navigation-stack pattern, inside the Settings tab
   Wide: the bar is the page's 52px header row in the content column, the
   title `--fs-title-3` 700.
 - **Content**: a `.screen` like any other, on `--bg`; the page scrolls the
-  document as every screen does, and the tab bar compacts on it as usual.
+  document as every screen does. The tab bar keeps its labels.
   It starts at the top.
 - **Pop**: the back button; Escape (not while a sheet is open; a name being
   edited takes the first Escape); tapping the Settings tab again; or the

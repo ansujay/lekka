@@ -21,7 +21,7 @@ test('loads on Transactions and switches tabs', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('tab bar is fixed and shrinks on scroll down (phone only)', async ({ page, isMobile }) => {
+test('tab bar is fixed and keeps its labels while scrolling (phone only)', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phone layout only');
   await page.goto('/lekka/');
   // History needs some data to scroll through.
@@ -33,9 +33,11 @@ test('tab bar is fixed and shrinks on scroll down (phone only)', async ({ page, 
   await expect(bar).toHaveCSS('position', 'fixed');
   const before = (await bar.boundingBox())?.height ?? 0;
   await page.evaluate(() => window.scrollTo(0, 400));
-  await expect.poll(async () => (await bar.boundingBox())?.height ?? 0).toBeLessThan(before);
-  await page.evaluate(() => window.scrollTo(0, 200));
-  await expect.poll(async () => (await bar.boundingBox())?.height ?? 0).toBe(before);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  await page.waitForTimeout(300);
+  expect((await bar.boundingBox())?.height).toBe(before);
+  await expect(bar.locator('.tabbar__label').first()).toHaveCSS('opacity', '1');
+  await expect(bar.locator('.tabbar__label', { hasText: 'Settings' })).toBeVisible();
 });
 
 test('wide layout shows the sidebar instead of the tab bar', async ({ page, isMobile }) => {

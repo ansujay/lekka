@@ -26,7 +26,7 @@ import { onPopRequest, setSubpageState, subpageState, type SubpageId } from '../
 import { ChevronBack } from '../../ui/icons';
 import { ms, play, reducedMotion, token } from '../../ui/motion';
 import { SHEET, springTo } from '../../ui/spring';
-import { jumpScroll, rememberScrollAt } from '../../ui/useCompactOnScroll';
+import { jumpScroll, rememberScrollAt } from '../../ui/scrollMemory';
 
 /**
  * idle: the root, nothing pushed. push / pop: animating. page: the page is

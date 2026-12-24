@@ -129,9 +129,9 @@ for (const size of LANDSCAPE) {
         expect(overlaps(b, navBox), `${id} is clear of the nav`).toBe(false);
       }
       // The first chip of each row is on screen.
-      for (const name of ['Food', 'Entertainment']) {
-        const b = (await chip(page, name).boundingBox())!;
-        expectInside(b, area, name);
+      for (const row of [0, 1]) {
+        const b = (await page.locator('.chips__row').nth(row).locator('.chip').first().boundingBox())!;
+        expectInside(b, area, `row ${row + 1} first chip`);
         expect(overlaps(b, navBox)).toBe(false);
       }
       // The four destinations stay on screen.

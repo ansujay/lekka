@@ -13,7 +13,7 @@ import { ChunkBoundary } from './ui/ChunkBoundary';
 import { lazyChunk } from './ui/lazyChunk';
 import { TabBar } from './ui/TabBar';
 import { Sidebar } from './ui/Sidebar';
-import { restoreScroll, rememberScroll, useCompactOnScroll } from './ui/useCompactOnScroll';
+import { restoreScroll, rememberScroll } from './ui/scrollMemory';
 import { enterScreen, reducedMotion } from './ui/motion';
 
 const InsightsScreen = lazyChunk(() =>
@@ -179,7 +179,6 @@ function Content() {
 function Shell() {
   // Tab state lives in memory only: a cold start always opens Transactions.
   const [tab, setTab] = useState<TabId>(INITIAL_TAB);
-  const compact = useCompactOnScroll(tab !== 'transactions', tab);
   const current = useRef(tab);
   useLayoutEffect(() => {
     current.current = tab;
@@ -244,7 +243,7 @@ function Shell() {
           </Enter>
         </ChunkBoundary>
       </main>
-      <TabBar active={tab} badge={badge} compact={compact} onSelect={select} />
+      <TabBar active={tab} badge={badge} onSelect={select} />
       <EditHost />
     </div>
   );

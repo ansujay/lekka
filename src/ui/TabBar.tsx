@@ -27,12 +27,11 @@ interface TabBarProps {
   readonly active: TabId;
   /** The destination that shows a dot, if any. */
   readonly badge?: TabId | null;
-  readonly compact: boolean;
   readonly onSelect: (id: TabId) => void;
 }
 
 /** Floating glass capsule. position: fixed (never sticky: iOS 26). */
-export function TabBar({ active, badge = null, compact, onSelect }: TabBarProps) {
+export function TabBar({ active, badge = null, onSelect }: TabBarProps) {
   const index = TABS.findIndex((t) => t.id === active);
   const navRef = useRef<HTMLElement>(null);
   const shown = useRef(active);
@@ -49,7 +48,7 @@ export function TabBar({ active, badge = null, compact, onSelect }: TabBarProps)
     }
   }, [active]);
   return (
-    <nav ref={navRef} className={`tabbar glass glass-spec${compact ? ' tabbar--compact' : ''}`} aria-label="Main">
+    <nav ref={navRef} className="tabbar glass glass-spec" aria-label="Main">
       <div className="tabbar__pill" style={{ ['--i' as string]: index }} aria-hidden="true" />
       {TABS.map((t) => {
         const isActive = t.id === active;
