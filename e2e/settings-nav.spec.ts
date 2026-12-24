@@ -345,8 +345,16 @@ test.describe('pushed pages: interruptions and edits', () => {
     await startFresh(page);
     await openSettings(page);
     await restoreFile(page, syntheticBackup(10));
+    // The root's "Restored…" status line is not kept across tabs; let it go
+    // first, so the root's height is the same before and after.
+    await nav(page).getByRole('button', { name: 'History' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+    await nav(page).getByRole('button', { name: 'Settings' }).click();
+    await expect(settingsTitle(page)).toBeVisible();
     const row = page.getByRole('button', { name: 'Device Diagnostics' });
-    await row.scrollIntoViewIfNeeded();
+    // Scrolled, but not to the very bottom: phone emulation brings a page left
+    // at its bottom back a toolbar's height short on any tab (not this code).
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight - innerHeight - 120));
     const rootY = await page.evaluate(() => window.scrollY);
     expect(rootY).toBeGreaterThan(100);
     // Mid-push to History: back on Settings the page is up, at its top.
@@ -373,9 +381,8 @@ test.describe('pushed pages: interruptions and edits', () => {
     await nav(page).getByRole('button', { name: 'Settings' }).click();
     await expect(settingsTitle(page)).toBeAttached();
     await expect(page.locator('.stack__page')).toHaveCount(0);
-    // Where it was (the root's status line is not kept across tabs, so the
-    // list can be that much shorter).
-    await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - rootY)).toBeLessThanOrEqual(40);
+    // Exactly where it was.
+    await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - rootY)).toBeLessThanOrEqual(2);
     await expect(row).toBeInViewport();
   });
 
