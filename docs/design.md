@@ -516,8 +516,13 @@ whole tile is a button: `aria-label="Expense, ₹280. Switch to income"`.
   cannot overflow the fixed tile. Steps down by length: up to 6 characters
   full size, 7–9 at 0.85×, 10 or more at 0.72×. Shows "₹0" in `--label-3`
   until the first digit.
-- Mode flip: background and numeral colours crossfade over `--dur-base`
-  `--ease-in-out`; the label swaps with a 6px vertical slide. No size change.
+- Mode flip (owner, 2026-12-24): the tile turns over like a card, 420ms. It
+  turns edge-on (`rotateY` 90°, ease-in, 38%) still in the old mode's
+  colours, then swings round in the new mode's with a slight overshoot.
+  Income turns one way, expense back the other. The label is hidden until
+  the turn passes edge-on, then slides in 6px. Never on first paint or on
+  coming back to the tab. Reduced motion: the colours crossfade over
+  `--dur-base` `--ease-in-out`, no turn. No size change.
 - **Save reset**: the moment the save is accepted, the old numeral slides up
   10px and fades (`--dur-fast`, `--ease-in`) while "₹0" rises from 8px below
   (`--dur-base`, `--ease-spring`, starting 70ms late so the two numerals
