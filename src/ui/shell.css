@@ -218,8 +218,8 @@ textarea:focus-visible {
    the icon or label; ringed in the bar's own colour to lift it off the icon. */
 .nav-badge {
   position: absolute;
-  top: calc(50% - 22px); /* the icon's top-right corner: icon + label are 40px, centred */
-  left: calc(50% + 6px);
+  top: calc(50% - 24px); /* the icon's top-right corner: icon + label are 44px, centred */
+  left: calc(50% + 8px);
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -293,8 +293,8 @@ textarea:focus-visible {
   }
 
   .nav-badge {
-    top: calc(50% - 15px);
-    left: calc(50% + 5px);
+    top: calc(50% - 17px);
+    left: calc(50% + 7px);
   }
 
   .screen {

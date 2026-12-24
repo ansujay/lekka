@@ -61,7 +61,7 @@ export function TabBar({ active, badge = null, onSelect }: TabBarProps) {
             aria-label={navLabel(t.label, badge === t.id)}
             onClick={() => onSelect(t.id)}
           >
-            <TabIcon id={t.id} active={isActive} />
+            <TabIcon id={t.id} active={isActive} size={28} />
             {badge === t.id && <NavBadge />}
             <span className="tabbar__label">{t.label}</span>
           </button>

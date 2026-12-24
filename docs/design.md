@@ -306,7 +306,7 @@ Dimensions are CSS px (= iOS points).
 - Height `--tab-h` 62px, radius `--r-full`, `.glass`.
 - Four equal tabs, in order: Transactions, Insights, History, Settings. Each
   tab is a button the full height of the bar (about 88px wide on a 393px
-  phone). Icon 24px above label (`--fs-caption` capped
+  phone). Icon 28px (drawn about 22–24px; owner, 2026-12-24) above label (`--fs-caption` capped
   `min(0.7rem, 12px)`), 2px gap.
 - Inactive: icon and label `--label-2`, label 500. Active: icon (filled
   variant) and label `--accent`, label 600, plus a pill behind the tab:
@@ -336,7 +336,8 @@ Dimensions are CSS px (= iOS points).
   tab's accessible name carries the meaning ("Settings, backup due").
 - Semantics: `<nav aria-label="Main">`, `aria-current="page"` on the active
   tab; labels stay in the accessibility tree when visually hidden.
-- Icons (`src/ui/icons.tsx`; 24 grid, `currentColor`, stroke 1.75, round
+- Icons (`src/ui/icons.tsx`; 24 grid, 28px in the bar and rail, 20px in the
+  sidebar, `currentColor`, stroke 1.75, round
   caps and joins). Selected = a solid shape with the detail knocked out,
   reaching the same outer edge as the outline (one evenodd path, no masks),
   so nothing shrinks or jumps on selection:
