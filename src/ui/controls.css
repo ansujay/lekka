@@ -187,6 +187,20 @@
   color: var(--label-1);
 }
 
+/* Quiet: no box until used, like the entry note and History search. A
+   placeholder says what it is; the fill shows while focused or filled. Not
+   for fields that have no placeholder (e.g. the delete confirmation). */
+.text-input--quiet {
+  border-color: transparent;
+  background: transparent;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.text-input--quiet:focus,
+.text-input--quiet:not(:placeholder-shown) {
+  background: var(--fill);
+}
+
 .field-label {
   display: block;
   margin: var(--sp-4) 0 6px;
