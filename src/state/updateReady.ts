@@ -22,21 +22,25 @@ interface RegistrationLike extends EventTarget {
 
 /**
  * Calls `onReady` once a new worker is waiting while an older one controls the
- * page. On a first install there is no controller, so nothing is reported.
+ * page. A first install is not an update: no worker controls the page when it
+ * starts. That is checked at the start, not when it ends, because the first
+ * worker claims the page at once and Safari can show it as the controller
+ * before it delivers the worker's 'installed' event.
  */
-export function watchForUpdate(reg: RegistrationLike, hasController: () => boolean, onReady: () => void): void {
-  if (reg.waiting && hasController()) onReady();
+export function watchForUpdate(reg: RegistrationLike, controller: () => unknown, onReady: () => void): void {
+  const current = controller();
+  if (reg.waiting && current && current !== reg.waiting) onReady();
   reg.addEventListener('updatefound', () => {
     const worker = reg.installing;
-    if (!worker) return;
+    if (!worker || !controller()) return;
     worker.addEventListener('statechange', () => {
-      if (worker.state === 'installed' && hasController()) onReady();
+      if (worker.state === 'installed') onReady();
     });
   });
 }
 
 export function trackRegistration(reg: ServiceWorkerRegistration): void {
-  watchForUpdate(reg, () => navigator.serviceWorker.controller !== null, setReady);
+  watchForUpdate(reg, () => navigator.serviceWorker.controller, setReady);
 }
 
 const subscribe = (l: () => void): (() => void) => {

@@ -104,10 +104,18 @@ export const CrossGlyph = stroked('M6.5 6.5l11 11M17.5 6.5l-11 11', 10);
 export const PlusGlyph = stroked('M12 5.5v13M5.5 12h13', 20);
 export const MinusGlyph = stroked('M5.5 12h13', 20);
 export const FilterGlyph = stroked('M4 7h16M7 12h10M10 17h4', 20);
-export const BackspaceGlyph = stroked(
-  'M9.3 5h9.2A2.5 2.5 0 0 1 21 7.5v9a2.5 2.5 0 0 1-2.5 2.5H9.3a2 2 0 0 1-1.52-.7l-4.7-5.5a1.25 1.25 0 0 1 0-1.6l4.7-5.5A2 2 0 0 1 9.3 5zM11.75 9.5l5 5M16.75 9.5l-5 5',
-  26,
-);
+/** Backspace: a solid key shape with the × cut out (one evenodd path), to match the ✓ key's solid circle. */
+export function BackspaceGlyph({ size = 34, className }: GlyphProps) {
+  return (
+    <Svg size={size} className={className}>
+      <path
+        fill="currentColor"
+        fillRule="evenodd"
+        d="M9.6 4H19a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H9.6a2.6 2.6 0 0 1-2-.93l-5.1-5.97a1.7 1.7 0 0 1 0-2.2l5.1-5.97A2.6 2.6 0 0 1 9.6 4zM15.81 12.00L17.76 13.94A1 1 0 0 1 16.34 15.36L14.40 13.41L12.46 15.36A1 1 0 0 1 11.04 13.94L12.99 12.00L11.04 10.06A1 1 0 0 1 12.46 8.64L14.40 10.59L16.34 8.64A1 1 0 0 1 17.76 10.06z"
+      />
+    </Svg>
+  );
+}
 /** Two opposed arrows: the tile flips between expense and income. */
 export const SwapGlyph = stroked('M7.5 19.5v-15M4 8l3.5-3.5L11 8M16.5 4.5v15M13 16l3.5 3.5L20 16', 16);
 export const PencilGlyph = stroked('M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5zM13.5 7l3 3', 15);

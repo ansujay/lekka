@@ -607,12 +607,10 @@
   transition-timing-function: var(--ease-out);
 }
 
-/* ✓ is the one key that stands out: an accent circle in its cell, grey
-   until there is something to save. The circle, not the cell, changes on press. */
-.key--check,
-.key--check:active,
-.key--check[data-pressed] {
-  background: transparent;
+/* ⌫ and ✓ are a pair (owner, 2026-12-24): solid shapes of one size, centred
+   on the 0's line, both grey until there is something to delete or save.
+   They press like the digits. */
+.key--check {
   color: var(--on-accent);
 }
 
@@ -621,8 +619,8 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  height: min(100% - 8px, 56px);
-  aspect-ratio: 1;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--accent);
   translate: -50% -50%;
@@ -639,16 +637,23 @@
   transition-duration: var(--dur-press);
 }
 
-.key--check.is-disabled,
-.key--check.is-disabled:active,
-.key--check.is-disabled[data-pressed] {
-  color: var(--label-4);
+.key--back.is-disabled,
+.key--check.is-disabled {
+  background: transparent;
   transform: none;
   cursor: default;
 }
 
+.key--back.is-disabled {
+  color: var(--label-4);
+}
+
+.key--check.is-disabled {
+  color: var(--bg);
+}
+
 .key--check.is-disabled::before {
-  background: var(--fill);
+  background: var(--label-4);
 }
 
 /* ---------- Today (wide only) ---------- */

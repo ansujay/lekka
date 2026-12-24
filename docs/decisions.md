@@ -156,3 +156,8 @@ They are settled: do not change them without asking the owner.
     and the Home Screen app keep separate data. Both Home Screen tips are
     hidden once the app runs from the Home Screen. Keep the page in step
     with the app when behaviour it describes changes.
+23. **⌫ and ✓ are a matching pair** (2026-12-24). The keypad's ✓ was a 50px
+    circle beside a 22px outline ⌫, and the owner found them inconsistent.
+    Both are now solid shapes about 28px wide, centred on the 0's line, and
+    both dim when there is nothing to delete or save. The ✓ need not be the
+    loudest key: with Submit Expense When Tagged on, tapping a tag saves.

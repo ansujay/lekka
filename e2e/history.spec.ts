@@ -82,6 +82,29 @@ async function chooseFilter(page: Page, name: string): Promise<void> {
 }
 
 /**
+ * Waits until the virtualised list has drawn the rows for where the page is
+ * scrolled to. Right after a jump the DOM still holds the old window's rows.
+ */
+async function rowsDrawn(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const list = document.querySelector('[data-testid="history-list"]');
+    if (!list) return false;
+    const box = list.getBoundingClientRect();
+    const from = Math.max(0, box.top);
+    const to = Math.min(innerHeight, box.bottom);
+    if (to <= from) return true;
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (const el of list.querySelectorAll('[data-key]')) {
+      const b = el.getBoundingClientRect();
+      top = Math.min(top, b.top);
+      bottom = Math.max(bottom, b.bottom);
+    }
+    return top <= from + 40 && bottom >= to - 40;
+  });
+}
+
+/**
  * Row labels matching `re` across the whole list. The list is virtualised, so
  * this scrolls through it, collecting what each window renders.
  */
@@ -89,6 +112,7 @@ async function collectRows(page: Page, re: RegExp): Promise<string[]> {
   const seen = new Set<string>();
   await page.evaluate(() => scrollTo(0, 0));
   for (let i = 0; i < 200; i++) {
+    await rowsDrawn(page);
     for (const l of await page.getByTestId('history-list').locator('button[aria-label]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''))) {
       if (re.test(l)) seen.add(l);
     }
