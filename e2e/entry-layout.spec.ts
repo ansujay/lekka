@@ -393,3 +393,34 @@ test('the numeral is at the centre of the amount tile on a phone', async ({ page
   await expect(amount(page)).toHaveText('₹12,34,567');
   await expect.poll(offset).toBeLessThan(1);
 });
+
+test('⌫ and ✓ are a matching pair, centred with the 0 and their columns, and dim together', async ({ page }) => {
+  await page.goto('/lekka/');
+  await startFresh(page);
+  const back = page.getByTestId('key-backspace');
+  const save = page.getByTestId('key-save');
+  await expect(back).toHaveAttribute('aria-disabled', 'true');
+  await expect(save).toHaveAttribute('aria-disabled', 'true');
+  await page.getByTestId('key-5').click();
+  await expect(back).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(save).not.toHaveAttribute('aria-disabled', 'true');
+  const m = await page.evaluate(() => {
+    const key = (id: string) => document.querySelector<HTMLElement>(`[data-testid="key-${id}"]`)!;
+    const mid = (r: DOMRect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width });
+    const disc = getComputedStyle(key('save'), '::before');
+    return {
+      back: mid(key('backspace').querySelector('path')!.getBoundingClientRect()),
+      check: mid(key('save').querySelector('svg')!.getBoundingClientRect()),
+      disc: parseFloat(disc.width),
+      zero: mid(key('0').getBoundingClientRect()),
+      seven: mid(key('7').getBoundingClientRect()),
+      nine: mid(key('9').getBoundingClientRect()),
+    };
+  });
+  expect(Math.abs(m.back.w - m.disc)).toBeLessThanOrEqual(1);
+  for (const el of [m.back, m.check]) expect(Math.abs(el.y - m.zero.y)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(m.back.x - m.seven.x)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(m.check.x - m.nine.x)).toBeLessThanOrEqual(0.5);
+  await back.click();
+  await expect(back).toHaveAttribute('aria-disabled', 'true');
+});

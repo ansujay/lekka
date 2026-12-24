@@ -92,6 +92,7 @@ export const Keypad = memo(function Keypad({
   readonly onCheck: () => void;
 }) {
   const action = useEntry((s) => checkAction(s, submitOnTag));
+  const empty = useEntry((s) => s.draft.digits === '');
   const digit = (n: number) => () => entryStore.dispatch({ type: 'digit', digit: n });
   return (
     <div className="keypad" role="group" aria-label="Keypad">
@@ -101,8 +102,9 @@ export const Keypad = memo(function Keypad({
         </Key>
       ))}
       <Key
-        className="key--icon"
+        className={`key--back${empty ? ' is-disabled' : ''}`}
         label="Delete Digit"
+        disabled={empty}
         testId="key-backspace"
         skipTab={wide}
         onPress={() => entryStore.dispatch({ type: 'backspace' })}
@@ -121,7 +123,7 @@ export const Keypad = memo(function Keypad({
         skipTab={wide}
         onPress={onCheck}
       >
-        <Check size={26} />
+        <Check size={19} strokeWidth={3} />
       </Key>
     </div>
   );

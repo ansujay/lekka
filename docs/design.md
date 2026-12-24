@@ -600,13 +600,17 @@ nothing moves after first paint.
   keyboard and VoiceOver work (handle `click` only when `event.detail === 0`).
 - Pressed: a `--fill` rounded cell under the finger and `scale(.95)` over
   `--dur-press`; release over `--dur-fast` `--ease-out`.
-- ⌫: backspace glyph, `aria-label="Delete Digit"`; long press (500ms)
-  clears to 0.
-- ✓: an `--accent` circle (the cell's height less 8px, at most 56px)
-  centred in its cell, with an `--on-accent` check, `aria-label="Save"`. On
-  press the circle turns `--accent-pressed`. When it cannot save (amount 0,
-  or no tag selected with submitOnTag off) the circle is `--fill` with a
-  `--label-4` glyph and `aria-disabled="true"`, and keeps its place.
+- ⌫ and ✓ are a pair of solid shapes (owner, 2026-12-24; decisions #23),
+  centred on the 0's line and in their columns: the hit area is still the
+  whole cell, and they press like the digits.
+- ⌫: a solid backspace glyph, 28 × 23px, `--label-1` with the × cut out,
+  `aria-label="Delete Digit"`; long press (500ms) clears to 0. With nothing
+  typed it is `--label-4` and `aria-disabled="true"`.
+- ✓: a 28px `--accent` circle with an `--on-accent` check,
+  `aria-label="Save"`. On press the circle turns `--accent-pressed`. When it
+  cannot save (amount 0, or no tag selected with submitOnTag off) the circle
+  is `--label-4` with a `--bg` check and `aria-disabled="true"`, and keeps
+  its place.
 
 ### 8.7 Tag chip
 
@@ -871,11 +875,11 @@ because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: no
   `focusable="false"` (the control around a glyph carries its name). No text
   characters as icons: their look comes from a fallback font.
 - **Stroke rule** (on-screen line about 1.25–1.75px): 22px and up 1.75;
-  18–21px 2; 14–17px 2.25; under 14px 2.5. Checks a step heavier: 2.25 on
-  the 26px ✓ key, 2.5 below that (14px chip, 16px menu / import / "Saved",
+  18–21px 2; 14–17px 2.25; under 14px 2.5. Checks a step heavier: 3 on
+  the 19px check in the ✓ key's circle, else 2.5 (14px chip, 16px menu / import / "Saved",
   34px import-done mark). The 10px cross in the 22px clear circle is 3.
-- Glyphs: tab icons (8.1); More (filled dots); Backspace (2.5 corner
-  radii, softened nose); Check; Swap (both shafts 4.5–19.5); Pencil (with a
+- Glyphs: tab icons (8.1); More (filled dots); Backspace (solid, 3 corner
+  radii, softened nose, × cut out); Check; Swap (both shafts 4.5–19.5); Pencil (with a
   ferrule line); Up/down chevrons; Chevron (one right chevron for History
   rows 12px, Insights cards, import rows and Settings rows 14px, rotated 90°
   when open); ChevronBack (the pushed page's back button: 15 tall on the 24
