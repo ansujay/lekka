@@ -11,6 +11,7 @@ import { FREQUENCIES, type Entry, type Frequency, type Kind, type LocalDate, typ
 import { useApp, useAppState, useClock } from '../../state/react';
 import { nextSegment } from '../../ui/PeriodSelector';
 import { Sheet } from '../../ui/Sheet';
+import { FIT_SHEET } from '../../ui/sheetMath';
 import { UpDownGlyph } from '../transactions/glyphs';
 import { groupRupees } from '../transactions/useEntry';
 import { closeEdit, noteRestored, useEditTarget, type EditTarget } from './editTarget';
@@ -519,8 +520,9 @@ function EditSheet({
                   enterKeyHint="done"
                   className="edit__amount-input"
                   // Exactly as wide as the digits (tabular, so one `ch` each) plus room
-                  // for the caret, so the currency symbol sits against the number.
-                  style={{ width: `calc(${Math.max(1, form.amount.length)}ch + 3px)` }}
+                  // for the caret and the focus fill's 4px sides (edit.css), so the
+                  // currency symbol sits against the number.
+                  style={{ width: `calc(${Math.max(1, form.amount.length)}ch + 3px + 2 * var(--sp-1))` }}
                   value={form.amount}
                   aria-describedby={showProblem && problem === 'amount' ? `${ids}-problem` : undefined}
                   onChange={(e) => set({ amount: cleanAmount(e.target.value) })}
@@ -627,7 +629,7 @@ function EditSheet({
         </div>
       </ConfirmSheet>
 
-      <ConfirmSheet open={confirm === 'apply'} title="Apply change" tall onCancel={() => setConfirm(null)}>
+      <ConfirmSheet open={confirm === 'apply'} title="Apply change" onCancel={() => setConfirm(null)}>
         <p className="sheet-text">
           This item has repeated since {longDate(form.date)}. Apply the new{' '}
           {form.amount !== initial.amount && form.frequency !== initial.frequency
@@ -721,19 +723,16 @@ function EditSheet({
   );
 }
 
-/** A small sheet (half detent on phone, dialog on wide) asking one question. */
+/** A small sheet (as tall as its content on phone, dialog on wide) asking one question. */
 function ConfirmSheet({
   open,
   title,
   onCancel,
-  tall = false,
   children,
 }: {
   readonly open: boolean;
   readonly title: string;
   readonly onCancel: () => void;
-  /** Opens at full height (the content would not fit the half detent). */
-  readonly tall?: boolean;
   readonly children: ReactNode;
 }) {
   return (
@@ -742,8 +741,7 @@ function ConfirmSheet({
       onClose={onCancel}
       title={title}
       closeLabel="Cancel"
-      detents={tall ? ['half', 'full'] : ['half']}
-      initialDetent={tall ? 'full' : 'half'}
+      {...FIT_SHEET}
     >
       <div className="confirm">{children}</div>
     </Sheet>

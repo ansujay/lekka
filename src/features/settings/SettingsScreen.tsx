@@ -10,10 +10,11 @@ import { ChunkBoundary } from '../../ui/ChunkBoundary';
 import { LargeTitle } from '../../ui/LargeTitle';
 import { lazyChunk } from '../../ui/lazyChunk';
 import { Sheet } from '../../ui/Sheet';
+import { FIT_SHEET } from '../../ui/sheetMath';
 import { reducedMotion } from '../../ui/motion';
 import { applyTheme } from '../../state/theme';
 import { InstallNotice } from '../data/InstallNotice';
-import { backUpNow, backupOutcomeMessage, csvOutcomeMessage, exportCsv } from '../data/operations';
+import { backUpNow, backupOutcomeMessage, csvOutcomeMessage, exportCsv, formatCalendarDate } from '../data/operations';
 import { RestoreButton } from '../data/RestoreButton';
 import { SnapshotList } from '../data/SnapshotList';
 import { openImport } from '../import/importHost';
@@ -31,7 +32,7 @@ const THEMES: readonly { id: ThemeChoice; label: string }[] = [
 
 const PERSIST_TEXT: Record<PersistStatus, string> = {
   protected: 'Protected',
-  'not-protected': 'Not protected (back up regularly)',
+  'not-protected': 'Not protected',
   unknown: 'Unknown',
 };
 
@@ -173,7 +174,7 @@ function DeleteAllSheet({
     );
   };
   return (
-    <Sheet open={open} title="Delete all data" onClose={close}>
+    <Sheet open={open} title="Delete all data" onClose={close} {...FIT_SHEET}>
       <p className="sheet-text">
         This removes every entry, repeating item and tag from this device, and resets settings.
       </p>
@@ -199,7 +200,8 @@ function DeleteAllSheet({
         className="text-input"
         type="text"
         autoComplete="off"
-        autoCapitalize="off"
+        autoCapitalize="none"
+        autoCorrect="off"
         spellCheck={false}
         value={typed}
         onChange={(e) => setTyped(e.target.value)}
@@ -327,6 +329,11 @@ export function SettingsScreen() {
           </span>
         </li>
       </ul>
+      {persist === 'not-protected' && (
+        <p className="group-footer" data-testid="persist-advice">
+          The browser may clear this app’s data when storage runs low, so back up regularly.
+        </p>
+      )}
 
       <h2 className="group-title">Snapshots</h2>
       <SnapshotList onDone={setMessage} />
@@ -404,7 +411,7 @@ export function SettingsScreen() {
         )}
         <li className="group__row">
           <span>Build date</span>
-          <span className="group__value">{__BUILD_DATE__}</span>
+          <span className="group__value">{formatCalendarDate(__BUILD_DATE__)}</span>
         </li>
         <li className="group__row group__row--action">
           <a className="row-action" href={`${import.meta.env.BASE_URL}diag.html`}>

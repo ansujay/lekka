@@ -70,8 +70,9 @@ Theme: `:root` holds light values. Dark values apply under
 `prefers-color-scheme: dark` unless `<html data-theme="light">`, and always
 under `<html data-theme="dark">`. Settings → Theme writes `data-theme`
 (removed for System). Also set `<meta name="theme-color">` per scheme to
-`--bg`, and `apple-mobile-web-app-status-bar-style` to `black-translucent` so
-content runs under the status bar (pad with `--safe-t`).
+`--bg`, and `apple-mobile-web-app-status-bar-style` to `default`: the
+installed app's status bar takes the page background and its text follows
+the system scheme. Screens still pad the top with `--safe-t`.
 
 ### 2.1 Contrast (WCAG 2.x, computed)
 
@@ -369,11 +370,12 @@ Sheet:
   §7.5) and snaps back if kept.
 - Open: slides up (`--dur-slow`, `--ease-spring-soft`), scrim fades in.
   Reduced motion: both fade.
-- Initial detent: ⋯ sheet half; Tags and Edit Transaction full. Questions
-  asked over Edit Transaction (Discard changes?, Delete repeating item?) are
-  nested sheets at half; "Apply change" (All occurrences / From a date
-  onward) opens full because its date field would not fit (decided in
-  Phase 5).
+- Initial detent: Tags and Edit Transaction full. A `fit` sheet is as tall
+  as its header and content, capped at full (then its body scrolls): the ⋯
+  sheet, the questions asked over Edit Transaction (Discard changes?, Delete
+  repeating item?, Apply change), Restore backup, Restore snapshot and
+  Delete all data. So the primary button sits just above the home indicator,
+  with no empty panel under it.
 - `Sheet` props (Phase 5): `closeLabel` (default "Close") and an optional
   trailing `action` ({ label, onClick, disabled }) for Save. Every way of
   closing (Close, Escape, scrim, drag) calls `onClose`; an owner with unsaved
@@ -640,7 +642,9 @@ nothing moves after first paint.
   - Repeating: `↻` 12px after the name; share rows read "₹499 yearly" on
     the second line.
   - Separator: none between entry rows (the date dividers separate days);
-    group and nested rows keep a hairline inset 60px. Pressed: `--fill` background. Rows are buttons opening Edit
+    group and nested rows keep a hairline inset 60px. Pressed: `--fill` background, shown after 70ms so a
+    scroll that starts on a row does not flash it (also Settings action rows and Insights card heads); release
+    clears it at once. Rows are buttons opening Edit
     Transaction.
 - **Repeating group row** (Group by Date, shorter periods): same row with a
   `↻` well, "Repeating · N", the total, and a rotating chevron; expands in
@@ -676,10 +680,14 @@ All capsule (`--r-full`), `--fs-body` 600, `user-select: none`.
 | Destructive | `--expense-tint` | `--expense` | 50 or 44 |
 | Round icon | `--fill`, 36px circle | `--label-1` | 44 hit |
 
-Pressed: Plain at opacity .6; others `filter: brightness(.94)` (dark 1.15)
-and scale .98. Disabled: opacity .4 and `aria-disabled`. Focus (every
-control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
-`:focus-visible` only.
+Pressed: Plain at opacity .6 (also the other text buttons: tag Archive /
+Restore / Delete, Archived toggle, a button value pill, an unselected
+segment); others `filter: brightness(.94)` (dark 1.15) and scale .98.
+Disabled: opacity .4 and `aria-disabled`. Focus (every control but text
+fields): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
+`:focus-visible` only. `:hover` styles sit inside `@media (hover: hover)`,
+because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: none`
+(no link preview or callout on a long press); text fields keep their menu.
 
 ### 8.11 Segmented period selector
 
@@ -704,6 +712,12 @@ control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
   `--label-3`. Separators inset 16px.
 - Inputs in rows: borderless, values right aligned, `--fs-input`. Amounts
   use `inputmode="numeric"` and tabular figures.
+- Text fields (everywhere) draw no focus ring: the caret is `--accent` and
+  the field shows its own quiet cue while focused: a `--fill` background on
+  borderless fields (note, memo, search, tag names, currency symbol), an
+  `--accent` border on a boxed `.text-input`, an `--accent` 1.5px inset
+  hairline on a value pill. Free-text fields that are not prose (search,
+  the delete confirmation) turn off autocapitalise and autocorrect.
 - Toggle: 51×31, track `--fill` off / `--accent` on, white 27px knob
   (`--knob`) with a shadow; the whole row toggles it (`role="switch"`).
 - Date: native `<input type="date">` shown as a value pill (`--fill`, radius
@@ -778,5 +792,6 @@ control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
 - `prefers-reduced-motion` per section 6; `prefers-reduced-transparency` per
   section 5.
 - Touch targets at least 44 × 44, including round buttons and segments.
-- Focus is visible (`:focus-visible` ring), trapped in sheets and dialogs,
-  and restored on close.
+- Focus is visible (`:focus-visible` ring; text fields use their focus fill
+  or border, section 8.12), trapped in sheets and dialogs, and restored on
+  close.
