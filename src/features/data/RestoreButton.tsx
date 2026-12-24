@@ -3,6 +3,7 @@ import type { BackupFileV1 } from '../../core/backup';
 import type { RestoreResult } from '../../state/app';
 import { useApp, useAppState } from '../../state/react';
 import { Sheet } from '../../ui/Sheet';
+import { FIT_SHEET } from '../../ui/sheetMath';
 import { formatDateTime, liveCounts, plural, readBackupFile } from './operations';
 
 function resultMessage(r: RestoreResult): string {
@@ -87,7 +88,7 @@ export function RestoreButton({
         data-testid="restore-file"
         onChange={onFile}
       />
-      <Sheet open={backup !== null} title="Restore backup" onClose={close}>
+      <Sheet open={backup !== null} title="Restore backup" onClose={close} {...FIT_SHEET}>
         {backup && counts && (
           <>
             <p className="sheet-text">

@@ -66,3 +66,14 @@ export function settle(
   for (const d of detents) if (Math.abs(d.offset - projected) < Math.abs(best.offset - projected)) best = d;
   return { detent: best.detent };
 }
+
+/**
+ * Sheet props for a sheet as tall as its content and no taller: confirmations
+ * and short forms, so the primary button sits right above the home indicator
+ * with no empty panel under it (docs/design.md 8.4). A constant, so the
+ * sheet's effects do not re-run on every render.
+ */
+export const FIT_SHEET = { detents: ['fit'], initialDetent: 'fit' } as const satisfies {
+  detents: readonly Detent[];
+  initialDetent: Detent;
+};

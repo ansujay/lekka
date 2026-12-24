@@ -112,11 +112,24 @@
   flex: 1;
   min-width: 0;
   min-height: var(--hit);
-  border: 0;
+  padding: 0 var(--sp-2);
+  margin-right: calc(-1 * var(--sp-2));
+  /* The focus fill is a 32px band inside the 44px field (transparent top and
+     bottom borders), so it does not touch the row's separators. */
+  border: 6px solid transparent;
+  border-inline-width: 0;
+  border-radius: 8px / 14px;
   background: transparent;
+  background-clip: padding-box;
   color: var(--label-1);
   text-align: right;
   font-size: var(--fs-input);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+/* Focus is a quiet fill, as on the entry note (no ring, shell.css). */
+.edit__text:focus {
+  background-color: var(--fill);
 }
 
 .edit__text::placeholder {
@@ -150,9 +163,13 @@
 .edit__amount-input {
   max-width: 100%;
   min-height: var(--hit);
-  padding: 0;
-  border: 0;
+  padding: 0 var(--sp-1);
+  margin-right: calc(-1 * var(--sp-1));
+  border: 6px solid transparent;
+  border-inline-width: 0;
+  border-radius: 8px / 14px;
   background: transparent;
+  background-clip: padding-box;
   color: inherit;
   font: inherit;
   font-size: max(16px, var(--fs-title-3));
@@ -160,8 +177,14 @@
   text-align: right;
 }
 
+/* Focus is the same quiet fill band as the memo. */
+.edit__amount-input:focus {
+  background-color: var(--fill);
+}
+
 .edit__amount > span {
-  margin-right: 2px;
+  /* 2px from the digits: the input's 4px padding is taken back. */
+  margin-right: calc(2px - var(--sp-1));
   font-size: max(16px, var(--fs-title-3));
   color: var(--label-2);
 }

@@ -55,13 +55,15 @@ test('persistent storage status refreshes when the app returns to view', async (
   await startFresh(page);
   await openSettings(page);
   const status = page.getByTestId('persist-status');
-  await expect(status).toHaveText(/Not protected/);
+  await expect(status).toHaveText('Not protected');
+  await expect(page.getByTestId('persist-advice')).toContainText('back up regularly');
   await page.evaluate(() => {
     (window as unknown as { __persisted: boolean }).__persisted = true;
     document.dispatchEvent(new Event('visibilitychange'));
     window.dispatchEvent(new Event('focus'));
   });
   await expect(status).toHaveText('Protected');
+  await expect(page.getByTestId('persist-advice')).toHaveCount(0);
 });
 
 test('the tagged-submit toggle is a native switch', async ({ page }) => {

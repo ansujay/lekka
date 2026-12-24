@@ -346,6 +346,29 @@ test.describe('sheet', () => {
     await expect(dialog).toBeHidden();
   });
 
+  test('phone: Restore backup fits its content, so its primary button shows without scrolling', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout only');
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    await page.getByTestId('restore-file').setInputFiles({
+      name: 'lekka-backup-2026-12-01.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(syntheticBackup(3), 'utf8'),
+    });
+    const dialog = page.getByRole('dialog', { name: 'Restore backup' });
+    await expect(dialog).toBeVisible();
+    await resting(async () => (await dialog.boundingBox())?.y ?? -1);
+    const button = dialog.getByRole('button', { name: 'Merge backup' });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    expect(await dialog.locator('.sheet__body').evaluate((el) => el.scrollTop)).toBe(0);
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
   test('wide: a centred dialog without a grabber', async ({ page, isMobile }) => {
     test.skip(isMobile, 'wide layout only');
     await page.goto('/lekka/');

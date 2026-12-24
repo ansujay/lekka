@@ -3,6 +3,7 @@ import type { SnapshotReason } from '../../storage/schema';
 import type { SnapshotSummary } from '../../storage/snapshots';
 import { useApp, useAppState } from '../../state/react';
 import { Sheet } from '../../ui/Sheet';
+import { FIT_SHEET } from '../../ui/sheetMath';
 import { formatDateTime, plural } from './operations';
 
 const REASON: Record<SnapshotReason, string> = {
@@ -95,7 +96,7 @@ export function SnapshotList({ onDone }: { readonly onDone: (message: string) =>
           ))}
         </ul>
       )}
-      <Sheet open={confirm !== null} title="Restore snapshot" onClose={() => !busy && setConfirm(null)}>
+      <Sheet open={confirm !== null} title="Restore snapshot" onClose={() => !busy && setConfirm(null)} {...FIT_SHEET}>
         {confirm && (
           <>
             <p className="sheet-text">
