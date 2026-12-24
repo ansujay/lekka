@@ -18,11 +18,11 @@ const REPEAT_LABEL: Record<Repeat, string> = {
   yearly: 'Yearly',
 };
 
-// Detents for the shared sheet (docs/design.md §8.4: the ⋯ sheet opens at half).
-// Passed by spread so this file builds against the interim sheet as well.
+// Detents for the shared sheet (docs/design.md §8.4): the ⋯ sheet is as tall
+// as its rows and Done, no taller, so no empty panel sits under them.
 const sheetLayout = {
-  detents: ['half', 'full'],
-  initialDetent: 'half',
+  detents: ['fit'],
+  initialDetent: 'fit',
 } as const;
 
 /**

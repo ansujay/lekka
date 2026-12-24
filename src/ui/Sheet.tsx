@@ -91,6 +91,24 @@ function unlockScroll(): void {
   window.scrollTo(0, lockedY);
 }
 
+/**
+ * Height the panel needs to show its handle and all of its content: the
+ * handle, the content's extent and the body's own bottom padding (without the
+ * detent offset the body adds to it, which is the current `--sheet-off`).
+ */
+function fitHeight(panel: HTMLElement, body: HTMLElement | null): number {
+  const handle = panel.querySelector<HTMLElement>('.sheet__handle')?.offsetHeight ?? 0;
+  if (!body) return panel.offsetHeight;
+  const top = body.getBoundingClientRect().top - body.scrollTop;
+  let bottom = 0;
+  for (const child of Array.from(body.children)) bottom = Math.max(bottom, child.getBoundingClientRect().bottom - top);
+  const style = getComputedStyle(body);
+  const off = parseFloat(panel.style.getPropertyValue('--sheet-off')) || 0;
+  const pad = Math.max(0, parseFloat(style.paddingBottom) - off);
+  // `bottom` is measured from the body's top edge, so it already holds its top padding.
+  return Math.ceil(handle + bottom + pad);
+}
+
 interface DragState {
   startY: number;
   startOffset: number;
@@ -130,8 +148,10 @@ export function Sheet({
   });
 
   const geometry = useCallback(() => {
-    const full = panelRef.current?.offsetHeight ?? 0;
-    return { full, offsets: detentOffsets(live.current.detents, window.innerHeight, full) };
+    const p = panelRef.current;
+    const full = p?.offsetHeight ?? 0;
+    const fit = live.current.detents.includes('fit') && p ? fitHeight(p, bodyRef.current) : full;
+    return { full, offsets: detentOffsets(live.current.detents, window.innerHeight, full, fit) };
   }, []);
 
   const offsetOf = useCallback(
@@ -303,7 +323,25 @@ export function Sheet({
     }
     const onResize = (): void => goTo(detent.current, false);
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    // A `fit` sheet follows its content: if a row appears or goes, it springs
+    // to the new height (not mid-drag, which owns the panel).
+    let ro: ResizeObserver | undefined;
+    const body = bodyRef.current;
+    if (live.current.detents.includes('fit') && body && typeof ResizeObserver === 'function') {
+      let first = true;
+      ro = new ResizeObserver(() => {
+        if (first) {
+          first = false;
+          return;
+        }
+        if (detent.current === 'fit' && !drag.current && !live.current.wide) goTo('fit', true);
+      });
+      for (const child of Array.from(body.children)) ro.observe(child);
+    }
+    return () => {
+      window.removeEventListener('resize', onResize);
+      ro?.disconnect();
+    };
   }, [phase, wide, goTo, stopSpring]);
 
   // Modal behaviour: stack, scroll lock, Escape, Tab trap.
