@@ -230,6 +230,46 @@ test.describe('History', () => {
   });
 });
 
+test.describe('History compact bar', () => {
+  test('scrolled, the bar names the period on screen, with its year; at the top it says History', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'the compact bar is the phone layout');
+    await boot(page, historyBackup({ entries: 600 }));
+    await openHistory(page);
+    const bar = page.locator('.navbar');
+    const barTitle = page.getByTestId('navbar-title');
+    // The bar is decoration: its text changes are never read out.
+    await expect(bar).toHaveAttribute('aria-hidden', 'true');
+    await expect(bar.locator('[aria-live]')).toHaveCount(0);
+    await expect(bar).not.toHaveClass(/is-collapsed/);
+    await expect(barTitle).toHaveText('History');
+
+    for (const y of [1500, 4000, 9000]) {
+      await page.evaluate((top) => scrollTo(0, top), y);
+      await expect(bar).toHaveClass(/is-collapsed/);
+      // The card under the bar's bottom edge: the last card head above it.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const edge = document.querySelector('.navbar')?.getBoundingClientRect().bottom ?? 0;
+              const heads = [...document.querySelectorAll<HTMLElement>('.hcard-head__title')]
+                .filter((h) => h.getBoundingClientRect().top < edge)
+                .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+              const card = heads.at(-1)?.textContent ?? '';
+              const text = document.querySelector('[data-testid="navbar-title"]')?.textContent ?? '';
+              return card !== '' && text.startsWith(card) && / \d{4}$/.test(text) ? 'ok' : `${card} / ${text}`;
+            }),
+          { message: `bar title at ${y}` },
+        )
+        .toBe('ok');
+    }
+
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(bar).not.toHaveClass(/is-collapsed/);
+    await expect(barTitle).toHaveText('History');
+  });
+});
+
 test.describe('Edit Transaction', () => {
   test('edit a one-off: amount, date and tag persist', async ({ page }) => {
     const errors = collectErrors(page);

@@ -13,7 +13,7 @@ import { PeriodSelector } from '../../ui/PeriodSelector';
 import { preloadEdit } from '../edit/editTarget';
 import { FilterMenu } from './FilterMenu';
 import { HistoryList } from './HistoryList';
-import { HistoryModel } from './model';
+import { barTitle, HistoryModel } from './model';
 import './history.css';
 
 // The period type is kept for the session (switching tabs and back keeps it),
@@ -124,6 +124,12 @@ export function HistoryScreen() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // The compact bar names the period on screen once the large title has
+  // scrolled away (docs/design.md §8.3).
+  const [currentCard, setCurrentCard] = useState<string | null>(null);
+  const current = currentCard === null ? undefined : model?.summaries.find((s) => s.period.key === currentCard);
+  const compactTitle = current ? barTitle(current.period) : null;
+
   const searching = deferredSearch.trim() !== '';
   const stale = search !== deferredSearch;
 
@@ -131,6 +137,7 @@ export function HistoryScreen() {
     <section className="screen history">
       <LargeTitle
         title="History"
+        compactTitle={compactTitle}
         trailing={<FilterMenu grouping={grouping} view={view} onGrouping={onGrouping} onView={onView} />}
       />
       <div className="history__controls">
@@ -188,6 +195,7 @@ export function HistoryScreen() {
             onToggle={onToggle}
             symbol={symbol}
             today={today}
+            onCurrent={setCurrentCard}
           />
         )}
       </div>

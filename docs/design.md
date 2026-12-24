@@ -366,6 +366,14 @@ Dimensions are CSS px (= iOS points).
   at rest; once the large title passes under it (IntersectionObserver on a
   sentinel), the bar becomes `.glass.glass--flat` and an inline title
   (`--fs-body` 600, centred) fades in over `--dur-fade`.
+- History's collapsed bar names the period on screen instead of "History":
+  the card under the bar's bottom edge, fed from the virtual list, always
+  with its year ("December 2026", "14 – 20 Dec 2026", "Mon 21 Dec 2026").
+  Back at the top it reads "History" again. The bar is `aria-hidden` (the
+  h1 names the screen), so the changing text is never announced.
+- Pulled down past the top (iOS rubber-band on the scrolling tabs, §7), the
+  large title grows from its left edge in proportion to the pull, up to
+  1.06; not under reduced motion.
 - Wide: no compact bar; title `--fs-title-1` 700 in a 52px header row.
 
 ### 8.4 Bottom sheet (phone) and dialog (wide)
