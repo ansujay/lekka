@@ -1,28 +1,29 @@
-body {
-  margin: 0;
-  padding: calc(var(--safe-t) + var(--sp-4)) calc(var(--sp-4) + var(--safe-r)) calc(var(--sp-10) + var(--safe-b))
-    calc(var(--sp-4) + var(--safe-l));
-  background: var(--bg);
-  color: var(--label-1);
+/* Device checklist content (checks.ts), scoped to .diag: shared by the
+   standalone diag.html and the Device Diagnostics page in Settings, so
+   nothing here reaches the rest of the app. */
+
+.diag {
   font-size: var(--fs-subhead);
+  -webkit-user-select: text;
+  user-select: text;
 }
 
-h1 {
+.diag h1 {
   font-size: var(--fs-title-1);
   margin: 0 0 var(--sp-2);
 }
 
-h2 {
+.diag h2 {
   font-size: var(--fs-title-3);
   margin: var(--sp-6) 0 var(--sp-2);
 }
 
-p {
+.diag p {
   margin: var(--sp-2) 0;
   color: var(--label-2);
 }
 
-button {
+.diag button {
   font: inherit;
   min-height: var(--hit);
   padding: 0 var(--sp-4);
@@ -35,12 +36,12 @@ button {
   touch-action: manipulation;
 }
 
-button.primary {
+.diag button.primary {
   background: var(--accent);
   color: var(--on-accent);
 }
 
-pre {
+.diag pre {
   margin: var(--sp-2) 0;
   padding: var(--sp-3);
   background: var(--surface);
@@ -52,14 +53,14 @@ pre {
   -webkit-user-select: text;
 }
 
-.rounded-sample {
+.diag .rounded-sample {
   font-family: var(--font-rounded);
   font-size: 2.5rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.blur-test {
+.diag .blur-test {
   position: relative;
   height: 320px;
   border-radius: var(--r-md);
@@ -67,7 +68,7 @@ pre {
   background: var(--surface);
 }
 
-.blur-test__list {
+.diag .blur-test__list {
   height: 100%;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -76,14 +77,14 @@ pre {
   list-style: none;
 }
 
-.blur-test__list li {
+.diag .blur-test__list li {
   padding: var(--sp-3) var(--sp-4);
   font-variant-numeric: tabular-nums;
   background: linear-gradient(90deg, var(--accent-tint), var(--income-tint));
   border-bottom: 1px solid var(--separator);
 }
 
-.blur-test__bar {
+.diag .blur-test__bar {
   position: absolute;
   left: var(--sp-4);
   right: var(--sp-4);
