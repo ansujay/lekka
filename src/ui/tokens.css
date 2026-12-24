@@ -103,8 +103,8 @@
   --tab-clear: calc(var(--tab-h) + var(--tab-bottom) + 16px);
   --nav-h: 44px;
   --sidebar-w: 248px;
-  --key-h: 64px;
-  --key-gap: 8px;
+  --key-h: 58px;
+  --key-gap: 6px;
   --chip-h: 40px;
   --chip-gap: 8px;
   --tile-h: 112px;
@@ -163,7 +163,7 @@
 /* Compact phones (iPhone SE / mini class heights) */
 @media (max-height: 700px) {
   :root {
-    --key-h: 52px;
+    --key-h: 48px;
     --key-gap: 6px;
     --chip-h: 36px;
     --chip-gap: 8px; /* 36 + 8: a 44px row pitch, so the chips' 44px hit areas meet without overlapping */

@@ -144,7 +144,7 @@
 .tile {
   position: relative;
   flex: 3 0 var(--tile-h);
-  max-height: calc(var(--tile-h) * 1.6);
+  max-height: calc(var(--tile-h) * 1.3);
   margin: 0 var(--gutter);
   padding: 6px var(--sp-4);
   display: flex;

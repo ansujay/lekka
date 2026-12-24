@@ -388,7 +388,7 @@ content that loads late. Top to bottom:
 
 1. **Header** (44px, at `--safe-t`): sentence left, ⋯ button right.
 2. **Spacer** (flex: 1).
-3. **Amount tile** (at least `--tile-h`, at most 1.6 × `--tile-h`).
+3. **Amount tile** (at least `--tile-h`, at most 1.3 × `--tile-h`).
 4. 8px, **Memo** (`--memo-h`).
 5. **Spacer** (flex: 1).
 6. 12px, **Chip rows** (2 × `--chip-h` + `--chip-gap`). Income mode shows one
@@ -401,7 +401,10 @@ up to its cap), the rest is split between the two spacers, so the controls
 stay anchored low without one empty band under the header. The table below
 is the minimum layout, before that spare height is shared out.
 
-Vertical budget (y in px from the top of the screen):
+Vertical budget (y in px from the top of the screen). The keys were made
+smaller (64 → 58, 52 → 48) so the keypad sits lower; the rows above it in
+this table are from before that, and the 30px (16px compact) it frees goes
+to the tile and the spacers:
 
 | Element | iPhone 15/16, 393×852 (insets 59 / 34) | iPhone SE, 375×667 (insets 20 / 0) |
 | --- | --- | --- |
@@ -414,7 +417,7 @@ Vertical budget (y in px from the top of the screen):
 | Gap | 12 | 12 |
 | Chip row 1 / row 2 | 374–414 / 422–462 (40, gap 8) | 265–301 / 309–345 (36, gap 8) |
 | Gap | 12 | 12 |
-| Keypad | 474–754 (4 × 64 + 3 × 8) | 355–581 (4 × 52 + 3 × 6) |
+| Keypad | 504–754 (4 × 58 + 3 × 6) | 371–581 (4 × 48 + 3 × 6) |
 | Gap | 12 | 12 |
 | Tab bar | 766–828 (62) | 593–655 (62) |
 | Below bar | 24 (home indicator) | 12 |
@@ -436,7 +439,7 @@ skeleton of the same box (`--fill`, radius `--r-xs`, 1em × 14ch) holds the
 place; the swap is opacity only. ⋯ button: 36px circle `--fill`, glyph
 `--label-1`, 44px hit area, `aria-label="Date and repeat"`.
 
-**Amount tile.** Inset at the gutter, height from `--tile-h` up to 1.6 ×
+**Amount tile.** Inset at the gutter, height from `--tile-h` up to 1.3 ×
 `--tile-h` (fixed at `--tile-h` on wide screens), radius `--r-xl`. The
 numeral sits at the tile's optical centre: a shrinkable 36px space above it
 balances the reserved line below it and the room under the digits. The
