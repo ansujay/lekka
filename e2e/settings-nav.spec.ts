@@ -53,6 +53,29 @@ function line(from: { x: number; y: number }, to: { x: number; y: number }, step
   }));
 }
 
+/** Taps a push row and, `ms` later (inside the move), runs `then` in the page. Reports whether the move was still running. */
+async function midPush(page: Page, id: string, ms: number, then: 'escape' | 'history' | 'settings'): Promise<boolean> {
+  return page.evaluate(
+    async ([rowId, wait, action]) => {
+      document.querySelector<HTMLElement>(`[data-push="${rowId}"]`)?.click();
+      await new Promise((r) => setTimeout(r, wait));
+      const layer = document.querySelector('.stack__page');
+      const moving = !!layer?.classList.contains('is-frozen') && layer.getAnimations().length > 0;
+      if (action === 'escape') {
+        (document.activeElement ?? document.body).dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        );
+      } else {
+        const label = action === 'history' ? 'History' : 'Settings';
+        const nav = document.querySelector('nav[aria-label="Main"]');
+        [...(nav?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.includes(label))?.click();
+      }
+      return moving;
+    },
+    [id, ms, then] as const,
+  );
+}
+
 test.describe('Settings rows', () => {
   test('a chevron only on rows that push; actions end in “…” and have none', async ({ page }) => {
     await page.goto('/lekka/');
@@ -159,12 +182,17 @@ test.describe('pushed pages', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    await page.getByRole('button', { name: 'Expense Tags', exact: true }).click();
+    // Read the move just after the tap, while it runs (--dur-fade, 160ms).
+    const moves = await page.evaluate(async () => {
+      document.querySelector<HTMLElement>('[data-push="tags-expense"]')?.click();
+      await new Promise((r) => setTimeout(r, 30));
+      const el = document.querySelector('.stack__page');
+      return (el?.getAnimations() ?? []).map((a) =>
+        Object.keys((a.effect as KeyframeEffect).getKeyframes()[0] ?? {}),
+      );
+    });
     const layer = page.locator('.stack__page');
-    // Mid-move it fades and never leaves its place.
-    const moves = await layer.evaluate((el) =>
-      el.getAnimations().map((a) => Object.keys((a as Animation & { effect: KeyframeEffect }).effect.getKeyframes()[0] ?? {})),
-    );
+    expect(moves.flat()).toContain('opacity');
     expect(moves.flat()).not.toContain('transform');
     await expect(layer).not.toHaveClass(/is-frozen/);
     const main = await page.locator('main.app__main').boundingBox();
@@ -252,6 +280,130 @@ test.describe('pushed pages', () => {
   });
 });
 
+test.describe('pushed pages: interruptions and edits', () => {
+  test('a pop during the push turns it round', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    expect(await midPush(page, 'tags-income', 80, 'escape')).toBe(true);
+    await expect(page.locator('.stack__page')).toHaveCount(0);
+    await expect(settingsTitle(page)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Income Tags', exact: true })).toBeFocused();
+    // And the Settings tab, tapped during a push, does the same.
+    expect(await midPush(page, 'tags-expense', 80, 'settings')).toBe(true);
+    await expect(page.locator('.stack__page')).toHaveCount(0);
+    await expect(settingsTitle(page)).toBeVisible();
+  });
+
+  test('a double tap on a row pushes once, and the root takes no taps while a page is up', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    await page.evaluate(() => {
+      const row = document.querySelector<HTMLElement>('[data-push="tags-income"]');
+      row?.click();
+      row?.click();
+      document.querySelector<HTMLElement>('[data-push="diagnostics"]')?.click();
+    });
+    await expect(page.locator('.stack__page')).toHaveCount(1);
+    const sub = page.getByRole('region', { name: 'Income Tags' });
+    await expect(sub).toBeVisible();
+    expect(await page.locator('.stack__root').evaluate((el) => (el as HTMLElement).inert)).toBe(true);
+    await expect(page.locator('.stack__page')).not.toHaveClass(/is-frozen/);
+    await sub.getByRole('button', { name: 'Back to Settings' }).click();
+    await expect(settingsTitle(page)).toBeVisible();
+  });
+
+  test('leaving the tab mid-push or mid-pop comes back to the right page at the right place', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    await restoreFile(page, syntheticBackup(10));
+    const row = page.getByRole('button', { name: 'Device Diagnostics' });
+    await row.scrollIntoViewIfNeeded();
+    const rootY = await page.evaluate(() => window.scrollY);
+    expect(rootY).toBeGreaterThan(100);
+    // Mid-push to History: back on Settings the page is up, at its top.
+    expect(await midPush(page, 'diagnostics', 80, 'history')).toBe(true);
+    await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+    await nav(page).getByRole('button', { name: 'Settings' }).click();
+    const sub = page.getByRole('region', { name: 'Device Diagnostics' });
+    await expect(sub.getByRole('heading', { level: 1, name: 'Device Diagnostics' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    // Mid-pop to History: back on Settings the root is up, where it was left.
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await page.evaluate(async () => {
+      document.querySelector<HTMLElement>('.subpage-bar__back')?.click();
+      await new Promise((r) => setTimeout(r, 80));
+      const nav = document.querySelector('nav[aria-label="Main"]');
+      [...(nav?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.includes('History'))?.click();
+    });
+    await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+    await nav(page).getByRole('button', { name: 'Settings' }).click();
+    await expect(settingsTitle(page)).toBeAttached();
+    await expect(page.locator('.stack__page')).toHaveCount(0);
+    // Where it was (the root's status line is not kept across tabs, so allow
+    // for the list being that much shorter).
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(rootY - 40);
+    await expect(row).toBeInViewport();
+  });
+
+  test('coming back to the tab finds a scrolled page where it was', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    await page.getByRole('button', { name: 'Device Diagnostics' }).click();
+    const sub = page.getByRole('region', { name: 'Device Diagnostics' });
+    await expect(page.locator('.stack__page')).not.toHaveClass(/is-frozen/);
+    await expect(sub.getByText('crypto.randomUUID: true')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await nav(page).getByRole('button', { name: 'Insights' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible();
+    await nav(page).getByRole('button', { name: 'Settings' }).click();
+    await expect(sub).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(500, -1);
+  });
+
+  test('a name being typed is kept when the page goes back', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    let sub = await openTagsPage(page, 'Expense');
+    // Typed, never blurred or confirmed: Back (a tap on iOS does not blur).
+    await sub.getByRole('textbox', { name: 'Rename Food' }).fill('Meals');
+    await sub.getByRole('button', { name: 'Back to Settings' }).click();
+    await expect(settingsTitle(page)).toBeVisible();
+    sub = await openTagsPage(page, 'Expense');
+    expect((await names(sub))[0]).toBe('Meals');
+
+    // Typed, then away to another tab by the keyboard shortcut (no blur first).
+    await sub.getByRole('textbox', { name: 'Rename Groceries' }).fill('Market');
+    await page.keyboard.press('Meta+3');
+    await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+    await nav(page).getByRole('button', { name: 'Settings' }).click();
+    await expect(sub).toBeVisible();
+    expect((await names(sub)).slice(0, 2)).toEqual(['Meals', 'Market']);
+    await page.reload();
+    await openTagsPage(page, 'Expense');
+    expect((await names(page.getByRole('region', { name: 'Expense Tags' }))).slice(0, 2)).toEqual(['Meals', 'Market']);
+  });
+
+  test('wide: the page sits in the content column beside the sidebar', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'wide layout');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const sub = await openTagsPage(page, 'Income');
+    const layer = await page.locator('.stack__page').boundingBox();
+    const sidebar = await page.locator('.sidebar').boundingBox();
+    expect(layer?.x).toBe((sidebar?.x ?? 0) + (sidebar?.width ?? 0));
+    // The bar is the page's header row, not fixed over the window.
+    expect(await sub.locator('.subpage-bar').evaluate((el) => getComputedStyle(el).position)).toBe('relative');
+    await expect(nav(page).getByRole('button', { name: 'Settings' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(settingsTitle(page)).toBeVisible();
+  });
+});
+
 test.describe('edge swipe back (touch)', () => {
   test.beforeEach(({ isMobile, browserName }) => {
     test.skip(!isMobile || browserName !== 'chromium', 'phone, touch through CDP');
@@ -319,6 +471,65 @@ test.describe('edge swipe back (touch)', () => {
     await expect(sub).toBeVisible();
     expect(await restingX(layer)).toBe(0);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+  });
+
+  test('a second finger during a swipe does not leave the page stuck', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const sub = await openTagsPage(page, 'Expense');
+    const cdp = await page.context().newCDPSession(page);
+    const a = (x: number) => ({ x, y: 420, id: 1 });
+    const b = { x: 300, y: 600, id: 2 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [a(6)] });
+    for (const x of [20, 40, 60, 80]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [a(x)] });
+      await new Promise((r) => setTimeout(r, 16));
+    }
+    // A second finger lands and lifts while the first is still dragging.
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [a(80), b] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [a(80)] });
+    for (const x of [120, 160, 200]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [a(x)] });
+      await new Promise((r) => setTimeout(r, 16));
+    }
+    // The page still follows the first finger.
+    expect((await page.locator('.stack__page').boundingBox())?.x).toBeGreaterThan(150);
+    await new Promise((r) => setTimeout(r, 150));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(sub).toBeHidden();
+    await expect(settingsTitle(page)).toBeVisible();
+    // Nothing is left half-way: the next push and Back work.
+    const again = await openTagsPage(page, 'Income');
+    await again.getByRole('button', { name: 'Back to Settings' }).click();
+    await expect(settingsTitle(page)).toBeVisible();
+  });
+
+  test('a cancelled swipe on a scrolled page leaves it where it was', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const sub = await openTagsPage(page, 'Expense');
+    await page.evaluate(() => window.scrollTo(0, 200));
+    const y = await page.evaluate(() => window.scrollY);
+    expect(y).toBeGreaterThan(100);
+    const cdp = await page.context().newCDPSession(page);
+    await touchDrag(cdp, line({ x: 6, y: 300 }, { x: 80, y: 302 }, 8), 150);
+    await expect(page.locator('.stack__page')).not.toHaveClass(/is-frozen/);
+    await expect(sub).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(y, 0);
+  });
+
+  test('under reduced motion the swipe still follows the finger and settles at once', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const sub = await openTagsPage(page, 'Expense');
+    const cdp = await page.context().newCDPSession(page);
+    await touchDrag(cdp, line({ x: 6, y: 420 }, { x: 70, y: 420 }, 8), 150);
+    await expect(sub).toBeVisible();
+    await expect(page.locator('.stack__page')).not.toHaveClass(/is-frozen/);
+    await touchDrag(cdp, line({ x: 6, y: 420 }, { x: 220, y: 420 }, 10), 150);
+    await expect(sub).toBeHidden();
+    await expect(settingsTitle(page)).toBeVisible();
   });
 
   test('dragging a tag handle on the page reorders and does not pop it', async ({ page }) => {
