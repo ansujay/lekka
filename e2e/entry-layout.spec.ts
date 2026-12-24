@@ -374,3 +374,22 @@ test.describe('⋯ sheet rows', () => {
     }
   });
 });
+
+test('the numeral is at the centre of the amount tile on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto('/lekka/');
+  await startFresh(page);
+  const offset = (): Promise<number> =>
+    page.getByTestId('amount-tile').evaluate((tile) => {
+      const mid = (el: Element): number => {
+        const r = el.getBoundingClientRect();
+        return r.top + r.height / 2;
+      };
+      const num = tile.querySelector('.tile__num');
+      return num ? Math.abs(mid(num) - mid(tile)) : Infinity;
+    });
+  await expect.poll(offset).toBeLessThan(1);
+  for (const k of ['1', '2', '3', '4', '5', '6', '7']) await page.getByTestId(`key-${k}`).click();
+  await expect(amount(page)).toHaveText('₹12,34,567');
+  await expect.poll(offset).toBeLessThan(1);
+});
