@@ -489,7 +489,7 @@ Tags: an inset dashed outline), so the chip has no border to offset that
 area.
 
 **Keypad.** Grid of 3 columns × 4 rows, gap `--key-gap`, at the gutter:
-`1 2 3 / 4 5 6 / 7 8 9 / ⌫ 0 ✓`. Key width on 393px: (361 − 16) / 3 = 115px.
+`1 2 3 / 4 5 6 / 7 8 9 / ⌫ 0 ✓`. Key width on 393px: (361 − 12) / 3 ≈ 116px.
 
 **Landscape phone** (section 7). A grid with no page scrolling, padded by
 the safe areas (at least 8px top, 12px bottom, 16px trailing) and by
