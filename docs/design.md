@@ -509,7 +509,7 @@ nothing moves after first paint.
 
 ### 8.6 Keypad key
 
-- Height `--key-h` (64; 52 compact), radius `--r-md`, **no fill, no
+- Height `--key-h` (58; 48 compact), radius `--r-md`, **no fill, no
   shadow**: plain digits on the background, so the 3×4 grid reads as a keypad
   by itself and the chips above are the only pills. The whole cell is the hit
   area. Digit `--font-rounded`, `min(1.85rem, 31px)`, 500, `--label-1`,
