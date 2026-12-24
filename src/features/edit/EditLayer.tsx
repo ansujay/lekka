@@ -12,7 +12,7 @@ import { useApp, useAppState, useClock } from '../../state/react';
 import { nextSegment } from '../../ui/PeriodSelector';
 import { Sheet } from '../../ui/Sheet';
 import { FIT_SHEET } from '../../ui/sheetMath';
-import { UpDownGlyph } from '../transactions/glyphs';
+import { CrossGlyph, MinusGlyph, PlusGlyph, UpDownGlyph } from '../../ui/icons';
 import { groupRupees } from '../transactions/useEntry';
 import { closeEdit, noteRestored, useEditTarget, type EditTarget } from './editTarget';
 import {
@@ -366,7 +366,9 @@ function EditSheet({
                     setPicking(true);
                   }}
                 >
-                  <span aria-hidden="true">✕</span>
+                  <span aria-hidden="true">
+                    <CrossGlyph strokeWidth={3} />
+                  </span>
                 </button>
               )}
             </li>
@@ -475,7 +477,9 @@ function EditSheet({
                       aria-label="Remove End Date"
                       onClick={() => set({ endDate: '' })}
                     >
-                      <span aria-hidden="true">✕</span>
+                      <span aria-hidden="true">
+                    <CrossGlyph strokeWidth={3} />
+                  </span>
                     </button>
                   </span>
                 )}
@@ -569,7 +573,7 @@ function EditSheet({
                   disabled={form.savingsPct <= 0}
                   onClick={() => set({ savingsPct: Math.max(0, form.savingsPct - 1) })}
                 >
-                  −
+                  <MinusGlyph />
                 </button>
                 <input
                   type="range"
@@ -590,7 +594,7 @@ function EditSheet({
                   disabled={form.savingsPct >= 100}
                   onClick={() => set({ savingsPct: Math.min(100, form.savingsPct + 1) })}
                 >
-                  +
+                  <PlusGlyph />
                 </button>
               </div>
             </section>

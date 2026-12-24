@@ -100,6 +100,23 @@ textarea:focus-visible {
   border: 0;
 }
 
+/* Glyphs in running text (src/ui/icons.tsx): the repeat mark after a name is
+   sized in em, so it follows Dynamic Type; a tag without an emoji shows a
+   tag outline in its well. */
+.glyph-inline {
+  display: inline-block;
+  width: 0.82em;
+  height: 0.82em;
+  vertical-align: -0.1em;
+  color: var(--label-2);
+}
+
+.glyph-tag {
+  display: inline-block;
+  vertical-align: middle;
+  color: var(--label-3);
+}
+
 /* ---------- Layout ---------- */
 
 /* Wraps the app under the import flow (App.tsx): no box of its own. */

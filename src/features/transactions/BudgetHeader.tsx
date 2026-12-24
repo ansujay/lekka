@@ -8,7 +8,7 @@ import type { AppState } from '../../state/app';
 import { useAppState } from '../../state/react';
 import { selectIndex } from '../../state/selectors';
 import { Roll } from '../../ui/Roll';
-import { MoreGlyph } from './glyphs';
+import { MoreGlyph } from '../../ui/icons';
 
 const identity = (s: AppState): AppState => s;
 

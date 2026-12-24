@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import { afterSavings, amountOf, displayDigits } from './entry';
-import { SwapGlyph } from './glyphs';
+import { Check, SwapGlyph } from '../../ui/icons';
 import { entryStore, groupRupees, useEntry } from './useEntry';
 
 const SAVED_LABEL_MS = 900;
@@ -111,7 +111,11 @@ export const AmountTile = memo(function AmountTile({
           key={labelKey}
           className={labelKey !== mountKey ? 'tile__label-text tile__label-text--in' : 'tile__label-text'}
         >
-          {saving ? '✓ Saved' : (hint ?? (income ? '+ Income' : '− Expense'))}
+          {saving ? (
+            <>
+              <Check size={16} className="tile__check" /> Saved
+            </>
+          ) : (hint ?? (income ? '+ Income' : '− Expense'))}
         </span>
       </span>
       <span className="tile__swap" aria-hidden="true">

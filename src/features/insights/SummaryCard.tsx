@@ -3,7 +3,7 @@ import { formatMoney, roundRupees } from '../../core/money';
 import type { SummaryCard as Card } from '../../core/insights';
 import type { PeriodType } from '../../core/types';
 import { Roll } from '../../ui/Roll';
-import { Arrow, Chevron, Collapse, MeasureChart, useSessionOpen, type PickedValue } from './parts';
+import { Arrow, CardChevron, Collapse, MeasureChart, useSessionOpen, type PickedValue } from './parts';
 import type { InsightsData } from './useInsights';
 import { comparison, directionWord, isGood, MEASURE_NAME, projectionSentence, unitName } from './wording';
 import type { ChartPoint } from '../../core/insights';
@@ -61,7 +61,7 @@ export function SummaryCard({
             <Arrow dir={card.direction} />
           </span>
           <span className="icard__name">{name}</span>
-          <Chevron />
+          <CardChevron />
         </span>
         <span className="icard__figure" data-testid={`summary-${card.measure}-figure`}>
           {card.measure === 'budget' ? (

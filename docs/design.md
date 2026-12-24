@@ -70,7 +70,7 @@ Non-colour cue for each semantic:
 | Over budget | The word "over"; Budget chart bar below the zero line |
 | Above / below average | Arrow icon pointing up / down; flat dash when neutral |
 | Projection | Lighter bar tip **plus** a 1px dashed top edge on the tip |
-| Repeating | `↻` glyph after the tag name, with visually hidden text "repeating" |
+| Repeating | Repeat glyph (a loop with two arrowheads) after the tag name, with visually hidden text "repeating" |
 
 Theme: `:root` holds light values. Dark values apply under
 `prefers-color-scheme: dark` unless `<html data-theme="light">`, and always
@@ -326,22 +326,20 @@ Dimensions are CSS px (= iOS points).
   tab's accessible name carries the meaning ("Settings, backup due").
 - Semantics: `<nav aria-label="Main">`, `aria-current="page"` on the active
   tab; labels stay in the accessibility tree when visually hidden.
-- Icons (inline SVG, 24×24 viewBox, `stroke="currentColor"`, width 1.75,
-  round caps and joins; active variants fill the main shape):
-  - **Transactions**: circle r=9 at the centre with a plus inside (lines
-    8–16 both ways). Active: filled circle, plus knocked out.
-  - **Insights**: three vertical rounded bars of rising height (centres
-    x = 6, 12, 18; heights 6, 11, 16; width 3.5, radius 1.75) standing on
-    y = 20. Active: filled bars.
-  - **History**: clock face (circle r=9) with hands to 12 and 4 o'clock,
-    drawn counter-clockwise from 9 o'clock round to 10:30 so the ring is
-    open between them; the stroke ends at the tip of a right-angle chevron
-    whose bisector is the arc's tangent (pointing down-left). Active: ring
-    and arrow unchanged plus a solid inner face (r=6.25), hands knocked out
-    (filling the whole ring would swallow the arrowhead).
-  - **Settings**: three horizontal lines (y = 6, 12, 18, x 4–20) each with a
-    round knob r=2.5 at x = 8, 16, 11 (a slider stack: simpler and crisper
-    than a gear at 24px). Active: knobs filled.
+- Icons (`src/ui/icons.tsx`; 24 grid, `currentColor`, stroke 1.75, round
+  caps and joins). Selected = a solid shape with the detail knocked out,
+  reaching the same outer edge as the outline (one evenodd path, no masks),
+  so nothing shrinks or jumps on selection:
+  - **Transactions**: circle r=9 with a plus (8.25–15.75 both ways).
+    Selected: disc r=9.9, plus knocked out.
+  - **Insights**: three rounded bars, low, high, mid (bottoms at 20.6).
+    Selected: solid 6-unit bars.
+  - **History**: clock face drawn counter-clockwise from 9 o'clock round to
+    10:30, ending at a right-angle arrowhead tangent to the arc; hands to 12
+    and 4. Selected: ring and arrow unchanged plus a solid face r=6.9 with
+    the hands knocked out.
+  - **Settings**: a six-tooth gear (tip r=9, root r=6.6) with a hub r=2.75.
+    Selected: solid gear, hub knocked out.
 
 ### 8.2 Sidebar (wide)
 
@@ -687,7 +685,7 @@ nothing moves after first paint.
   - Name `--fs-body`; memo `--fs-subhead` `--label-2`, one line, ellipsis.
   - Trailing amount `--fs-body` 500 tabular with sign: `−₹280` in
     `--expense`, `+₹60,000` in `--income`.
-  - Repeating: `↻` 12px after the name; share rows read "₹499 yearly" on
+  - Repeating: the repeat glyph (0.82em, `--label-2`) after the name; share rows read "₹499 yearly" on
     the second line.
   - Separator: none between entry rows (the date dividers separate days);
     group and nested rows keep a hairline inset 60px. Pressed: `--fill` background, shown after 70ms so a
@@ -695,7 +693,7 @@ nothing moves after first paint.
     clears it at once. Rows are buttons opening Edit
     Transaction.
 - **Repeating group row** (Group by Date, shorter periods): same row with a
-  `↻` well, "Repeating · N", the total, and a rotating chevron; expands in
+  repeat-glyph well, "Repeating · N", the total, and a rotating chevron; expands in
   place.
 - **Group by Tag row**: emoji well, name, "N% of spending" second line,
   total trailing, chevron; expanded entries indent 16px and show
@@ -834,6 +832,30 @@ because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: no
   move within the chip group and Enter / Space saves (or selects) the
   focused chip; typing a letter in the chip group jumps to the first tag
   starting with it; Escape clears the amount, or closes an open sheet.
+
+### 8.15 Icons
+
+- One family in `src/ui/icons.tsx`: original paths on a 24 grid,
+  `currentColor`, round caps and joins, `aria-hidden="true"` and
+  `focusable="false"` (the control around a glyph carries its name). No text
+  characters as icons: their look comes from a fallback font.
+- **Stroke rule** (on-screen line about 1.25–1.75px): 22px and up 1.75;
+  18–21px 2; 14–17px 2.25; under 14px 2.5. Checks a step heavier: 2.25 on
+  the 26px ✓ key, 2.5 below that (14px chip, 16px menu / import / "Saved",
+  34px import-done mark). The 10px cross in the 22px clear circle is 3.
+- Glyphs: tab icons (8.1); More (filled dots); Backspace (2.5 corner
+  radii, softened nose); Check; Swap (both shafts 4.5–19.5); Pencil (with a
+  ferrule line); Up/down chevrons; Chevron (one right chevron for History
+  rows 12px, Insights cards, import rows and Settings rows 14px, rotated 90°
+  when open); Filter; Search; trend arrow and dash; Repeat (a loop with two
+  arrowheads: 0.82em after a name, 20px in the Repeating well); Cross;
+  Plus / Minus (20px, stepper buttons); Info and Warning (18px, before
+  import warning titles, `--accent` / `--expense`); Tag outline (18px,
+  `--label-3`, a tag without an emoji).
+- Signs in text stay text: "+ Income" / "− Expense", signed amounts, "·".
+- App icon (`scripts/make-icons.mjs`): a white L (16 thick, round ends) and
+  a coin (r=12, top and right edges level with the L's) on a vertical
+  gradient #5c5ce6 → #3b3bc2; maskable variant drawn at 0.78.
 
 ## 9. Accessibility checklist
 

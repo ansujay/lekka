@@ -4,14 +4,22 @@
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-const BG = [0x46, 0x46, 0xd2];
+// Background: a slight vertical gradient around the accent (#4646d2).
+const BG_TOP = [0x5c, 0x5c, 0xe6];
+const BG_BOTTOM = [0x3b, 0x3b, 0xc2];
 const FG = [0xff, 0xff, 0xff];
 
-// Shapes in a 100-unit square. rr = rounded rect, c = circle.
+/** Background colour at height t (0 top, 1 bottom) of the full-bleed square. */
+function bg(t) {
+  return BG_TOP.map((c, i) => c + (BG_BOTTOM[i] - c) * t);
+}
+
+// Shapes in a 100-unit square. rr = rounded rect, c = circle. The L is 16
+// thick with round ends; the coin's top and right edges line up with the L's.
 const SHAPES = [
-  { t: 'rr', x: 31, y: 24, w: 13, h: 52, r: 6.5 },
-  { t: 'rr', x: 31, y: 63, w: 40, h: 13, r: 6.5 },
-  { t: 'c', cx: 64, cy: 37, r: 10 },
+  { t: 'rr', x: 28.5, y: 22, w: 16, h: 55.5, r: 8 },
+  { t: 'rr', x: 28.5, y: 61.5, w: 47.5, h: 16, r: 8 },
+  { t: 'c', cx: 64, cy: 34, r: 12 },
 ];
 
 function inside(s, x, y) {
@@ -39,7 +47,8 @@ function render(size, scale) {
       }
       const a = cov / (SS * SS);
       const o = py * (size * 4 + 1) + 1 + px * 4;
-      for (let i = 0; i < 3; i++) raw[o + i] = Math.round(BG[i] * (1 - a) + FG[i] * a);
+      const back = bg((py + 0.5) / size);
+      for (let i = 0; i < 3; i++) raw[o + i] = Math.round(back[i] * (1 - a) + FG[i] * a);
       raw[o + 3] = 255;
     }
   }
@@ -84,13 +93,10 @@ writeFileSync('public/icons/icon-512.png', png(512, 1));
 writeFileSync('public/icons/icon-maskable-512.png', png(512, 0.78)); // inside the 80% safe zone
 writeFileSync('public/icons/apple-touch-icon.png', png(180, 1));
 
-const svgShapes = SHAPES.map((s) =>
-  s.t === 'c'
-    ? `<circle cx="${s.cx}" cy="${s.cy}" r="${s.r}"/>`
-    : `<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="${s.r}"/>`,
-).join('');
+// The favicon draws the same mark: the L as one round stroke, and the coin.
+const hex = (rgb) => `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
 writeFileSync(
   'public/icons/icon.svg',
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#4646d2"/><g fill="#fff">${svgShapes}</g></svg>\n`,
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="lk-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hex(BG_TOP)}"/><stop offset="1" stop-color="${hex(BG_BOTTOM)}"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#lk-bg)"/><path d="M36.5 30v39.5H68" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><circle cx="64" cy="34" r="12" fill="#fff"/></svg>\n`,
 );
 console.log('icons written');

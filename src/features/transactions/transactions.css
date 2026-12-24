@@ -80,7 +80,6 @@
   display: grid;
   place-items: center;
   color: var(--label-1);
-  font-size: var(--fs-title-3);
   line-height: 1;
 }
 
@@ -193,6 +192,11 @@
 
 .tile__label-text {
   display: inline-block;
+}
+
+/* The check in "Saved": a drawn glyph, centred on the label's line. */
+.tile__check {
+  vertical-align: -3px;
 }
 
 .tile__label-text--in {
@@ -855,7 +859,7 @@ button.pill-input:active:not(:disabled, [aria-disabled='true']) {
   isolation: isolate;
 }
 
-/* Opaque in a sheet, so it sits under the − / + text. */
+/* Opaque in a sheet, so it sits under the − / + glyphs. */
 .split__control .round-btn::before {
   z-index: -1;
   background: var(--surface);

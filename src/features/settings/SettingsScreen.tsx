@@ -7,7 +7,7 @@ import { useUpdateReady } from '../../state/updateReady';
 import { nextSegment } from '../../ui/PeriodSelector';
 import { persistenceStatus, type PersistStatus } from '../../storage/persist';
 import { ChunkBoundary } from '../../ui/ChunkBoundary';
-import { Chevron } from '../../ui/icons';
+import { Check, Chevron } from '../../ui/icons';
 import { LargeTitle } from '../../ui/LargeTitle';
 import { lazyChunk } from '../../ui/lazyChunk';
 import { Sheet } from '../../ui/Sheet';
@@ -402,7 +402,10 @@ export function SettingsScreen() {
           />
         </li>
       </ul>
-      <p className="group-footer">When off, tapping a tag selects it and ✓ saves.</p>
+      <p className="group-footer">
+        When off, tapping a tag selects it and <Check className="glyph-inline" />
+        <span className="sr-only">the tick</span> saves.
+      </p>
 
       <h2 className="group-title">About</h2>
       <ul className="group">
