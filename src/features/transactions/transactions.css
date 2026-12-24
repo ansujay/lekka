@@ -478,16 +478,20 @@
   gap: var(--key-gap);
 }
 
+/* Plain digits on the background, no box (owner feedback, after Nudget): the
+   3×4 grid reads as a keypad by itself, and the chips above are the only
+   pills. Each key keeps its whole cell as its hit area; a soft fill shows
+   only under the finger. */
 .key {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: var(--r-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-key);
+  background: transparent;
   color: var(--label-1);
   font-family: var(--font-rounded);
-  font-size: min(1.65rem, 28px);
+  font-size: min(1.85rem, 31px);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   touch-action: manipulation;
@@ -501,29 +505,54 @@
 
 .key:active,
 .key[data-pressed] {
-  background: var(--surface-2);
+  background: var(--fill);
   transform: scale(0.95);
   transition-duration: var(--dur-press);
   transition-timing-function: var(--ease-out);
 }
 
-.key--check {
-  background: var(--accent);
+/* ✓ is the one key that stands out: an accent circle in its cell, grey
+   until there is something to save. The circle, not the cell, changes on press. */
+.key--check,
+.key--check:active,
+.key--check[data-pressed] {
+  background: transparent;
   color: var(--on-accent);
 }
 
-.key--check:active,
-.key--check[data-pressed] {
+.key--check::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: min(100% - 8px, 56px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--accent);
+  translate: -50% -50%;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.key--check > * {
+  position: relative;
+}
+
+.key--check:active::before,
+.key--check[data-pressed]::before {
   background: var(--accent-pressed);
+  transition-duration: var(--dur-press);
 }
 
 .key--check.is-disabled,
 .key--check.is-disabled:active,
 .key--check.is-disabled[data-pressed] {
-  background: var(--surface-2);
   color: var(--label-4);
   transform: none;
   cursor: default;
+}
+
+.key--check.is-disabled::before {
+  background: var(--fill);
 }
 
 /* ---------- Today (wide only) ---------- */
@@ -1023,9 +1052,6 @@
     --key-h: 56px;
   }
 
-  .key:not(.key--check) {
-    background: var(--bg);
-  }
 
   /* Chips wrap and take the card's spare height (fixed by the window, not by
      the tags), scrolling inside if there are more than fit. */

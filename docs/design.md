@@ -506,21 +506,24 @@ nothing moves after first paint.
 
 ### 8.6 Keypad key
 
-- Height `--key-h` (64; 52 compact), radius `--r-md`, `--surface`,
-  `--shadow-key`. Digit `--font-rounded`, `min(1.65rem, 28px)`, 500,
-  `--label-1`, tabular.
+- Height `--key-h` (64; 52 compact), radius `--r-md`, **no fill, no
+  shadow**: plain digits on the background, so the 3×4 grid reads as a keypad
+  by itself and the chips above are the only pills. The whole cell is the hit
+  area. Digit `--font-rounded`, `min(1.85rem, 31px)`, 500, `--label-1`,
+  tabular.
 - `touch-action: manipulation`, `user-select: none` (and `-webkit-`),
   `-webkit-touch-callout: none`.
 - Act on `pointerdown` so rapid presses are never lost; keep `<button>`s so
   keyboard and VoiceOver work (handle `click` only when `event.detail === 0`).
-- Pressed: `--surface-2` and `scale(.96)` over `--dur-press`; release over
-  `--dur-fast` `--ease-out`.
+- Pressed: a `--fill` rounded cell under the finger and `scale(.95)` over
+  `--dur-press`; release over `--dur-fast` `--ease-out`.
 - ⌫: backspace glyph, `aria-label="Delete digit"`; long press (500ms)
   clears to 0.
-- ✓: `--accent` fill with an `--on-accent` check, `aria-label="Save"`. When it
-  cannot save (amount 0, or no tag selected with submitOnTag off) it shows
-  `--surface-2` with a `--label-4` glyph and `aria-disabled="true"`, and
-  keeps its place.
+- ✓: an `--accent` circle (the cell's height less 8px, at most 56px)
+  centred in its cell, with an `--on-accent` check, `aria-label="Save"`. On
+  press the circle turns `--accent-pressed`. When it cannot save (amount 0,
+  or no tag selected with submitOnTag off) the circle is `--fill` with a
+  `--label-4` glyph and `aria-disabled="true"`, and keeps its place.
 
 ### 8.7 Tag chip
 
