@@ -695,6 +695,33 @@ test.describe('edge swipe back (touch)', () => {
     await expect(sub).toBeVisible();
     await expect(page.locator('.stack__page')).not.toHaveClass(/is-frozen/);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(y, -1);
+
+    // Let go past a third and leave while the page is still springing off:
+    // back on Settings the root is up, where it was left (not the page's offset).
+    await sub.getByRole('button', { name: 'Back to Settings' }).click();
+    await expect(page.locator('.stack__page')).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 400));
+    const rootY = await page.evaluate(() => window.scrollY);
+    expect(rootY).toBe(400);
+    // Pushed from the row where it is (openTagsPage would tap the Settings tab, which scrolls to the top).
+    await page.evaluate(() => document.querySelector<HTMLElement>('[data-push="tags-expense"]')?.click());
+    await expect(page.locator('.stack__page')).not.toHaveClass(/is-frozen/);
+    await expect(sub.getByRole('heading', { level: 1, name: 'Expense Tags' })).toBeFocused();
+    await page.evaluate(() => window.scrollTo(0, 120));
+    await holdSwipe(cdp, 240, 300);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const springing = await page.evaluate(() => {
+      const moving = !!document.querySelector('.stack__page')?.classList.contains('is-frozen');
+      const bar = document.querySelector('nav[aria-label="Main"]');
+      [...(bar?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.includes('History'))?.click();
+      return moving;
+    });
+    expect(springing).toBe(true);
+    await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+    await nav(page).getByRole('button', { name: 'Settings' }).click();
+    await expect(settingsTitle(page)).toBeAttached();
+    await expect(page.locator('.stack__page')).toHaveCount(0);
+    await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - rootY)).toBeLessThanOrEqual(40);
   });
 
   test('a cancelled touch (the system took it) springs back, even past a third', async ({ page }) => {
@@ -711,33 +738,32 @@ test.describe('edge swipe back (touch)', () => {
     await expect(settingsTitle(page)).toBeHidden();
   });
 
-  test('a swipe whose end never arrives (its node went away) is settled by the next touch', async ({ page }) => {
+  test('a swipe whose end never arrives is settled by the next touch', async ({ page }) => {
     await page.goto('/lekka/');
     await startFresh(page);
     const sub = await openTagsPage(page, 'Expense');
-    await page.evaluate(() => {
-      document.addEventListener(
-        'touchstart',
-        (e) => {
-          (window as unknown as { __touched: EventTarget | null }).__touched = e.target;
-        },
-        { capture: true, once: true },
-      );
+    // A swipe whose touchend never reaches the document, as when the touched
+    // node is removed mid-swipe on a phone. Chromium still delivers that end
+    // to the document, so the swipe is made of synthetic touches with no end.
+    await page.evaluate(async () => {
+      const el = document.elementFromPoint(6, 420);
+      if (!el?.closest('.stack__page')) throw new Error('not on the page');
+      const send = (type: string, x: number): void => {
+        const t = new Touch({ identifier: 41, target: el, clientX: x, clientY: 420 });
+        el.dispatchEvent(new TouchEvent(type, { touches: [t], changedTouches: [t], bubbles: true, cancelable: true }));
+      };
+      send('touchstart', 6);
+      for (let x = 30; x <= 230; x += 25) {
+        send('touchmove', x);
+        await new Promise((r) => setTimeout(r, 16));
+      }
     });
-    const cdp = await page.context().newCDPSession(page);
-    await holdSwipe(cdp, 220);
-    // The touched node is taken out mid-swipe: its touchend goes to a node
-    // outside the document and never reaches the document's listener.
-    const removed = await page.evaluate(() => {
-      const t = (window as unknown as { __touched: EventTarget | null }).__touched;
-      if (!(t instanceof Element) || !t.closest('.stack__page')) return false;
-      t.remove();
-      return true;
-    });
-    expect(removed).toBe(true);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await new Promise((r) => setTimeout(r, 300));
+    // Held where the finger left it, waiting for an end.
+    expect((await page.locator('.stack__page').boundingBox())?.x).toBeGreaterThan(200);
+    await expect(page.locator('.stack__page')).toHaveClass(/is-frozen/);
     // The next touch, anywhere, settles it (past a third: it pops).
+    const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 300 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(sub).toBeHidden();
