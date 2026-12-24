@@ -1,0 +1,69 @@
+/* Settings › About Lekka (AboutPage.tsx; docs/design.md 8.16). */
+
+.about__head {
+  padding: var(--sp-2) var(--sp-4) var(--sp-3);
+  text-align: center;
+}
+
+.about__icon {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto var(--sp-3);
+  border-radius: 16px;
+}
+
+.about__name {
+  margin: 0;
+  font-size: var(--fs-title-3);
+  font-weight: 700;
+}
+
+.about__lead {
+  margin: var(--sp-1) auto 0;
+  max-width: 30ch;
+  color: var(--label-2);
+  text-wrap: balance;
+}
+
+.about__item {
+  position: relative;
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.about__item + .about__item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--sp-4);
+  right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+
+.about__title {
+  margin: 0 0 2px;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.about__text {
+  margin: 0;
+  font-size: var(--fs-subhead);
+  line-height: 1.4;
+  color: var(--label-2);
+}
+
+/* The three dots are thin at the text's own size. */
+.about__text .glyph-inline {
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.28em;
+}
+
+/* Already on the Home Screen: nothing to add. */
+@media (display-mode: standalone) {
+  .about__item--install {
+    display: none;
+  }
+}

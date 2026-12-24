@@ -148,3 +148,11 @@ They are settled: do not change them without asking the owner.
       wording.
     Why: one meaning per affordance is what makes the app feel native; the
     pushed pages also give Diagnostics a way back and keep Settings' place.
+22. **About Lekka, and version 1.0.0** (2026-12-24). The owner called the app
+    v1 and may share it with friends, so Settings › About gained a pushed
+    page, About Lekka, written for a first-time user: getting started, how
+    the numbers work, and where the data lives. The welcome screen also says
+    to add Lekka to the Home Screen before entering anything, because Safari
+    and the Home Screen app keep separate data. Both Home Screen tips are
+    hidden once the app runs from the Home Screen. Keep the page in step
+    with the app when behaviour it describes changes.

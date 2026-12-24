@@ -5,13 +5,13 @@ All data stays in the browser on each device; the hosted site is static files.
 
 ## Status
 
-Phases 0 to 7 are built, and Phase 8 (polish) is in progress.
+Version 1.0.0. Every phase of the brief is built.
 
 - Transactions: keypad entry, tags, note, repeating items, budget header.
 - History: virtualised list, filters, grouping, edit and delete.
 - Insights: period summaries, tag breakdown, charts.
 - Data: backup and restore, CSV export, internal snapshots, import from Nudget.
-- Settings: theme, currency symbol, tag editor, device diagnostics.
+- Settings: theme, currency symbol, tag editor, About page, device diagnostics.
 - Offline-first PWA: installable, works without a connection.
 
 [BRIEF.md](BRIEF.md) is the full specification. Design and decisions are in

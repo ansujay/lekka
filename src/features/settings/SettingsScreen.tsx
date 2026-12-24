@@ -24,6 +24,7 @@ import { SettingsStack, type PageDef, type Push } from './SettingsStack';
 
 // Lazy: the pages' content is only needed when one is pushed, and stays out of the initial chunk.
 const TagsBody = lazyChunk(() => import('../tags/TagsBody').then((m) => ({ default: m.TagsBody })));
+const AboutPage = lazyChunk(() => import('./AboutPage').then((m) => ({ default: m.AboutPage })));
 const DiagnosticsPage = lazyChunk(() => import('./DiagnosticsPage').then((m) => ({ default: m.DiagnosticsPage })));
 
 type ThemeChoice = Settings['theme'];
@@ -261,12 +262,19 @@ function crossfadeTheme(apply: () => void): void {
 const PAGE_TITLES: Record<SubpageId, string> = {
   'tags-expense': 'Expense Tags',
   'tags-income': 'Income Tags',
+  about: 'About Lekka',
   diagnostics: 'Device Diagnostics',
 };
 
 function describePage(id: SubpageId): PageDef {
   const content =
-    id === 'diagnostics' ? <DiagnosticsPage /> : <TagsBody kind={id === 'tags-expense' ? 'expense' : 'income'} />;
+    id === 'about' ? (
+      <AboutPage />
+    ) : id === 'diagnostics' ? (
+      <DiagnosticsPage />
+    ) : (
+      <TagsBody kind={id === 'tags-expense' ? 'expense' : 'income'} />
+    );
   return {
     title: PAGE_TITLES[id],
     content: (
@@ -279,7 +287,7 @@ function describePage(id: SubpageId): PageDef {
 
 /**
  * Settings: the root list, and the pages its chevron rows push (Expense Tags,
- * Income Tags, Device Diagnostics). Rows that act, or start a task in a sheet
+ * Income Tags, About Lekka, Device Diagnostics). Rows that act, or start a task in a sheet
  * or the import flow, have no chevron and end in "…" where a choice follows.
  */
 export function SettingsScreen() {
@@ -287,6 +295,7 @@ export function SettingsScreen() {
   useEffect(() => {
     const warm = (): void => {
       TagsBody.preload();
+      AboutPage.preload();
       DiagnosticsPage.preload();
     };
     if (typeof requestIdleCallback === 'function') {
@@ -466,6 +475,7 @@ function SettingsRoot({ push }: { readonly push: Push }) {
 
       <h2 className="group-title">About</h2>
       <ul className="group">
+        <PushRow id="about" push={push} />
         <li className="group__row">
           <span>Version</span>
           <span className="group__value">{__APP_VERSION__}</span>

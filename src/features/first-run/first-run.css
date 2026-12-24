@@ -1,0 +1,17 @@
+/* The Home Screen tip on the welcome screen: only in a browser tab, where it
+   can still be followed before anything is entered (decisions #22). */
+.first-run__install {
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--accent-tint);
+  color: var(--label-1);
+  font-size: var(--fs-subhead);
+  line-height: 1.4;
+}
+
+@media (display-mode: standalone) {
+  .first-run__install {
+    display: none;
+  }
+}

@@ -779,7 +779,7 @@ because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: no
   in `--label-2` or a control. Separators inset 16px.
 - **A chevron means a push, and nothing else** (owner, 2026-12-24;
   decisions #21). Rows that push a page (§8.16: Settings › Expense Tags,
-  Income Tags, Device Diagnostics) are disclosure rows (`.row-action--nav`):
+  Income Tags, About Lekka, Device Diagnostics) are disclosure rows (`.row-action--nav`):
   label in `--label-1` and a trailing chevron (`Chevron`, about 12px tall)
   in `--label-3`. Every other tappable row is an action row: `--accent`
   text, no chevron, whether it acts at once (Back Up Now, Export CSV) or
@@ -898,7 +898,8 @@ The iOS navigation-stack pattern, inside the Settings tab
 - **What pushes**: a chevron row. Settings › Expense Tags and Income Tags
   (the tag editor, the same `TagsBody` as the Tags sheet; Edit Tags on
   Transactions still opens it as a sheet, a modal task from the entry
-  screen) and Device Diagnostics (the device checklist, `src/diag/checks.ts`,
+  screen), About Lekka (static help for a first-time user, `AboutPage`) and
+  Device Diagnostics (the device checklist, `src/diag/checks.ts`,
   lazily loaded; `diag.html` keeps a standalone copy for when the app cannot
   start).
 - **Bar** (phone): fixed, `--safe-t` + `--nav-h` (44px), the same height as
