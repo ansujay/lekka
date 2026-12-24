@@ -62,7 +62,7 @@ test.describe('tags sheet', () => {
     expect((await names(page)).slice(0, 3)).toEqual(['Food', 'Groceries', 'Home']);
 
     // Add: Enter adds, trims, prefills the emoji.
-    const add = sheet.getByRole('textbox', { name: 'New tag name' });
+    const add = sheet.getByRole('textbox', { name: 'New Tag Name' });
     await add.fill('  Pets  ');
     await add.press('Enter');
     await expect(sheet.getByRole('textbox', { name: 'Rename Pets' })).toBeVisible();
@@ -131,7 +131,7 @@ test.describe('tags sheet', () => {
     await sheet.getByRole('button', { name: 'Cancel' }).click();
     await expect(sheet.getByRole('button', { name: 'Delete Pet care' })).toBeVisible();
     await sheet.getByRole('button', { name: 'Delete Pet care' }).click();
-    await sheet.getByRole('button', { name: 'Confirm delete Pet care' }).click();
+    await sheet.getByRole('button', { name: 'Confirm Delete Pet care' }).click();
     await expect(sheet.locator('.tag-row__name-static', { hasText: 'Pet care' })).toHaveCount(0);
 
     // A second tag to prove order, rename and emoji persist: rename Groceries, move Home up.
@@ -143,7 +143,7 @@ test.describe('tags sheet', () => {
     const before = await names(page);
     expect(before.slice(0, 2)).toEqual(['Home', 'Supermarket']);
 
-    // Income tags are separate: Salary is used, Bonus is not.
+    // Income Tags are separate: Salary is used, Bonus is not.
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
     const income = await openTags(page, 'Income');
@@ -241,10 +241,10 @@ test.describe('sheet', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    const trigger = page.getByRole('button', { name: /^Expense tags/ });
+    const trigger = page.getByRole('button', { name: /^Expense Tags/ });
     await trigger.focus();
     await trigger.press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'Expense tags' });
+    const dialog = page.getByRole('dialog', { name: 'Expense Tags' });
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveAttribute('aria-modal', 'true');
     await expect(dialog).toBeFocused();
@@ -346,7 +346,7 @@ test.describe('sheet', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('phone: Restore backup fits its content, so its primary button shows without scrolling', async ({
+  test('phone: Restore Backup fits its content, so its primary button shows without scrolling', async ({
     page,
     isMobile,
   }) => {
@@ -359,10 +359,10 @@ test.describe('sheet', () => {
       mimeType: 'application/json',
       buffer: Buffer.from(syntheticBackup(3), 'utf8'),
     });
-    const dialog = page.getByRole('dialog', { name: 'Restore backup' });
+    const dialog = page.getByRole('dialog', { name: 'Restore Backup' });
     await expect(dialog).toBeVisible();
     await resting(async () => (await dialog.boundingBox())?.y ?? -1);
-    const button = dialog.getByRole('button', { name: 'Merge backup' });
+    const button = dialog.getByRole('button', { name: 'Merge Backup' });
     await expect(button).toBeInViewport({ ratio: 1 });
     expect(await dialog.locator('.sheet__body').evaluate((el) => el.scrollTop)).toBe(0);
     await dialog.getByRole('button', { name: 'Close' }).click();

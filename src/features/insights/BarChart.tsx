@@ -431,7 +431,7 @@ export function BarChart(props: BarChartProps) {
         <thead>
           <tr>
             <th scope="col">Period</th>
-            <th scope="col">{tone === 'budget' ? 'Under or over budget' : 'Amount'}</th>
+            <th scope="col">{tone === 'budget' ? 'Under or Over Budget' : 'Amount'}</th>
             <th scope="col">Projected</th>
           </tr>
         </thead>

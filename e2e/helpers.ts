@@ -31,7 +31,7 @@ export function nav(page: Page) {
 
 export async function startFresh(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Lekka' })).toBeVisible();
-  await page.getByRole('button', { name: /Start fresh/ }).click();
+  await page.getByRole('button', { name: /Start Fresh/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Transactions' })).toBeAttached();
   await expect(nav(page)).toBeVisible();
 }
@@ -129,11 +129,11 @@ export async function restoreFile(page: Page, text: string, mode: 'merge' | 'rep
     mimeType: 'application/json',
     buffer: Buffer.from(text, 'utf8'),
   });
-  const dialog = page.getByRole('dialog', { name: 'Restore backup' });
+  const dialog = page.getByRole('dialog', { name: 'Restore Backup' });
   await expect(dialog).toBeVisible();
-  if (mode === 'replace') await dialog.getByRole('radio', { name: /Replace everything/ }).check();
-  // On a device with no data there is no choice to make: the button reads "Restore backup".
-  await dialog.getByRole('button', { name: mode === 'merge' ? /^(Merge|Restore) backup$/ : 'Replace everything' }).click();
+  if (mode === 'replace') await dialog.getByRole('radio', { name: /Replace Everything/ }).check();
+  // On a device with no data there is no choice to make: the button reads "Restore Backup".
+  await dialog.getByRole('button', { name: mode === 'merge' ? /^(Merge|Restore) Backup$/ : 'Replace Everything' }).click();
   await expect(dialog).toBeHidden();
 }
 

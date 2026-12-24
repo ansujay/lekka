@@ -11,8 +11,8 @@ const GROUPINGS: readonly { value: HistoryGrouping; label: string }[] = [
 ];
 const VIEWS: readonly { value: HistoryView; label: string }[] = [
   { value: 'all', label: 'View All' },
-  { value: 'nonRecurring', label: 'View Non-Recurring' },
-  { value: 'recurring', label: 'View Recurring' },
+  { value: 'nonRecurring', label: 'View Non-Repeating' },
+  { value: 'recurring', label: 'View Repeating' },
 ];
 
 function FilterGlyph() {
@@ -111,7 +111,7 @@ export function FilterMenu({
           id={`${id}-menu`}
           className="fmenu glass glass-spec"
           role="menu"
-          aria-label="History filter"
+          aria-label="History Filter"
           onKeyDown={onKey}
         >
           <div role="group" aria-label="Grouping" className="fmenu__group">

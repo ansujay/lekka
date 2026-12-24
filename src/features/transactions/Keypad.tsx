@@ -102,7 +102,7 @@ export const Keypad = memo(function Keypad({
       ))}
       <Key
         className="key--icon"
-        label="Delete digit"
+        label="Delete Digit"
         testId="key-backspace"
         skipTab={wide}
         onPress={() => entryStore.dispatch({ type: 'backspace' })}
@@ -115,7 +115,7 @@ export const Keypad = memo(function Keypad({
       </Key>
       <Key
         className={`key--check${action === 'none' ? ' is-disabled' : ''}`}
-        label={action === 'pickTag' ? 'Save: choose a tag' : 'Save'}
+        label={action === 'pickTag' ? 'Save: Choose a Tag' : 'Save'}
         disabled={action === 'none'}
         testId="key-save"
         skipTab={wide}

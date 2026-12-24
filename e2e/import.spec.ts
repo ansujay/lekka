@@ -103,19 +103,19 @@ test('import and review: pick, edit, confirm, figures match the file; a repeat i
     { name: 'incomes.csv', text: INCOMES },
     { name: 'expenses.csv', text: EXPENSES },
   ]);
-  const files = page.getByRole('list', { name: 'Chosen files' });
+  const files = page.getByRole('list', { name: 'Chosen Files' });
   await expect(files.getByRole('listitem')).toHaveText([
     new RegExp(`expenses\\.csv.*Expenses · ${dataLines(EXPENSES)} rows`),
     new RegExp(`incomes\\.csv.*Incomes · ${dataLines(INCOMES)} rows`),
   ]);
   await expect(page.getByTestId('import-zone')).toContainText(KOLKATA);
   await expect(page.getByTestId('import-zone')).toContainText('UTC+05:30');
-  const review = page.getByRole('button', { name: 'Review import' });
+  const review = page.getByRole('button', { name: 'Review Import' });
   await expect(review).toBeEnabled();
   if (!mobile) await shot(page, 'file-pick');
   else await shot(page, 'file-pick-phone');
   await review.click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Review import' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Review Import' })).toBeVisible();
 
   // Counts, warnings and the series list match the core's own review.
   const expected = plan([EXPENSES, INCOMES]);
@@ -126,7 +126,7 @@ test('import and review: pick, edit, confirm, figures match the file; a repeat i
   await expect(page.getByTestId('import-flagged')).toContainText(`${expected.flagged.length} entries to check`);
   await expect(page.getByTestId('import-tz-warning')).toHaveCount(0);
   await expect(page.getByTestId('import-skipped')).toHaveCount(0);
-  const running = page.getByRole('list', { name: 'Repeating items still running' });
+  const running = page.getByRole('list', { name: 'Repeating Items Still Running' });
   await expect(running.getByTestId('import-series')).toHaveCount(expected.counts.activeSeries);
   await shot(page, mobile ? 'review-top-phone' : 'review-top');
 
@@ -145,12 +145,12 @@ test('import and review: pick, edit, confirm, figures match the file; a repeat i
   // A savings split on the running income series.
   const salary = running.getByTestId('import-series').filter({ hasText: 'Monthly pay' });
   await salary.getByRole('button', { name: /Salary/ }).click();
-  await salary.getByRole('button', { name: 'Set savings split' }).click();
+  await salary.getByRole('button', { name: 'Set Savings Split' }).click();
   await salary.getByLabel('Savings (%)').fill('20');
   await salary.getByLabel('Savings (%)').press('Enter');
   await expect(salary).toContainText('20% saved');
 
-  // Monthly totals: Lekka's figure next to the file's, ✓ on every row.
+  // Monthly Totals: Lekka's figure next to the file's, ✓ on every row.
   const months = page.getByTestId('import-months');
   await expect(months.locator('tbody tr')).toHaveCount(6);
   await expect(months.locator('td[data-ok="true"]')).toHaveCount(12);
@@ -159,7 +159,7 @@ test('import and review: pick, edit, confirm, figures match the file; a repeat i
   await shot(page, mobile ? 'monthly-totals-phone' : 'monthly-totals');
 
   await page.getByTestId('import-confirm').click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Import complete' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Import Complete' })).toBeVisible();
   await expect(page.getByTestId('import-done')).toContainText(`Imported ${expected.counts.entries} entries`);
   await shot(page, mobile ? 'done-phone' : 'done');
   await page.getByRole('button', { name: 'Go to Transactions' }).click();
@@ -192,18 +192,18 @@ test('import and review: pick, edit, confirm, figures match the file; a repeat i
 
   // A pre-import snapshot is listed in Settings.
   await openSettings(page);
-  await expect(page.getByRole('list', { name: 'Snapshots' }).getByText('Before import')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Snapshots' }).getByText('Before Import')).toBeVisible();
 
   // A second import is not offered: restore the pre-import snapshot instead.
   await page.getByRole('button', { name: 'Import from Nudget' }).click();
-  await expect(page.getByTestId('import-prior')).toContainText('Already imported');
+  await expect(page.getByTestId('import-prior')).toContainText('Already Imported');
   await expect(page.getByTestId('import-files')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Restore the pre-import snapshot' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Restore snapshot' });
-  await dialog.getByRole('button', { name: 'Restore snapshot' }).click();
+  await page.getByRole('button', { name: 'Restore the Pre-Import Snapshot' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Restore Snapshot' });
+  await dialog.getByRole('button', { name: 'Restore Snapshot' }).click();
   await expect(dialog).toBeHidden();
   // The import is gone; the file picker is offered again. Cancel goes back to first run (nothing on the device).
-  await expect(page.getByRole('button', { name: /Choose files/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Choose Files/ })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Lekka' })).toBeVisible();
   expect((await readDb(page)).entries).toHaveLength(0);
@@ -217,15 +217,15 @@ test('a wrong time zone is warned about, blocks Import until acknowledged, and o
   await openImportFromFirstRun(page);
   await pickFiles(page, [{ name: 'expenses.csv', text: EXPENSES }]);
   await page.getByTestId('import-zone').click();
-  const sheet = page.getByRole('dialog', { name: 'Time zone' });
+  const sheet = page.getByRole('dialog', { name: 'Time Zone' });
   // The zone is found by its current name even where the browser lists it as Asia/Calcutta.
-  await sheet.getByRole('searchbox', { name: 'Search time zones' }).fill('kolkata');
-  await expect(sheet.getByRole('list', { name: 'Time zones' }).getByRole('button')).toHaveText([/Asia \/ Kolkata/]);
-  await sheet.getByRole('searchbox', { name: 'Search time zones' }).fill('new york');
+  await sheet.getByRole('searchbox', { name: 'Search Time Zones' }).fill('kolkata');
+  await expect(sheet.getByRole('list', { name: 'Time Zones' }).getByRole('button')).toHaveText([/Asia \/ Kolkata/]);
+  await sheet.getByRole('searchbox', { name: 'Search Time Zones' }).fill('new york');
   await sheet.getByRole('button', { name: /America \/ New York/ }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByTestId('import-zone')).toContainText('America / New York');
-  await page.getByRole('button', { name: 'Review import' }).click();
+  await page.getByRole('button', { name: 'Review Import' }).click();
 
   const warning = page.getByTestId('import-tz-warning');
   await expect(warning).toContainText('The time zone looks wrong');
@@ -239,7 +239,7 @@ test('a wrong time zone is warned about, blocks Import until acknowledged, and o
     await shot(page, `review-warnings-dark${tag}`);
     await page.emulateMedia({ colorScheme: 'light' });
   }
-  await page.getByLabel(/Import in America \/ New York anyway/).check();
+  await page.getByLabel(/Import in America \/ New York Anyway/).check();
   await expect(confirm).toBeEnabled();
 
   // The suggested zone re-reads the files: the warning goes and series are found.
@@ -256,11 +256,11 @@ test('skipped lines are shown above the totals, negative amounts by name', async
   await openImportFromFirstRun(page);
   const bad = `${EXPENSES.trimEnd()}\n2026-03-05 10:00:00 +0000,-120.50,Fun ,Refund\n2026-03-06 10:00:00 +0000,abc,Fun ,Typo\n`;
   await pickFiles(page, [{ name: 'expenses.csv', text: bad }, { name: 'incomes.csv', text: INCOMES }]);
-  await page.getByRole('button', { name: 'Review import' }).click();
+  await page.getByRole('button', { name: 'Review Import' }).click();
   const skipped = page.getByTestId('import-skipped');
   await expect(skipped).toContainText('2 lines will not be imported');
   await expect(skipped).toContainText('-120.50');
-  await skipped.getByText('Show the lines').click();
+  await skipped.getByText('Show the Lines').click();
   await expect(skipped).toContainText(`expenses file, line ${EXPENSES.trimEnd().split('\n').length + 1}`);
   // Above the monthly totals.
   const a = await skipped.boundingBox();
@@ -268,7 +268,7 @@ test('skipped lines are shown above the totals, negative amounts by name', async
   expect(a && b && a.y < b.y).toBe(true);
 });
 
-test('Start fresh, add an expense, then import: seed tags are matched, the data is merged, totals add up', async ({ page }) => {
+test('Start Fresh, add an expense, then import: seed tags are matched, the data is merged, totals add up', async ({ page }) => {
   test.setTimeout(60_000);
   const errors = collectErrors(page);
   await page.clock.install({ time: NOW });
@@ -288,7 +288,7 @@ test('Start fresh, add an expense, then import: seed tags are matched, the data 
     { name: 'expenses.csv', text: EXPENSES },
     { name: 'incomes.csv', text: INCOMES },
   ]);
-  await page.getByRole('button', { name: 'Review import' }).click();
+  await page.getByRole('button', { name: 'Review Import' }).click();
 
   // Planned against the seed tags: the file's "Food" is the app's Food, not a second one.
   const seeds = seedTags();
@@ -299,7 +299,7 @@ test('Start fresh, add an expense, then import: seed tags are matched, the data 
   expect(created.length).toBeGreaterThan(0);
   await expect(page.getByTestId('import-counts')).toContainText(`Tags${expected.counts.tags}${created.length} new`);
   await expect(page.getByTestId('import-new-tags').getByRole('listitem')).toHaveCount(created.length);
-  const matches = page.getByRole('list', { name: 'Tags that match existing ones' });
+  const matches = page.getByRole('list', { name: 'Tags That Match Existing Ones' });
   await expect(matches.getByRole('listitem')).toHaveCount(matched.length);
   await expect(matches.getByRole('listitem').filter({ hasText: 'Food' })).toContainText('matches existing');
   // The totals shown are the import's alone, and every month of the files agrees.
@@ -308,7 +308,7 @@ test('Start fresh, add an expense, then import: seed tags are matched, the data 
   // A typed amount counts even when the field still has focus as Import is
   // pressed (iOS keeps focus on a text field when a button is tapped): an
   // unusable one stops the import, a good one is what gets written.
-  const running = page.getByRole('list', { name: 'Repeating items still running' });
+  const running = page.getByRole('list', { name: 'Repeating Items Still Running' });
   const item = running.getByTestId('import-series').filter({ hasText: 'Broadband' });
   await item.getByRole('button', { name: /Broadband/ }).click();
   const amount = item.getByLabel(/^Amount/);
@@ -316,12 +316,12 @@ test('Start fresh, add an expense, then import: seed tags are matched, the data 
   await amount.fill('abc');
   await pressImport();
   await expect(page.getByText('Correct it, then import.')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: 'Review import' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Review Import' })).toBeVisible();
   expect((await readDb(page)).entries).toHaveLength(1);
   await amount.fill('2150');
   await expect(amount).toBeFocused();
   await pressImport();
-  await expect(page.getByRole('heading', { level: 1, name: 'Import complete' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Import Complete' })).toBeVisible();
   await expect(page.getByTestId('import-done')).toContainText(`${created.length} new tags`);
   await page.getByRole('button', { name: 'Go to Transactions' }).click();
 
@@ -361,14 +361,14 @@ test('Start fresh, add an expense, then import: seed tags are matched, the data 
   await addExpense('90', 'Food');
   await openSettings(page);
   await page.getByRole('button', { name: 'Import from Nudget' }).click();
-  await expect(page.getByTestId('import-prior')).toContainText('Already imported');
+  await expect(page.getByTestId('import-prior')).toContainText('Already Imported');
   await expect(page.getByText('1 item added since would be removed')).toBeVisible();
-  await page.getByRole('button', { name: 'Restore the pre-import snapshot' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Restore snapshot' });
+  await page.getByRole('button', { name: 'Restore the Pre-Import Snapshot' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Restore Snapshot' });
   await expect(dialog.getByTestId('import-restore-loss')).toContainText('This also removes 1 entry you added after the import');
-  await dialog.getByRole('button', { name: 'Restore snapshot' }).click();
+  await dialog.getByRole('button', { name: 'Restore Snapshot' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', { name: /Choose files/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Choose Files/ })).toBeVisible();
   // Back to exactly what was there before the import: the seed tags and the first entry.
   const back = await readDb(page);
   expect(back.entries.map((e) => e.amountMinor)).toEqual([28000]);
@@ -386,9 +386,9 @@ test('perf: a 5,500-row export plans off the main thread, quickly', async ({ pag
     { name: 'expenses.csv', text: gen.expenses },
     { name: 'incomes.csv', text: gen.incomes },
   ]);
-  await expect(page.getByRole('button', { name: 'Review import' })).toBeEnabled({ timeout: 10_000 });
+  await expect(page.getByRole('button', { name: 'Review Import' })).toBeEnabled({ timeout: 10_000 });
   const wall = Date.now() - t0;
-  await page.getByRole('button', { name: 'Review import' }).click();
+  await page.getByRole('button', { name: 'Review Import' }).click();
   const root = page.locator('.import-review');
   const ms = Number(await root.getAttribute('data-plan-ms'));
   const where = await root.getAttribute('data-plan-where');

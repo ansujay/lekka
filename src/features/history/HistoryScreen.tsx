@@ -140,7 +140,7 @@ export function HistoryScreen() {
             <circle cx="10.5" cy="10.5" r="6.5" />
             <path d="M15.5 15.5L20 20" />
           </svg>
-          <span className="sr-only">Search notes and tags</span>
+          <span className="sr-only">Search Notes and Tags</span>
           <input
             ref={searchRef}
             type="search"
@@ -165,7 +165,7 @@ export function HistoryScreen() {
         </label>
       </div>
       <div ref={bodyRef} className={`history__body${stale ? ' is-stale' : ''}`}>
-        {!model && <div className="history__loading" aria-busy="true" aria-label="Loading history" />}
+        {!model && <div className="history__loading" aria-busy="true" aria-label="Loading History" />}
         {model && model.summaries.length === 0 && (
           <div className="empty-state history__empty">
             <p className="empty-state__title">{searching ? 'No matches' : 'Nothing here yet'}</p>

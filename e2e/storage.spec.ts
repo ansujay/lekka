@@ -16,7 +16,7 @@ const DAY = 86_400_000;
 const NOW = new Date('2026-12-23T10:00:00');
 
 test.describe('storage and safety', () => {
-  test('first run offers Restore first, then Start fresh seeds the tags; it never returns once data exists', async ({
+  test('first run offers Restore first, then Start Fresh seeds the tags; it never returns once data exists', async ({
     page,
   }) => {
     const errors = collectErrors(page);
@@ -24,10 +24,10 @@ test.describe('storage and safety', () => {
     await page.goto('/lekka/');
     await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Lekka' })).toBeVisible();
     const choices = page.locator('.choice');
-    await expect(choices.nth(0)).toContainText('Restore from backup');
+    await expect(choices.nth(0)).toContainText('Restore from Backup');
     await expect(choices.nth(1)).toContainText('Import from Nudget');
     await expect(choices.nth(1)).toBeEnabled();
-    await expect(choices.nth(2)).toContainText('Start fresh');
+    await expect(choices.nth(2)).toContainText('Start Fresh');
     // The install-time notice.
     await expect(page.getByRole('heading', { name: 'Your data lives only on this device' })).toBeVisible();
     await expect(page.getByText('Safari and the Home Screen app keep separate data')).toBeVisible();
@@ -59,10 +59,10 @@ test.describe('storage and safety', () => {
     // Merge leaves settings alone (never backed up on this device).
     await expect(page.getByTestId('last-backup')).toHaveText('Never');
     // A pre-restore snapshot was taken first.
-    await expect(page.getByRole('list', { name: 'Snapshots' })).toContainText('Before restore');
+    await expect(page.getByRole('list', { name: 'Snapshots' })).toContainText('Before Restore');
 
-    // Back up now: the share sheet receives one JSON file.
-    await page.getByRole('button', { name: /^Back up now/ }).first().click();
+    // Back Up Now: the share sheet receives one JSON file.
+    await page.getByRole('button', { name: /^Back Up Now/ }).first().click();
     await expect(page.getByRole('status').first()).toHaveText('Backup saved.');
     const shared = await sharedFiles(page);
     expect(shared).toHaveLength(1);
@@ -79,9 +79,9 @@ test.describe('storage and safety', () => {
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
 
     // Delete all: needs the typed confirmation.
-    await page.getByRole('button', { name: 'Delete all data…' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Delete all data' });
-    const confirm = sheet.getByRole('button', { name: 'Delete all data' });
+    await page.getByRole('button', { name: 'Delete All Data…' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Delete All Data' });
+    const confirm = sheet.getByRole('button', { name: 'Delete All Data' });
     await expect(confirm).toBeDisabled();
     await sheet.getByLabel('Type “delete” to confirm').fill('delet');
     await expect(confirm).toBeDisabled();
@@ -91,7 +91,7 @@ test.describe('storage and safety', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Lekka' })).toBeVisible();
     expect(await dbCounts(page)).toEqual({ tags: 0, entries: 0, series: 0 });
     // Snapshots were kept, so the first-run screen offers them.
-    await expect(page.getByRole('button', { name: 'Restore an internal snapshot…' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Restore an Internal Snapshot…' })).toBeVisible();
 
     // Restore the shared backup from the first-run screen (nothing to merge with).
     await restoreFile(page, shared[0]?.text ?? '');
@@ -117,17 +117,17 @@ test.describe('storage and safety', () => {
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(backup), 'utf8'),
     });
-    const dialog = page.getByRole('dialog', { name: 'Restore backup' });
+    const dialog = page.getByRole('dialog', { name: 'Restore Backup' });
     await expect(dialog).toContainText('data and settings are restored as they are');
     await expect(dialog.getByRole('radio')).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Restore backup' }).click();
+    await dialog.getByRole('button', { name: 'Restore Backup' }).click();
     await expect(page.getByTestId('amount-tile')).toBeVisible();
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 5, series: 2 });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.reload();
     await openSettings(page);
-    await expect(page.getByLabel('Currency symbol')).toHaveValue('$');
-    await expect(page.getByRole('switch', { name: 'Submit expense when tagged' })).not.toBeChecked();
+    await expect(page.getByLabel('Currency Symbol')).toHaveValue('$');
+    await expect(page.getByRole('switch', { name: 'Submit Expense When Tagged' })).not.toBeChecked();
     expect(errors).toEqual([]);
   });
 
@@ -135,7 +135,7 @@ test.describe('storage and safety', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    const toggle = page.getByRole('switch', { name: 'Submit expense when tagged' });
+    const toggle = page.getByRole('switch', { name: 'Submit Expense When Tagged' });
     await expect(toggle).toBeChecked();
     // Every write now fails, as it would with no space left.
     await page.evaluate(() => {
@@ -164,14 +164,14 @@ test.describe('storage and safety', () => {
     await startFresh(page);
     await openSettings(page);
     await restoreFile(page, syntheticBackup(12));
-    await page.getByRole('button', { name: 'Delete all data…' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Delete all data' });
+    await page.getByRole('button', { name: 'Delete All Data…' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Delete All Data' });
     await sheet.getByLabel('Type “delete” to confirm').fill('DELETE');
-    await sheet.getByRole('button', { name: 'Delete all data' }).click();
-    await page.getByRole('button', { name: 'Restore an internal snapshot…' }).click();
+    await sheet.getByRole('button', { name: 'Delete All Data' }).click();
+    await page.getByRole('button', { name: 'Restore an Internal Snapshot…' }).click();
     const list = page.getByRole('list', { name: 'Snapshots' });
-    await list.getByRole('button', { name: /^Restore Before delete all/ }).click();
-    await page.getByRole('dialog', { name: 'Restore snapshot' }).getByRole('button', { name: 'Restore snapshot' }).click();
+    await list.getByRole('button', { name: /^Restore Before Delete All/ }).click();
+    await page.getByRole('dialog', { name: 'Restore Snapshot' }).getByRole('button', { name: 'Restore Snapshot' }).click();
     await expect(page.getByTestId('amount-tile')).toBeVisible();
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 12, series: 2 });
   });
@@ -185,7 +185,7 @@ test.describe('storage and safety', () => {
     await restoreFile(page, syntheticBackup(5));
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: /^Back up now/ }).first().click(),
+      page.getByRole('button', { name: /^Back Up Now/ }).first().click(),
     ]);
     expect(download.suggestedFilename()).toBe('lekka-backup-2026-12-23.json');
     await expect(page.getByTestId('last-backup')).toHaveText('Today');
@@ -224,15 +224,15 @@ test.describe('storage and safety', () => {
     await expect(page.getByText('You have not backed up yet.')).toBeVisible();
   });
 
-  test('settings persist: currency symbol and Submit expense when tagged', async ({ page }) => {
+  test('settings persist: currency symbol and Submit Expense When Tagged', async ({ page }) => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    const toggle = page.getByRole('switch', { name: 'Submit expense when tagged' });
+    const toggle = page.getByRole('switch', { name: 'Submit Expense When Tagged' });
     await expect(toggle).toBeChecked();
     await toggle.click();
     await expect(toggle).not.toBeChecked();
-    const symbol = page.getByLabel('Currency symbol');
+    const symbol = page.getByLabel('Currency Symbol');
     await symbol.fill('Rs');
     await symbol.press('Enter');
     await expect(page.getByRole('status').first()).toHaveText('');
@@ -259,9 +259,9 @@ test.describe('storage and safety', () => {
       .toBe('Rs|false');
     await page.reload();
     await openSettings(page);
-    await expect(page.getByRole('switch', { name: 'Submit expense when tagged' })).not.toBeChecked();
-    await expect(page.getByLabel('Currency symbol')).toHaveValue('Rs');
-    await expect(page.getByTestId('persist-status')).toHaveText(/Protected|Not protected|Unknown/);
+    await expect(page.getByRole('switch', { name: 'Submit Expense When Tagged' })).not.toBeChecked();
+    await expect(page.getByLabel('Currency Symbol')).toHaveValue('Rs');
+    await expect(page.getByTestId('persist-status')).toHaveText(/Protected|Not Protected|Unknown/);
   });
 
   test('boot timing with 5,500 entries: tags ready before data, both well under a second', async ({

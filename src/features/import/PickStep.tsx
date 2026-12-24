@@ -85,7 +85,7 @@ export function PickStep({
         onClick={() => input.current?.click()}
         aria-describedby={hintId}
       >
-        {files.length ? 'Choose other files…' : 'Choose files…'}
+        {files.length ? 'Choose Other Files…' : 'Choose Files…'}
       </button>
       {/* The picker above offers text and CSV files only, which keeps it one tap on iOS. If the
           export has another extension it is greyed out there: this one offers every file. */}
@@ -103,11 +103,11 @@ export function PickStep({
         You can select both files at once.
       </p>
       <button type="button" className="btn-plain import__any" onClick={() => anyInput.current?.click()}>
-        Files greyed out? Browse all files
+        Files greyed out? Browse All Files
       </button>
 
       {files.length > 0 && (
-        <ul className="group import-files" aria-label="Chosen files">
+        <ul className="group import-files" aria-label="Chosen Files">
           {files.map((f) => (
             <li key={`${f.name}:${f.size}`} className="group__row">
               <span className="row-text">
@@ -141,7 +141,7 @@ export function PickStep({
         </ul>
       )}
 
-      <h2 className="sr-only">Time zone</h2>
+      <h2 className="sr-only">Time Zone</h2>
       <ZoneRow tz={tz} onChange={onTz} />
       <p className="group-footer">
         Nudget saved times in UTC. Choose the zone you were in while using it, usually this device’s.
@@ -171,7 +171,7 @@ export function PickStep({
               <span className="import-spinner" aria-hidden="true" /> Reading…
             </>
           ) : (
-            'Review import'
+            'Review Import'
           )}
         </button>
       </div>

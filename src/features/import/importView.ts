@@ -316,7 +316,7 @@ const ISSUE_TEXT: Record<ImportIssueCode, string> = {
   negativeAmount: 'Negative amount (a refund?): Lekka stores positive amounts only',
   zeroAmount: 'Amount is zero',
   emptyTag: 'No tag: imported under “Untagged”',
-  continuationLine: 'Carried on from the line above: added to its memo',
+  continuationLine: 'Carried on from the line above: added to its note',
 };
 
 export function issueText(code: ImportIssueCode): string {

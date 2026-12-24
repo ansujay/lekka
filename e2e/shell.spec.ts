@@ -55,7 +55,7 @@ test('persistent storage status refreshes when the app returns to view', async (
   await startFresh(page);
   await openSettings(page);
   const status = page.getByTestId('persist-status');
-  await expect(status).toHaveText('Not protected');
+  await expect(status).toHaveText('Not Protected');
   await expect(page.getByTestId('persist-advice')).toContainText('back up regularly');
   await page.evaluate(() => {
     (window as unknown as { __persisted: boolean }).__persisted = true;
@@ -70,7 +70,7 @@ test('the tagged-submit toggle is a native switch', async ({ page }) => {
   await page.goto('/lekka/');
   await startFresh(page);
   await openSettings(page);
-  await expect(page.getByRole('switch', { name: 'Submit expense when tagged' })).toHaveAttribute('switch', '');
+  await expect(page.getByRole('switch', { name: 'Submit Expense When Tagged' })).toHaveAttribute('switch', '');
 });
 
 test('no update cue when no new worker is waiting', async ({ page }) => {

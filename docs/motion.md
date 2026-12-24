@@ -518,7 +518,7 @@ risk, and a priority:
 
 **A4. First-run entrance** (P2)
 - Where: the first-run screen only.
-- What moves: the mark, the title, the "Start fresh" and "Import from
+- What moves: the mark, the title, the "Start Fresh" and "Import from
   Nudget" buttons, and the footnote rise 12px and fade in, using
   `--spring-soft`, staggered by 50ms. That is a deliberate, slower stagger
   for a one-time moment. The mark goes from `scale(.9)` to 1 with

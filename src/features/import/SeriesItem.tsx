@@ -192,9 +192,9 @@ export function SeriesItem({
                   type="button"
                   className="btn-plain"
                   onClick={() => edit({ endDate: s.detected.endDate ?? (defaultEnd && defaultEnd >= s.startDate ? defaultEnd : s.startDate) })}
-                  aria-label={`Set an end date for ${label}`}
+                  aria-label={`Set an End Date for ${label}`}
                 >
-                  Set end
+                  Set End
                 </button>
               </span>
             ) : (
@@ -215,7 +215,7 @@ export function SeriesItem({
                   onClick={() => edit({ endDate: null })}
                   aria-label={`${label} is still running`}
                 >
-                  Still running
+                  Still Running
                 </button>
               </span>
             )}
@@ -245,9 +245,9 @@ export function SeriesItem({
               </div>
             ) : (
               <div className="import-field">
-                <span>Savings split</span>
+                <span>Savings Split</span>
                 <button type="button" className="btn-plain" onClick={() => setSplitOpen(true)}>
-                  Set savings split
+                  Set Savings Split
                 </button>
               </div>
             ))}

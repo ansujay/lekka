@@ -42,13 +42,13 @@ export function InsightsScreen() {
 
           <Highlights model={model} ix={ix} symbol={symbol} order={model.summary.length} />
 
-          <h2 className="group-title">By tag</h2>
+          <h2 className="group-title">By Tag</h2>
           {model.tagCards.length === 0 ? (
             <p className="note insights__empty" data-testid="no-tag-cards">
               No spending {thisUnit(type)} yet. Tags with spending appear here.
             </p>
           ) : (
-            <div className="insights__tags" role="list" aria-label="Spending by tag">
+            <div className="insights__tags" role="list" aria-label="Spending by Tag">
               {model.tagCards.map((card, i) => (
                 <TagCard
                   key={card.tagId}

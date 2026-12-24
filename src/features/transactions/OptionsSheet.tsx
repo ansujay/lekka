@@ -75,7 +75,7 @@ export default function OptionsSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={mode === 'income' ? 'Income options' : 'Expense options'}
+      title={mode === 'income' ? 'Income Options' : 'Expense Options'}
       {...sheetLayout}
     >
       <div className="options" data-testid="options-sheet">
@@ -106,7 +106,7 @@ export default function OptionsSheet({
               <button
                 type="button"
                 className="round-btn"
-                aria-label="Save 1% less"
+                aria-label="Save 1% Less"
                 disabled={pct <= 0}
                 onClick={() => entryStore.dispatch({ type: 'setSavingsPct', pct: pct - 1 })}
               >
@@ -119,7 +119,7 @@ export default function OptionsSheet({
                 max={100}
                 step={1}
                 value={pct}
-                aria-label="Savings percentage"
+                aria-label="Savings Percentage"
                 aria-valuetext={`${pct}% saved, ${100 - pct}% to spend`}
                 style={{ ['--pct' as string]: `${pct}%` }}
                 onChange={(e) =>
@@ -132,7 +132,7 @@ export default function OptionsSheet({
               <button
                 type="button"
                 className="round-btn"
-                aria-label="Save 1% more"
+                aria-label="Save 1% More"
                 disabled={pct >= 100}
                 onClick={() => entryStore.dispatch({ type: 'setSavingsPct', pct: pct + 1 })}
               >

@@ -21,7 +21,7 @@ export function TagsSheet({
   return (
     <Sheet
       open={open}
-      title={kind === 'expense' ? 'Expense tags' : 'Income tags'}
+      title={kind === 'expense' ? 'Expense Tags' : 'Income Tags'}
       detents={['half', 'full']}
       initialDetent="full"
       onClose={onClose}
@@ -192,7 +192,7 @@ function TagsBody({ kind }: { readonly kind: Kind }) {
         }}
       >
         <label className="sr-only" htmlFor={fieldId}>
-          New tag name
+          New Tag Name
         </label>
         <input
           id={fieldId}
@@ -226,7 +226,7 @@ function TagsBody({ kind }: { readonly kind: Kind }) {
       {active.length === 0 ? (
         <p className="tags__empty">No tags yet. Add one above.</p>
       ) : (
-        <ul className="group tags__list" ref={listRef} tabIndex={-1} aria-label={`${kind} tags`}>
+        <ul className="group tags__list" ref={listRef} tabIndex={-1} aria-label={kind === 'expense' ? 'Expense Tags' : 'Income Tags'}>
           {active.map((tag, i) => {
             const shift = drag ? shiftFor(i, drag.from, drag.over) : 0;
             const dragging = drag?.id === tag.id;
@@ -288,7 +288,7 @@ function TagsBody({ kind }: { readonly kind: Kind }) {
                         <button
                           type="button"
                           className="tag-action tag-action--destructive"
-                          aria-label={`Confirm delete ${tag.name}`}
+                          aria-label={`Confirm Delete ${tag.name}`}
                           onClick={() => remove(tag)}
                         >
                           Delete

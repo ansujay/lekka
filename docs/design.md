@@ -25,6 +25,12 @@ colours or artwork.
 5. **Physical, brief motion.** Things move from where they came from, settle
    with a slight spring, and finish in under 400 ms. Under reduced motion they
    fade.
+6. **Apple's wording rules.** Title-style capitalisation for button labels,
+   sheet and screen titles, menu items, tabs, segmented items, list row
+   labels, section headings and field labels ("Back Up Now", "Restore from
+   Backup"); sentence-style for messages, descriptions, footers,
+   placeholders, alert text and announcements ("Add a note"). The field is
+   "Note" and the term is "Repeating" everywhere (docs/decisions.md 17).
 
 ## 2. Colour
 
@@ -402,9 +408,9 @@ Sheet:
   Reduced motion: both fade.
 - Initial detent: Tags and Edit Transaction full. A `fit` sheet is as tall
   as its header and content, capped at full (then its body scrolls): the ⋯
-  sheet, the questions asked over Edit Transaction (Discard changes?, Delete
-  repeating item?, Apply change), Restore backup, Restore snapshot and
-  Delete all data. So the primary button sits just above the home indicator,
+  sheet, the questions asked over Edit Transaction (Discard Changes?, Delete
+  Repeating Item?, Apply Change), Restore Backup, Restore Snapshot and
+  Delete All Data. So the primary button sits just above the home indicator,
   with no empty panel under it.
 - `Sheet` props (Phase 5): `closeLabel` (default "Close") and an optional
   trailing `action` ({ label, onClick, disabled }) for Save. Every way of
@@ -435,7 +441,7 @@ content that loads late. Top to bottom:
 1. **Header** (44px, at `--safe-t`): sentence left, ⋯ button right.
 2. **Spacer** (flex: 1).
 3. **Amount tile** (at least `--tile-h`, at most 1.3 × `--tile-h`).
-4. 8px, **Memo** (`--memo-h`).
+4. 8px, **Note** field (`--memo-h`).
 5. **Spacer** (flex: 1).
 6. 12px, **Chip rows** (2 × `--chip-h` + `--chip-gap`). Income mode shows one
    row and keeps the second row's height empty, so the keypad stays put.
@@ -459,7 +465,7 @@ to the tile and the spacers:
 | Spacer | 103–198 (95) | 64–117 (53) |
 | Amount tile | 198–310 (112) | 117–205 (88) |
 | Gap | 8 | 8 |
-| Memo | 318–362 (44) | 213–253 (40) |
+| Note | 318–362 (44) | 213–253 (40) |
 | Gap | 12 | 12 |
 | Chip row 1 / row 2 | 374–414 / 422–462 (40, gap 8) | 265–301 / 309–345 (36, gap 8) |
 | Gap | 12 | 12 |
@@ -483,7 +489,7 @@ reserved: a gap after a short figure would read as a bug. The figure is
 ("**₹12,340** under budget this month"). Until the figure is ready, a
 skeleton of the same box (`--fill`, radius `--r-xs`, 1em × 14ch) holds the
 place; the swap is opacity only. ⋯ button: 36px circle `--fill`, glyph
-`--label-1`, 44px hit area, `aria-label="Date and repeat"`.
+`--label-1`, 44px hit area, `aria-label="Date and Repeat"`.
 
 **Amount tile.** Inset at the gutter, height from `--tile-h` up to 1.3 ×
 `--tile-h` (fixed at `--tile-h` on wide screens), radius `--r-xl`. The
@@ -514,7 +520,7 @@ whole tile is a button: `aria-label="Expense, ₹280. Switch to income"`.
   shows the new digit at once. Reduced motion: a `--dur-fade` crossfade. An
   `aria-live="polite"` region announces "Saved ₹280, Food". No toast.
 
-**Memo.** Single-line input at the gutter, height `--memo-h`, radius
+**Note.** Single-line input at the gutter, height `--memo-h`, radius
 `--r-sm`, no border and no background: centred text under the tile, with
 `--fill` behind it only while focused. Placeholder "Add a note" in
 `--label-3`, `clamp(16px, 1rem, 20px)`: never below 16px (iOS zoom), and
@@ -545,7 +551,7 @@ the safe areas (at least 8px top, 12px bottom, 16px trailing) and by
 | --- | --- |
 | Header (44), ⋯ at its end | Keypad, the full height: 4 rows of `minmax(36px, 1fr)` |
 | Amount tile (takes the spare height) | |
-| Memo (`--memo-h`) | |
+| Note (`--memo-h`) | |
 | Chip rows (2 × `--chip-h` + `--chip-gap`), scrolling sideways, fading out at the keypad side | |
 
 Rows are 8px apart, columns 20px. Keys come out 86px tall at 852×393 (insets
@@ -566,7 +572,7 @@ nothing moves after first paint.
   keyboard and VoiceOver work (handle `click` only when `event.detail === 0`).
 - Pressed: a `--fill` rounded cell under the finger and `scale(.95)` over
   `--dur-press`; release over `--dur-fast` `--ease-out`.
-- ⌫: backspace glyph, `aria-label="Delete digit"`; long press (500ms)
+- ⌫: backspace glyph, `aria-label="Delete Digit"`; long press (500ms)
   clears to 0.
 - ✓: an `--accent` circle (the cell's height less 8px, at most 56px)
   centred in its cell, with an `--on-accent` check, `aria-label="Save"`. On
@@ -773,7 +779,7 @@ because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: no
   `--income` from the left up to the thumb, spending `--accent` after it,
   28px white knob with a shadow.
 - Delete is a separate group: one centred `--expense` text row.
-- Choice sheets (Apply change): radio options are grouped rows, padding
+- Choice sheets (Apply Change): radio options are grouped rows, padding
   12 / 16, the sub-line under the title, a hairline between options inset
   to the text (16 + 22 + 12).
 

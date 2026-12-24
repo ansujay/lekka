@@ -179,7 +179,7 @@ export function ReviewStep({
       {warnings.length > 0 && (
         <section aria-labelledby="import-warnings" className="import-section">
           <h2 id="import-warnings" className="group-title">
-            Check before importing
+            Check Before Importing
           </h2>
           <div className="import-warnings" data-testid="import-warnings">
             {warnings.map((w) => (
@@ -189,7 +189,7 @@ export function ReviewStep({
         </section>
       )}
 
-      <h2 className="sr-only">Time zone</h2>
+      <h2 className="sr-only">Time Zone</h2>
       <ZoneRow tz={tz} onChange={onTz} disabled={committing} />
       <p className="group-footer" role="status" aria-live="polite">
         {replanning
@@ -202,7 +202,7 @@ export function ReviewStep({
       {/* Series */}
       <section aria-labelledby="import-series" className="import-section">
         <h2 id="import-series" className="group-title">
-          Repeating items
+          Repeating Items
         </h2>
         {review.series.length === 0 ? (
           <p className="group-footer">No repeating items were found: every row is imported as a one-off entry.</p>
@@ -214,8 +214,8 @@ export function ReviewStep({
             </p>
             {active.length > 0 && (
               <>
-                <h3 className="import-subtitle">Still running ({active.length.toLocaleString('en-IN')})</h3>
-                <ul className="group import-series-list" aria-label="Repeating items still running">
+                <h3 className="import-subtitle">Still Running ({active.length.toLocaleString('en-IN')})</h3>
+                <ul className="group import-series-list" aria-label="Repeating Items Still Running">
                   {active.map((s) => (
                     <SeriesItem key={s.id} series={s} tag={tagsById.get(s.tagId)} symbol={symbol} defaultEnd={defaultEnd} onEdit={editSeries} onInvalid={() => (rejected.current = true)} />
                   ))}
@@ -227,7 +227,7 @@ export function ReviewStep({
                 <summary>
                   <span>Ended ({ended.length.toLocaleString('en-IN')})</span>
                 </summary>
-                <ul className="group import-series-list" aria-label="Repeating items that ended">
+                <ul className="group import-series-list" aria-label="Repeating Items That Ended">
                   {ended.map((s) => (
                     <SeriesItem key={s.id} series={s} tag={tagsById.get(s.tagId)} symbol={symbol} defaultEnd={defaultEnd} onEdit={editSeries} onInvalid={() => (rejected.current = true)} />
                   ))}
@@ -248,7 +248,7 @@ export function ReviewStep({
             <p className="group-footer import-section__lead">
               New tags, most used first. Tap an emoji to change it.
             </p>
-            <ul className="group import-tags" aria-label="Tags to create" data-testid="import-new-tags">
+            <ul className="group import-tags" aria-label="Tags to Create" data-testid="import-new-tags">
               {created.map((t) => (
                 <TagRow key={t.id} name={t.name} kind={t.kind} uses={t.uses} emoji={t.emoji ?? ''} onEmoji={(e) => setEmoji(t.id, e)} />
               ))}
@@ -256,7 +256,7 @@ export function ReviewStep({
           </>
         )}
         {matched.length > 0 && (
-          <ul className="group import-tags" aria-label="Tags that match existing ones">
+          <ul className="group import-tags" aria-label="Tags That Match Existing Ones">
             {matched.map((t) => (
               <li key={t.id} className="group__row">
                 <span className="import-tag__emoji" aria-hidden="true">
@@ -279,7 +279,7 @@ export function ReviewStep({
       {rows.length > 0 && (
         <section aria-labelledby="import-months" className="import-section">
           <h2 id="import-months" className="group-title">
-            Monthly totals
+            Monthly Totals
           </h2>
           <p className="group-footer import-section__lead">
             Compare with Nudget’s monthly totals. Lekka’s figure is first; the file’s own sum is under it. ✓ means they
@@ -299,7 +299,7 @@ export function ReviewStep({
           {olderRows.length > 0 && (
             <details className="import-details">
               <summary>
-                <span>Earlier months ({olderRows.length.toLocaleString('en-IN')})</span>
+                <span>Earlier Months ({olderRows.length.toLocaleString('en-IN')})</span>
               </summary>
               <div className="group import-months">
                 <MonthsTable rows={olderRows} symbol={symbol} testId="import-months-earlier" />
@@ -319,7 +319,7 @@ export function ReviewStep({
         {suspect && (
           <label className="import-ack" htmlFor={ackId}>
             <input id={ackId} type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-            <span>Import in {zoneLabel(review.tz)} anyway</span>
+            <span>Import in {zoneLabel(review.tz)} Anyway</span>
           </label>
         )}
         {fixFirst && (
@@ -535,7 +535,7 @@ function WarningCard({
           )}
           <p>Monthly totals below leave them out too, so they may differ from Nudget’s by those amounts.</p>
           <details className="import-details import-details--inline">
-            <summary>Show the lines</summary>
+            <summary>Show the Lines</summary>
             <IssueList issues={list} review={review} />
           </details>
         </div>
@@ -562,7 +562,7 @@ function WarningCard({
           <p className="import-warning__title">{plural(w.count, 'entry', 'entries')} to check</p>
           <p>Imported as one-off entries, but they look unusual. You can edit them after the import.</p>
           <details className="import-details import-details--inline">
-            <summary>Show the entries</summary>
+            <summary>Show the Entries</summary>
             <ul className="import-issues">
               {review.flagged.map((f) => {
                 const e = entries.get(f.entryId);

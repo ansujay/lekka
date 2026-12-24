@@ -29,7 +29,7 @@ export function ZoneRow({ tz, onChange, disabled }: { readonly tz: string; reado
             aria-haspopup="dialog"
             data-testid="import-zone"
           >
-            <span className="import-zone__label">Time zone</span>
+            <span className="import-zone__label">Time Zone</span>
             <span className="row-action__value">
               {zoneLabel(tz)} <span className="import-zone__offset">{offsetText(tz, now)}</span>
             </span>
@@ -79,7 +79,7 @@ function ZoneSheet({
   return (
     <Sheet
       open={open}
-      title="Time zone"
+      title="Time Zone"
       onClose={() => {
         setQuery('');
         onClose();
@@ -90,7 +90,7 @@ function ZoneSheet({
         The zone your phone was in when you used Nudget. Repeating items were stamped at midnight there.
       </p>
       <label className="sr-only" htmlFor={id}>
-        Search time zones
+        Search Time Zones
       </label>
       <input
         id={id}
@@ -106,7 +106,7 @@ function ZoneSheet({
           if (e.key === 'Enter' && shown[0]) onPick(shown[0]);
         }}
       />
-      <ul className="group import-zone__list" aria-label="Time zones">
+      <ul className="group import-zone__list" aria-label="Time Zones">
         {shown.map((z) => (
           <li key={z} className="group__row group__row--action">
             <button

@@ -41,8 +41,8 @@ const GROUPINGS: readonly { value: HistoryGrouping; label: string }[] = [
 ];
 const VIEWS: readonly { value: HistoryView; label: string }[] = [
   { value: 'all', label: 'View All' },
-  { value: 'nonRecurring', label: 'View Non-Recurring' },
-  { value: 'recurring', label: 'View Recurring' },
+  { value: 'nonRecurring', label: 'View Non-Repeating' },
+  { value: 'recurring', label: 'View Repeating' },
 ];
 
 const squash = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();

@@ -182,14 +182,14 @@ export default function ImportFlow() {
   let title: string;
   let leading: { label: string; onClick: () => void } | null = { label: 'Cancel', onClick: closeImport };
   if (step === 'done' && done) {
-    title = 'Import complete';
+    title = 'Import Complete';
     leading = null;
     body = <DoneStep summary={done} onFinish={finish} />;
   } else if (prior > 0 && !committing) {
     title = 'Import from Nudget';
     body = <PriorImport count={prior} />;
   } else if (step === 'review' && review && planInfo) {
-    title = 'Review import';
+    title = 'Review Import';
     leading = { label: 'Back', onClick: () => setStep('pick') };
     body = (
       <ReviewStep

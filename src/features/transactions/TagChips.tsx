@@ -150,7 +150,7 @@ export const TagChips = memo(function TagChips({ tags, kind, loading, submitOnTa
     <div
       className={`chips${kind === 'income' ? ' chips--one' : ''}`}
       role="group"
-      aria-label={kind === 'expense' ? 'Expense tags' : 'Income tags'}
+      aria-label={kind === 'expense' ? 'Expense Tags' : 'Income Tags'}
       aria-busy={loading || undefined}
       onKeyDown={onKeyDown}
       onPointerDown={onChipDown}
