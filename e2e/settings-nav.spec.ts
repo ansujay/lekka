@@ -53,6 +53,31 @@ function line(from: { x: number; y: number }, to: { x: number; y: number }, step
   }));
 }
 
+/** Taps Back without moving focus (as a tap on iOS, which does not blur the field being typed in). */
+async function backNoBlur(page: Page): Promise<void> {
+  await page.evaluate(() => document.querySelector<HTMLElement>('.subpage-bar__back')?.click());
+}
+
+/** Taps a tab in the tab bar from inside the page (no wait for anything). */
+async function tapTab(page: Page, label: string): Promise<void> {
+  await page.evaluate((l) => {
+    const bar = document.querySelector('nav[aria-label="Main"]');
+    [...(bar?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.includes(l))?.click();
+  }, label);
+}
+
+/** Puts a finger down at the leading edge and drags it to `x`, without lifting. */
+async function holdSwipe(cdp: CDPSession, x: number, y = 420): Promise<void> {
+  const pts = line({ x: 6, y }, { x, y: y + 4 }, 8);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pts[0] ?? { x: 6, y }] });
+  for (const p of pts.slice(1)) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] });
+    await new Promise((r) => setTimeout(r, 16));
+  }
+  // Held still, so the release is no flick.
+  await new Promise((r) => setTimeout(r, 150));
+}
+
 /** Taps a push row and, `ms` later (inside the move), runs `then` in the page. Reports whether the move was still running. */
 async function midPush(page: Page, id: string, ms: number, then: 'escape' | 'history' | 'settings'): Promise<boolean> {
   return page.evaluate(
@@ -182,10 +207,11 @@ test.describe('pushed pages', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    // Read the move just after the tap, while it runs (--dur-fade, 160ms).
+    // Read the move as soon as the tap is committed (React renders a click's
+    // update in a microtask queued during the click; this one runs after it).
     const moves = await page.evaluate(async () => {
       document.querySelector<HTMLElement>('[data-push="tags-expense"]')?.click();
-      await new Promise((r) => setTimeout(r, 30));
+      await new Promise<void>((r) => queueMicrotask(r));
       const el = document.querySelector('.stack__page');
       return (el?.getAnimations() ?? []).map((a) =>
         Object.keys((a.effect as KeyframeEffect).getKeyframes()[0] ?? {}),
@@ -330,21 +356,26 @@ test.describe('pushed pages: interruptions and edits', () => {
     const sub = page.getByRole('region', { name: 'Device Diagnostics' });
     await expect(sub.getByRole('heading', { level: 1, name: 'Device Diagnostics' })).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-    // Mid-pop to History: back on Settings the root is up, where it was left.
-    await page.evaluate(() => window.scrollTo(0, 400));
-    await page.evaluate(async () => {
+    // Mid-pop to History, with the page at its top (far from the root's
+    // offset): back on Settings the root is up, where it was left.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const popMoving = await page.evaluate(async () => {
       document.querySelector<HTMLElement>('.subpage-bar__back')?.click();
       await new Promise((r) => setTimeout(r, 80));
+      const layer = document.querySelector('.stack__page');
+      const moving = !!layer?.classList.contains('is-frozen') && layer.getAnimations().length > 0;
       const nav = document.querySelector('nav[aria-label="Main"]');
       [...(nav?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.includes('History'))?.click();
+      return moving;
     });
+    expect(popMoving).toBe(true);
     await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
     await nav(page).getByRole('button', { name: 'Settings' }).click();
     await expect(settingsTitle(page)).toBeAttached();
     await expect(page.locator('.stack__page')).toHaveCount(0);
-    // Where it was (the root's status line is not kept across tabs, so allow
-    // for the list being that much shorter).
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(rootY - 40);
+    // Where it was (the root's status line is not kept across tabs, so the
+    // list can be that much shorter).
+    await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - rootY)).toBeLessThanOrEqual(40);
     await expect(row).toBeInViewport();
   });
 
@@ -365,12 +396,14 @@ test.describe('pushed pages: interruptions and edits', () => {
   });
 
   test('a name being typed is kept when the page goes back', async ({ page }) => {
+    const errors = collectErrors(page);
     await page.goto('/lekka/');
     await startFresh(page);
     let sub = await openTagsPage(page, 'Expense');
-    // Typed, never blurred or confirmed: Back (a tap on iOS does not blur).
+    // Typed, never blurred or confirmed: Back, tapped without moving focus
+    // (a tap on iOS does not blur).
     await sub.getByRole('textbox', { name: 'Rename Food' }).fill('Meals');
-    await sub.getByRole('button', { name: 'Back to Settings' }).click();
+    await backNoBlur(page);
     await expect(settingsTitle(page)).toBeVisible();
     sub = await openTagsPage(page, 'Expense');
     expect((await names(sub))[0]).toBe('Meals');
@@ -383,8 +416,74 @@ test.describe('pushed pages: interruptions and edits', () => {
     await expect(sub).toBeVisible();
     expect((await names(sub)).slice(0, 2)).toEqual(['Meals', 'Market']);
     await page.reload();
-    await openTagsPage(page, 'Expense');
-    expect((await names(page.getByRole('region', { name: 'Expense Tags' }))).slice(0, 2)).toEqual(['Meals', 'Market']);
+    sub = await openTagsPage(page, 'Expense');
+    const before = await names(sub);
+    expect(before.slice(0, 2)).toEqual(['Meals', 'Market']);
+
+    // Another tag's name, typed and left by Back: nothing is written.
+    await sub.getByRole('textbox', { name: 'Rename Meals' }).fill('Market');
+    await backNoBlur(page);
+    await expect(settingsTitle(page)).toBeVisible();
+    sub = await openTagsPage(page, 'Expense');
+    expect(await names(sub)).toEqual(before);
+    // The same, left by a tab switch (the row's own unmount, no blur at all).
+    await sub.getByRole('textbox', { name: 'Rename Meals' }).fill('Market');
+    await page.keyboard.press('Meta+3');
+    await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+    await nav(page).getByRole('button', { name: 'Settings' }).click();
+    await expect(sub).toBeVisible();
+    expect(await names(sub)).toEqual(before);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('the root takes no taps from the moment Back is tapped until the pop is done', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openTagsPage(page, 'Income');
+    const during = await page.evaluate(async () => {
+      document.querySelector<HTMLElement>('.subpage-bar__back')?.click();
+      await new Promise<void>((r) => queueMicrotask(r));
+      const root = document.querySelector<HTMLElement>('.stack__root');
+      const layer = document.querySelector('.stack__page');
+      return { inert: !!root?.inert, moving: (layer?.getAnimations().length ?? 0) > 0 };
+    });
+    expect(during).toEqual({ inert: true, moving: true });
+    await expect(page.locator('.stack__page')).toHaveCount(0);
+    expect(await page.locator('.stack__root').evaluate((el) => (el as HTMLElement).inert)).toBe(false);
+    await expect(page.getByRole('button', { name: 'Income Tags', exact: true })).toBeFocused();
+  });
+
+  test('Escape under a “not saved” alert leaves the page up', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const sub = await openTagsPage(page, 'Expense');
+    // Every write now fails, as it would with no space left (as storage.spec).
+    await page.evaluate(() => {
+      const orig = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (
+        this: IDBDatabase,
+        stores: string | string[],
+        mode?: IDBTransactionMode,
+        options?: IDBTransactionOptions,
+      ) {
+        const tx = orig.call(this, stores, mode, options);
+        if (mode === 'readwrite') queueMicrotask(() => tx.abort());
+        return tx;
+      };
+    });
+    await sub.getByRole('textbox', { name: 'Rename Food' }).fill('Meals');
+    await sub.getByRole('textbox', { name: 'Rename Food' }).press('Enter');
+    const alert = page.getByRole('alertdialog', { name: 'Your last change was not saved' });
+    await expect(alert).toBeVisible();
+    await page.evaluate(() =>
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })),
+    );
+    await new Promise((r) => setTimeout(r, 400));
+    await expect(sub).toBeVisible();
+    await expect(page.locator('.stack__page')).not.toHaveClass(/is-frozen/);
+    await alert.getByRole('button', { name: 'OK' }).click();
+    await expect(alert).toBeHidden();
   });
 
   test('wide: the page sits in the content column beside the sidebar', async ({ page, isMobile }) => {
@@ -547,5 +646,130 @@ test.describe('edge swipe back (touch)', () => {
     expect(await names(sub)).toEqual(['Bonus', 'Gift', 'Salary']);
     await expect(sub).toBeVisible();
     expect(await restingX(page.locator('.stack__page'))).toBe(0);
+  });
+  test('tapping the Settings tab or Escape during a swipe pops from where the finger left it', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    let sub = await openTagsPage(page, 'Expense');
+    const cdp = await page.context().newCDPSession(page);
+    // Short: let go, it would spring back. The Settings tab pops instead.
+    await holdSwipe(cdp, 80);
+    expect((await page.locator('.stack__page').boundingBox())?.x).toBeCloseTo(74, -1);
+    await tapTab(page, 'Settings');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(sub).toBeHidden();
+    await expect(settingsTitle(page)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Expense Tags', exact: true })).toBeFocused();
+    // Escape, the same.
+    sub = await openTagsPage(page, 'Expense');
+    await holdSwipe(cdp, 80);
+    await page.evaluate(() =>
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })),
+    );
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(sub).toBeHidden();
+    await expect(settingsTitle(page)).toBeVisible();
+    // Nothing left half-way.
+    const again = await openTagsPage(page, 'Income');
+    await again.getByRole('button', { name: 'Back to Settings' }).click();
+    await expect(settingsTitle(page)).toBeVisible();
+  });
+
+  test('leaving the tab mid-swipe comes back to the page where it was', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const sub = await openTagsPage(page, 'Expense');
+    // Not at the very bottom: Chromium's phone emulation brings a page left
+    // at its bottom edge back short on any tab switch (its innerHeight is
+    // 27px taller than the layout viewport); that is not the swipe's.
+    await page.evaluate(() => window.scrollTo(0, 120));
+    const y = await page.evaluate(() => window.scrollY);
+    expect(y).toBe(120);
+    const cdp = await page.context().newCDPSession(page);
+    await holdSwipe(cdp, 90, 300);
+    await expect(page.locator('.stack__page')).toHaveClass(/is-frozen/);
+    await tapTab(page, 'History');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+    await nav(page).getByRole('button', { name: 'Settings' }).click();
+    await expect(sub).toBeVisible();
+    await expect(page.locator('.stack__page')).not.toHaveClass(/is-frozen/);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(y, -1);
+  });
+
+  test('a cancelled touch (the system took it) springs back, even past a third', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const sub = await openTagsPage(page, 'Expense');
+    const cdp = await page.context().newCDPSession(page);
+    await holdSwipe(cdp, 260);
+    expect((await page.locator('.stack__page').boundingBox())?.x).toBeGreaterThan(200);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await expect(page.locator('.stack__page')).not.toHaveClass(/is-frozen/);
+    await expect(sub).toBeVisible();
+    expect(await restingX(page.locator('.stack__page'))).toBe(0);
+    await expect(settingsTitle(page)).toBeHidden();
+  });
+
+  test('a swipe whose end never arrives (its node went away) is settled by the next touch', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const sub = await openTagsPage(page, 'Expense');
+    await page.evaluate(() => {
+      document.addEventListener(
+        'touchstart',
+        (e) => {
+          (window as unknown as { __touched: EventTarget | null }).__touched = e.target;
+        },
+        { capture: true, once: true },
+      );
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await holdSwipe(cdp, 220);
+    // The touched node is taken out mid-swipe: its touchend goes to a node
+    // outside the document and never reaches the document's listener.
+    const removed = await page.evaluate(() => {
+      const t = (window as unknown as { __touched: EventTarget | null }).__touched;
+      if (!(t instanceof Element) || !t.closest('.stack__page')) return false;
+      t.remove();
+      return true;
+    });
+    expect(removed).toBe(true);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await new Promise((r) => setTimeout(r, 300));
+    // The next touch, anywhere, settles it (past a third: it pops).
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 300 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(sub).toBeHidden();
+    await expect(settingsTitle(page)).toBeVisible();
+    const again = await openTagsPage(page, 'Income');
+    await again.getByRole('button', { name: 'Back to Settings' }).click();
+    await expect(settingsTitle(page)).toBeVisible();
+  });
+
+  test('under reduced motion a pop during a swipe fades the page from where the finger left it', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const sub = await openTagsPage(page, 'Expense');
+    const cdp = await page.context().newCDPSession(page);
+    await holdSwipe(cdp, 100);
+    const during = await page.evaluate(async () => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await new Promise<void>((r) => queueMicrotask(r));
+      const layer = document.querySelector<HTMLElement>('.stack__page');
+      const root = document.querySelector<HTMLElement>('.stack__root');
+      return {
+        x: layer?.getBoundingClientRect().left ?? NaN,
+        rootX: root?.getBoundingClientRect().left ?? NaN,
+        fades: (layer?.getAnimations() ?? []).some((a) => 'opacity' in ((a.effect as KeyframeEffect).getKeyframes()[0] ?? {})),
+      };
+    });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    expect(during.x).toBeGreaterThan(60);
+    expect(during.rootX).toBe(0);
+    expect(during.fades).toBe(true);
+    await expect(sub).toBeHidden();
+    await expect(settingsTitle(page)).toBeVisible();
   });
 });
