@@ -94,7 +94,7 @@ function ZoneSheet({
       </label>
       <input
         id={id}
-        className="text-input import-zone__search"
+        className="text-input text-input--quiet import-zone__search"
         type="search"
         placeholder="Search, e.g. Kolkata"
         autoComplete="off"

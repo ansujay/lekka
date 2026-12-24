@@ -618,8 +618,9 @@ nothing moves after first paint.
 - One card per period: `--surface`, radius `--r-lg`. Card header 56px:
   title `--fs-title-3` 600 left; totals right in `--fs-subhead` tabular,
   "+₹X" `--income` over "−₹Y" `--expense`.
-- Date divider: 32px, `--fs-footnote` 600 `--label-2`, sentence case
-  ("Mon 21 Dec"), no line.
+- Date divider: 40px, `--fs-footnote` 600 `--label-2`, sentence case
+  ("Mon 21 Dec"), centred between two `--separator` hairlines that run to
+  the row insets, so days read at a glance.
 - Row: min-height 52px (one line) or 64px (with memo); padding 0 16px; grows
   with text size, never clips.
   - Leading 32px emoji well, `--surface-2`, radius 8, emoji 1.1rem.
@@ -628,8 +629,8 @@ nothing moves after first paint.
     `--expense`, `+₹60,000` in `--income`.
   - Repeating: `↻` 12px after the name; share rows read "₹499 yearly" on
     the second line.
-  - Separator: hairline inset 60px (aligned with text), none after the last
-    row. Pressed: `--fill` background. Rows are buttons opening Edit
+  - Separator: none between entry rows (the date dividers separate days);
+    group and nested rows keep a hairline inset 60px. Pressed: `--fill` background. Rows are buttons opening Edit
     Transaction.
 - **Repeating group row** (Group by Date, shorter periods): same row with a
   `↻` well, "Repeating · N", the total, and a rotating chevron; expands in
@@ -642,7 +643,9 @@ nothing moves after first paint.
   first and last slice (`.hi--head`, `.hi--gap`). The page itself scrolls.
 - **Header** (Phase 5): the round filter button sits in the action row
   (`LargeTitle` `trailing`), fixed on phone; under it the period selector and
-  a search field (`--fill`, radius `--r-sm`, 40px). A filter other than View
+  a search field (radius `--r-sm`, 44px): only a glyph and the
+  placeholder on the background until it is focused or holds a query, then
+  `--fill`. A filter other than View
   All fills the round button with `--accent`. The search field shows focus
   as a 1.5px inset `--focus-ring` in its own shape, not the 3px outer ring;
   its clear button is a `--label-3` circled cross (not WebKit's blue).
