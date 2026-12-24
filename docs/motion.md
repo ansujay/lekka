@@ -275,13 +275,12 @@ risk, and a priority:
   proportion to the pull, which is iOS's own behaviour.
 - RM: none.
 - Technique: a `scroll` listener batched by rAF, writing a transform. It
-  sits in the same handler as `useCompactOnScroll`.
+  sits in the large title's own scroll handler.
 - Cost: one transform per frame while pulling.
 
-**N5. Tab bar compact** (existing, P1 keep)
-- The height changes over `--dur-fast` and the labels fade.
-- Do not add more motion here. This is the one sanctioned non-compositor
-  animation, because the bar is fixed and affects nothing else.
+**N5. Tab bar compact** (removed 2026-12-24)
+- The tab bar keeps its height and labels while scrolling (decisions.md #20),
+  so there is no compacting animation.
 
 ### 3.3 Sheets, banners, popovers
 

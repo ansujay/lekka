@@ -114,3 +114,6 @@ They are settled: do not change them without asking the owner.
     In the same pass the entry tile was inset to 32px each side, allowed up
     to 1.6 × `--tile-h`, the note was kept 16px above the chips (spare
     height goes above the tile), and the tile's `₹` was raised to 0.8em.
+20. **Tab bar labels always show** (2026-12-24). The tab bar no longer
+    shrinks to icons when a screen is scrolled down; the owner preferred the
+    labels visible at all times.

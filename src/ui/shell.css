@@ -186,10 +186,6 @@ textarea:focus-visible {
   transition: height var(--dur-fast) var(--ease-out);
 }
 
-.tabbar--compact {
-  height: var(--tab-h-compact);
-}
-
 .tabbar__pill {
   position: absolute;
   top: 4px;
@@ -260,18 +256,13 @@ textarea:focus-visible {
   font-weight: 600;
 }
 
-.tabbar--compact .tabbar__label {
-  opacity: 0;
-}
-
 /* ---------- Rail (landscape phone, docs/design.md §7) ---------- */
 
 /* iOS rotates an installed web app, and a bottom bar would take a sixth of a
    landscape screen's height. The same four tabs stand in a glass rail at the
    leading edge, inside the safe area; the names stay as accessible names. */
 @media (orientation: landscape) and (max-height: 499.98px) {
-  .tabbar,
-  .tabbar--compact {
+  .tabbar {
     top: var(--safe-t);
     bottom: var(--safe-b);
     left: var(--rail-x);
