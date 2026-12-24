@@ -43,14 +43,23 @@ const PERSIST_TEXT: Record<PersistStatus, string> = {
   unknown: 'Unknown',
 };
 
+/**
+ * The last status read, for the session: Settings mounts again on each visit
+ * and its scroll offset is put back before paint, so whatever it shows must
+ * have its height from the first frame. A footer that appeared only once the
+ * read came back would push the list down under the restored offset.
+ */
+let lastPersist: PersistStatus | null = null;
+
 function usePersistStatus(): PersistStatus | null {
-  const [status, setStatus] = useState<PersistStatus | null>(null);
+  const [status, setStatus] = useState<PersistStatus | null>(lastPersist);
   useEffect(() => {
     let live = true;
     // The browser may grant persistence after the first read (the request is
     // made at boot), so read again whenever the app comes back into view.
     const read = (): void => {
       void persistenceStatus().then((s) => {
+        lastPersist = s;
         if (live) setStatus(s);
       });
     };

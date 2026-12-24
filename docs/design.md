@@ -321,6 +321,10 @@ Dimensions are CSS px (= iOS points).
   scroll offset, and screens keep their open state
   (History's period, search and open groups, with its measured row heights
   so the offset lands on the same rows; Insights' period and open cards).
+  The offset is put back before the screen's first paint, so a screen shows
+  its read-later parts at their last known size from that frame (Settings'
+  storage status and snapshot list are kept in memory, then read again),
+  not a placeholder that grows under the restored offset.
 - **Re-tapping the active tab** pops a page pushed in it to the tab's root
   (Settings, §8.16); at the root it scrolls to the top (smooth; instant
   under reduced motion), as on iOS. A page pushed in Settings is part of the

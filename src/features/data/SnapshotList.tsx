@@ -24,13 +24,21 @@ function title(s: SnapshotSummary): string {
   return REASON[s.reason];
 }
 
+/**
+ * The last list read, for the session. Settings mounts again on each visit
+ * and its scroll offset is put back before paint, so the list is shown at
+ * once from here (then read again) rather than as a "Loading" line that grows
+ * into the list under the restored offset and moves everything below it.
+ */
+let lastList: SnapshotSummary[] | null = null;
+
 /** Internal snapshots, newest first, each with Restore (BRIEF §7.6). */
 export function SnapshotList({ onDone }: { readonly onDone: (message: string) => void }) {
   const app = useApp();
   // Re-read when the data is replaced and whenever a snapshot is written.
   const revision = useAppState((s) => `${s.revision}/${s.snapshotRevision}`);
   const ready = useAppState((s) => s.status === 'ready');
-  const [list, setList] = useState<SnapshotSummary[] | null>(null);
+  const [list, setList] = useState<SnapshotSummary[] | null>(lastList);
   const [confirm, setConfirm] = useState<SnapshotSummary | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -40,9 +48,11 @@ export function SnapshotList({ onDone }: { readonly onDone: (message: string) =>
       .then(([db, mod]) => mod.listSnapshots(db))
       .then(
         (l) => {
+          lastList = l;
           if (live) setList(l);
         },
         () => {
+          lastList = null;
           if (live) setList([]);
         },
       );
