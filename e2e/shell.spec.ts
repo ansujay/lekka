@@ -77,3 +77,25 @@ test('no update cue when no new worker is waiting', async ({ page }) => {
   await nav(page).getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByTestId('update-ready')).toHaveCount(0);
 });
+
+test('the document never rubber-bands or pans sideways, on any screen', async ({ page }) => {
+  await page.goto('/lekka/');
+  await startFresh(page);
+  for (const name of ['Transactions', 'Insights', 'History', 'Settings'] as const) {
+    await nav(page).getByRole('button', { name }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeAttached();
+    const s = await page.evaluate(() => ({
+      html: getComputedStyle(document.documentElement).overscrollBehaviorY,
+      body: getComputedStyle(document.body).overscrollBehaviorX,
+      clip: getComputedStyle(document.body).overflowX,
+    }));
+    expect(s.html, name).toBe('none');
+    expect(s.body, name).toBe('none');
+    // The screen slides in a few px sideways when a tab opens; clip keeps that
+    // from ever widening the page, and once settled nothing sticks out.
+    expect(s.clip, name).toBe('clip');
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: name })
+      .toBeLessThanOrEqual(0);
+  }
+});
