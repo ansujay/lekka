@@ -45,23 +45,6 @@ export function useSessionOpen(key: string): readonly [boolean, (open: boolean) 
   return [open, setOpen, restored];
 }
 
-// Cards left open stay open when you come back to Insights from another tab
-// (for the session only, like the period type).
-const openCards = new Set<string>();
-
-/** A card's open state, kept for the session under `key`. */
-export function useSessionOpen(key: string): readonly [boolean, (open: boolean) => void, boolean] {
-  const [open, setOpenState] = useState(() => openCards.has(key));
-  // Open from the start: shown as it was left, without the opening motion.
-  const [restored] = useState(open);
-  const setOpen = (o: boolean): void => {
-    if (o) openCards.add(key);
-    else openCards.delete(key);
-    setOpenState(o);
-  };
-  return [open, setOpen, restored];
-}
-
 /**
  * In-place expansion: grid rows 0fr to 1fr (docs/design.md §8.8). Content is
  * built on first open and kept, and is inert while collapsed so it cannot be
