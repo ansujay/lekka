@@ -5,6 +5,7 @@ import { useId, useMemo, useState } from 'react';
 import { Sheet } from '../../ui/Sheet';
 import { useClock } from '../../state/react';
 import { allTimeZones, deviceTimeZone, filterZones, formatOffset, zoneLabel, zoneOffsetMinutes } from './importView';
+import { Chevron } from '../../ui/icons';
 
 /** Most rows rendered at once; searching narrows the rest. */
 const SHOWN = 80;
@@ -30,8 +31,11 @@ export function ZoneRow({ tz, onChange, disabled }: { readonly tz: string; reado
             data-testid="import-zone"
           >
             <span className="import-zone__label">Time Zone</span>
-            <span className="row-action__value">
-              {zoneLabel(tz)} <span className="import-zone__offset">{offsetText(tz, now)}</span>
+            <span className="row-action__trail">
+              <span className="row-action__value">
+                {zoneLabel(tz)} <span className="import-zone__offset">{offsetText(tz, now)}</span>
+              </span>
+              <Chevron className="row-action__chev" size={20} />
             </span>
           </button>
         </li>

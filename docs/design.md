@@ -756,8 +756,14 @@ because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: no
   `--r-lg`, margin 0 16px, 24px between groups. Optional group header
   `--fs-footnote` `--label-2`, 16px left, 6px above the group.
 - Row: min-height 48px, padding 0 16px, label `--fs-body` left, value right
-  in `--label-2` or a control. Navigation rows end in a 12px chevron in
-  `--label-3`. Separators inset 16px.
+  in `--label-2` or a control. Separators inset 16px.
+- Rows that open another view or sheet (Settings: Restore from Backup,
+  Import from Nudget, Expense Tags, Income Tags, Device Diagnostics; the
+  import Time Zone row) are disclosure rows (`.row-action--nav`): label in
+  `--label-1` and a trailing chevron (`Chevron`, about 12px tall) in
+  `--label-3`. Rows that act at once (Back Up Now, Export CSV) stay
+  `--accent` text with no chevron; the destructive Delete All Data… row is
+  centred red text.
 - Inputs in rows: borderless, values right aligned, `--fs-input`. Amounts
   use `inputmode="numeric"` and tabular figures.
 - Text fields (everywhere) draw no focus ring: the caret is `--accent` and

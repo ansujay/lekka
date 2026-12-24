@@ -135,3 +135,24 @@ export function TabIcon({ id, active, size = 24 }: { id: TabId; active: boolean;
       return <SettingsIcon active={active} size={size} />;
   }
 }
+
+/** Trailing disclosure chevron (rows that open another view or sheet). */
+export function Chevron({ className, size = 24 }: { className?: string; size?: number }) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M9 5l7 7-7 7" />
+    </svg>
+  );
+}

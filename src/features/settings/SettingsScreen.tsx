@@ -7,6 +7,7 @@ import { useUpdateReady } from '../../state/updateReady';
 import { nextSegment } from '../../ui/PeriodSelector';
 import { persistenceStatus, type PersistStatus } from '../../storage/persist';
 import { ChunkBoundary } from '../../ui/ChunkBoundary';
+import { Chevron } from '../../ui/icons';
 import { LargeTitle } from '../../ui/LargeTitle';
 import { lazyChunk } from '../../ui/lazyChunk';
 import { Sheet } from '../../ui/Sheet';
@@ -23,6 +24,9 @@ import { openImport } from '../import/importHost';
 const TagsSheet = lazyChunk(() => import('../tags/TagsSheet').then((m) => ({ default: m.TagsSheet })));
 
 type ThemeChoice = Settings['theme'];
+
+/** Disclosure chevron size on rows that open a view or sheet (about 12px tall). */
+const CHEVRON = 20;
 
 const THEMES: readonly { id: ThemeChoice; label: string }[] = [
   { id: 'system', label: 'System' },
@@ -297,8 +301,9 @@ export function SettingsScreen() {
           </button>
         </li>
         <li className="group__row group__row--action">
-          <RestoreButton className="row-action" onDone={setMessage}>
+          <RestoreButton className="row-action row-action--nav" onDone={setMessage}>
             <span>Restore from Backup</span>
+            <Chevron className="row-action__chev" size={CHEVRON} />
           </RestoreButton>
         </li>
         <li className="group__row group__row--action">
@@ -307,8 +312,9 @@ export function SettingsScreen() {
           </button>
         </li>
         <li className="group__row group__row--action">
-          <button type="button" className="row-action" disabled={!ready} onClick={openImport}>
+          <button type="button" className="row-action row-action--nav" disabled={!ready} onClick={openImport}>
             <span>Import from Nudget</span>
+            <Chevron className="row-action__chev" size={CHEVRON} />
           </button>
         </li>
       </ul>
@@ -368,12 +374,12 @@ export function SettingsScreen() {
           <li key={kind} className="group__row group__row--action">
             <button
               type="button"
-              className="row-action"
+              className="row-action row-action--nav"
               disabled={!ready}
               onClick={() => setTags({ kind, open: true })}
             >
               <span>{kind === 'expense' ? 'Expense Tags' : 'Income Tags'}</span>
-              <span className="row-action__value">Manage</span>
+              <Chevron className="row-action__chev" size={CHEVRON} />
             </button>
           </li>
         ))}
@@ -414,8 +420,9 @@ export function SettingsScreen() {
           <span className="group__value">{formatCalendarDate(__BUILD_DATE__)}</span>
         </li>
         <li className="group__row group__row--action">
-          <a className="row-action" href={`${import.meta.env.BASE_URL}diag.html`}>
+          <a className="row-action row-action--nav" href={`${import.meta.env.BASE_URL}diag.html`}>
             <span>Device Diagnostics</span>
+            <Chevron className="row-action__chev" size={CHEVRON} />
           </a>
         </li>
       </ul>
