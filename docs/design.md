@@ -312,15 +312,13 @@ Dimensions are CSS px (= iOS points).
   variant) and label `--accent`, label 600, plus a pill behind the tab:
   inset 4px from the bar, radius full, `--fill-selected`. The pill slides
   between tabs (translateX, `--dur-slow`, `--ease-spring-soft`).
-- **Compact on scroll**: on screens that scroll (Insights, History,
-  Settings), scrolling down more than 8px sets compact: height
-  `--tab-h-compact` 48px, labels fade out (`--dur-fast`), icons stay.
-  Scrolling up 8px, reaching the top, or reaching the end restores it.
-  Transactions never scrolls, so its bar is always full. Scroll containers
-  keep `padding-bottom: var(--tab-clear)` so nothing reflows.
+- **Labels always show**: the bar keeps its full height and its labels on
+  every screen, whatever the scroll (the owner chose this over compacting
+  on scroll, decisions.md #20). Scroll containers keep
+  `padding-bottom: var(--tab-clear)` so nothing hides under it.
 - **Each tab keeps its place** for the session (memory only; a cold start
   opens Transactions at the top): switching away and back restores the
-  scroll offset and the compact state, and screens keep their open state
+  scroll offset, and screens keep their open state
   (History's period, search and open groups, with its measured row heights
   so the offset lands on the same rows; Insights' period and open cards).
 - **Re-tapping the active tab** scrolls it to the top (smooth; instant under

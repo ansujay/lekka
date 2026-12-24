@@ -120,3 +120,6 @@ They are settled: do not change them without asking the owner.
     moved whenever a tag was added or archived. Now tag 1 is top-left, tag 2
     under it, tag 3 beside tag 1, and so on: the owner orders tags by how
     often they are used and the most-used are always one tap away.
+20. **Tab bar labels always show** (2026-12-24). The tab bar no longer
+    shrinks to icons when a screen is scrolled down; the owner preferred the
+    labels visible at all times.

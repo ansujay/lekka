@@ -99,7 +99,6 @@
   /* Sizes */
   --hit: 44px;
   --tab-h: 62px;
-  --tab-h-compact: 48px;
   --tab-inset: max(16px, calc(env(safe-area-inset-left, 0px) + 12px));
   --tab-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 10px));
   --tab-clear: calc(var(--tab-h) + var(--tab-bottom) + 16px);

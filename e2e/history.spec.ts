@@ -880,11 +880,23 @@ test.describe('History at scale', () => {
     await boot(page, historyBackup());
     const list = await openHistory(page);
     await page.evaluate(() => scrollTo(0, 60_000));
-    // A fixed wait on purpose. Polling for "the same row at the same place
-    // twice running" is not enough: on desktop Chromium the list was seen to
-    // re-lay out about 350 ms after the jump, and a click in that window lands
-    // on a displaced row. Nothing on the page says when that is over.
-    await page.waitForTimeout(400);
+    // Wait for the list to settle before picking a row. Two samples in a row
+    // are not enough: the list was seen to re-lay out about 350 ms after the
+    // jump (later on a loaded machine), and a pick in that window measures a
+    // row that then moves. So: the rendered rows must hold still for 600 ms.
+    const layout = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-testid="history-list"] [data-key]')]
+          .map((el) => `${el.dataset['key']}@${Math.round(el.getBoundingClientRect().top)}`)
+          .join('|'),
+      );
+    let seen = await layout();
+    let still = Date.now();
+    for (const end = Date.now() + 15_000; Date.now() < end && Date.now() - still < 600; ) {
+      await page.waitForTimeout(100);
+      const now = await layout();
+      if (now !== seen) [seen, still] = [now, Date.now()];
+    }
     const picked = await page.evaluate(() => {
       const mid = innerHeight / 2;
       for (const b of document.querySelectorAll<HTMLElement>('[data-testid="history-list"] button.hrow:not([aria-expanded])')) {
