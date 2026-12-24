@@ -38,6 +38,15 @@ test('tab bar is fixed and keeps its labels while scrolling (phone only)', async
   expect((await bar.boundingBox())?.height).toBe(before);
   await expect(bar.locator('.tabbar__label').first()).toHaveCSS('opacity', '1');
   await expect(bar.locator('.tabbar__label', { hasText: 'Settings' })).toBeVisible();
+  // Icon and label sit inside the pill's height, the icon above its label.
+  for (const tab of await bar.getByRole('button').all()) {
+    const [t, icon, label] = [await tab.boundingBox(), await tab.locator('svg').boundingBox(), await tab.locator('.tabbar__label').boundingBox()];
+    if (!t || !icon || !label) throw new Error('no box');
+    expect(icon.width).toBe(28);
+    expect(icon.y).toBeGreaterThanOrEqual(t.y);
+    expect(label.y).toBeGreaterThanOrEqual(icon.y + icon.height);
+    expect(label.y + label.height).toBeLessThanOrEqual(t.y + t.height);
+  }
 });
 
 test('wide layout shows the sidebar instead of the tab bar', async ({ page, isMobile }) => {
