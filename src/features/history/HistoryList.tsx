@@ -543,7 +543,7 @@ const ItemView = memo(function ItemView({
         <div {...common}>
           <button
             type="button"
-            className={`hrow${item.sep ? ' hrow--sep' : ''}`}
+            className="hrow"
             aria-label={rowLabel(r, name, symbol, today)}
             onClick={() => openRow(r)}
             data-nav=""

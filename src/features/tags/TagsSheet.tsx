@@ -196,7 +196,7 @@ function TagsBody({ kind }: { readonly kind: Kind }) {
         </label>
         <input
           id={fieldId}
-          className="text-input"
+          className="text-input text-input--quiet"
           type="text"
           placeholder="Add a tag"
           autoComplete="off"

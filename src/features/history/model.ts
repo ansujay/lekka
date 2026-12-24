@@ -99,7 +99,7 @@ export type HeightClass = 'head' | 'divider' | 'row1' | 'row2' | 'gap';
 /** Default heights at a 17px root (docs/design.md §8.9), before anything is measured. */
 export const DEFAULT_HEIGHTS: Readonly<Record<HeightClass, number>> = {
   head: 56,
-  divider: 32,
+  divider: 40,
   row1: 52,
   row2: 64,
   gap: 22,
