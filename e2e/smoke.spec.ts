@@ -136,3 +136,42 @@ test('built pages carry the CSP and no inline script or style', async ({ request
     expect(html).not.toMatch(/\sstyle="/);
   }
 });
+
+test('the first tap on each tab shows it at once, and its code waits for the launch to finish', async ({ page }) => {
+  await page.goto('/lekka/');
+  await startFresh(page);
+  await page.reload();
+  await expect(nav(page)).toBeVisible();
+  const tabs = ['Insights', 'History', 'Settings'] as const;
+  // Each tab's code arrives without a tap.
+  await page.waitForFunction(
+    (names) => {
+      const urls = performance.getEntriesByType('resource').map((r) => r.name);
+      return names.every((n) => urls.some((u) => u.includes(`/${n}Screen-`) && u.endsWith('.js')));
+    },
+    tabs,
+  );
+  const early = await page.evaluate(() => {
+    const ready = performance.getEntriesByName('lekka-data-ready')[0]?.startTime ?? Infinity;
+    return performance
+      .getEntriesByType('resource')
+      .filter((r) => /\/(Insights|History|Settings)Screen-/.test(r.name) && r.startTime < ready)
+      .map((r) => r.name);
+  });
+  expect(early, 'nothing extra is fetched before the data is in').toEqual([]);
+  await page.waitForTimeout(300); // the fetched modules run
+
+  // The blank fallback must never be put on screen, not even for a frame.
+  await page.evaluate(() => {
+    const w = window as unknown as { __blank: number };
+    w.__blank = 0;
+    new MutationObserver(() => {
+      if (document.querySelector('main > .screen[aria-busy="true"]:empty')) w.__blank++;
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  for (const t of tabs) {
+    await nav(page).getByRole('button', { name: t }).click();
+    await expect(page.getByRole('heading', { level: 1, name: t })).toBeVisible();
+  }
+  expect(await page.evaluate(() => (window as unknown as { __blank: number }).__blank)).toBe(0);
+});
