@@ -6,7 +6,6 @@
   "start_url": "/lekka/",
   "scope": "/lekka/",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#f2f2f6",
   "theme_color": "#f2f2f6",
   "icons": [
