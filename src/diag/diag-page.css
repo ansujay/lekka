@@ -10,4 +10,5 @@ body {
 
 .diag-back {
   margin: 0 0 var(--sp-2);
+  font-size: var(--fs-subhead);
 }

@@ -26,7 +26,7 @@ import { onPopRequest, setSubpageState, subpageState, type SubpageId } from '../
 import { ChevronBack } from '../../ui/icons';
 import { ms, play, reducedMotion, token } from '../../ui/motion';
 import { SHEET, springTo } from '../../ui/spring';
-import { jumpScroll } from '../../ui/useCompactOnScroll';
+import { jumpScroll, rememberScrollAt } from '../../ui/useCompactOnScroll';
 
 /**
  * idle: the root, nothing pushed. push / pop: animating. page: the page is
@@ -96,8 +96,34 @@ export function SettingsStack({
   }, []);
   useEffect(() => stop, [stop]);
 
+  /**
+   * Ends any edit in progress on the page (a tag name being typed), so it is
+   * committed before the page goes: iOS does not blur a field when a button
+   * is tapped or a swipe starts, and WebKit fires no blur for a focused node
+   * that is removed. Blurring first also lets the keyboard go before the
+   * layers freeze, so they freeze at the page's own offset.
+   */
+  const endEdits = useCallback(() => {
+    const a = document.activeElement;
+    if (a instanceof HTMLElement && pageRef.current?.contains(a) && a !== titleRef.current) a.blur();
+  }, []);
+
+  // Leaving the tab in the middle of a move: the shell has just remembered
+  // the document's offset, which then belongs to neither page. Remember
+  // where the page that will be shown on return should be instead.
+  useEffect(
+    () => () => {
+      const ph = live.current;
+      if (ph !== 'push' && ph !== 'pop' && ph !== 'drag') return;
+      const { page: next } = subpageState();
+      rememberScrollAt('settings', next === null ? rootY.current : ph === 'push' ? 0 : pageY.current);
+    },
+    [],
+  );
+
   const push = useCallback<Push>((id) => {
     if (live.current !== 'idle') return;
+    live.current = 'push';
     rootY.current = window.scrollY;
     pageY.current = 0;
     hold.current = document.documentElement.scrollHeight;
@@ -117,21 +143,25 @@ export function SettingsStack({
   }, [page]);
 
   const pop = useCallback(() => {
-    // A pop during the push turns it round from where it has got to (both
-    // layers are already frozen, the page at its top). During a pop or a
-    // swipe there is nothing more to do.
-    if (live.current === 'push') {
-      setSubpageState({ page: null, rootY: 0 });
+    endEdits();
+    // A pop during the push or a swipe turns it round from where the layers
+    // have got to (both are already frozen). During a pop there is nothing
+    // more to do.
+    if (live.current === 'push' || live.current === 'drag') {
+      stop();
+      live.current = 'pop';
+      setSubpageState({ page: null, rootY: rootY.current });
       setPhase('pop');
       return;
     }
     if (live.current !== 'page') return;
+    live.current = 'pop';
     pageY.current = window.scrollY;
     hold.current = document.documentElement.scrollHeight;
-    setSubpageState({ page: null, rootY: 0 });
+    setSubpageState({ page: null, rootY: rootY.current });
     freeze();
     setPhase('pop');
-  }, [freeze]);
+  }, [freeze, endEdits, stop]);
 
   useEffect(() => onPopRequest(pop), [pop]);
 
@@ -188,10 +218,10 @@ export function SettingsStack({
     };
     const timer = window.setTimeout(done, SETTLE_MAX_MS);
     const w = p.offsetWidth;
-    // Interrupted (a pop during the push): each layer starts from where it
+    // Interrupted (a pop during the push, or during a swipe): each layer starts from where it
     // is now, read before the running moves are cancelled.
     const els = [p, r, dim];
-    const busy = els.some((el) => el.getAnimations().length > 0);
+    const busy = els.some((el) => el.getAnimations().length > 0 || el.style.transform !== '' || el.style.opacity !== '');
     const at = busy ? els.map((el) => getComputedStyle(el)) : null;
     const nowT = (i: number, fallback: string): string => {
       const t = at?.[i]?.transform;
@@ -203,6 +233,7 @@ export function SettingsStack({
     const fromDim = nowO(2, '1');
     const fromFade = nowO(0, '1');
     if (busy) els.forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+    if (busy) clearPlace();
     const o: KeyframeAnimationOptions = reducedMotion()
       ? { duration: ms('dur-fade'), easing: 'linear', fill: 'forwards' }
       : { duration: ms('spring-sheet-dur'), easing: token('spring-sheet'), fill: 'forwards' };
@@ -239,6 +270,8 @@ export function SettingsStack({
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (document.getElementById('root')?.inert) return;
+      // Nor from under an alert (a failed save, StorageAlert).
+      if (document.querySelector('[role="alertdialog"]')) return;
       // Hidden under the import flow.
       if (!pageRef.current || pageRef.current.getClientRects().length === 0) return;
       e.preventDefault();
@@ -256,16 +289,23 @@ export function SettingsStack({
   useEffect(() => {
     const el = pageRef.current;
     if (!el || phase !== 'page') return;
-    let tracking = false;
+    /** The finger being followed (Touch.identifier), from touchstart to its end. */
+    let id: number | null = null;
     let active = false;
     let startX = 0;
     let startY = 0;
     let x = 0;
     let samples: { t: number; x: number }[] = [];
+    const ours = (list: TouchList): Touch | null => {
+      for (let i = 0; i < list.length; i++) if (list[i]?.identifier === id) return list[i] ?? null;
+      return null;
+    };
     const onStart = (e: TouchEvent): void => {
-      tracking = false;
+      // Another finger while one is followed changes nothing.
+      if (id !== null && ours(e.touches)) return;
+      id = null;
       active = false;
-      const t = e.touches[0];
+      const t = e.changedTouches[0];
       if (!t || e.touches.length !== 1 || live.current !== 'page') return;
       const left = el.getBoundingClientRect().left;
       if (t.clientX - left > EDGE) return;
@@ -274,22 +314,25 @@ export function SettingsStack({
       // starts on the control itself is the control's.
       const under = document.elementFromPoint(t.clientX, t.clientY);
       if (under?.closest(NO_DRAG)) return;
-      tracking = true;
+      id = t.identifier;
       startX = t.clientX;
       startY = t.clientY;
     };
     const onMove = (e: TouchEvent): void => {
-      const t = e.touches[0];
-      if (!t || (!tracking && !active)) return;
+      if (id === null) return;
+      const t = ours(e.touches);
+      if (!t) return;
       const dx = t.clientX - startX;
       const dy = t.clientY - startY;
       if (!active) {
         if (Math.abs(dy) > 6 && Math.abs(dy) >= Math.abs(dx)) {
-          tracking = false;
+          id = null;
           return;
         }
-        if (dx <= 6 || dx < Math.abs(dy)) return;
+        if (dx <= 6 || dx < Math.abs(dy) || live.current !== 'page') return;
         active = true;
+        endEdits();
+        live.current = 'drag';
         pageY.current = window.scrollY;
         hold.current = document.documentElement.scrollHeight;
         // Both layers frozen before the first frame moves them.
@@ -298,6 +341,8 @@ export function SettingsStack({
           setPhase('drag');
         });
       }
+      // Popped some other way meanwhile (the Settings tab): the finger no longer moves anything.
+      if (live.current !== 'drag') return;
       if (e.cancelable) e.preventDefault();
       x = Math.max(0, t.clientX - startX);
       place(x);
@@ -305,18 +350,16 @@ export function SettingsStack({
       samples.push({ t: now, x });
       while (samples.length > 2 && now - (samples[0] as { t: number }).t > 100) samples.shift();
     };
-    const onEnd = (): void => {
-      tracking = false;
-      if (!active) return;
-      active = false;
+    const settle = (): void => {
       const a = samples[0];
       const b = samples[samples.length - 1];
       samples = [];
+      if (live.current !== 'drag') return;
       const held = b ? performance.now() - b.t > 100 : true;
       const v = a && b && !held ? ((b.x - a.x) / Math.max(b.t - a.t, 16)) * 1000 : 0;
       const w = el.offsetWidth;
       const complete = v > FLICK || (x > w * COMPLETE_AT && v > -FLICK);
-      if (complete) setSubpageState({ page: null, rootY: 0 });
+      if (complete) setSubpageState({ page: null, rootY: rootY.current });
       const finish = (): void => {
         if (complete) popped();
         else {
@@ -339,15 +382,24 @@ export function SettingsStack({
       });
       running.current = run;
     };
+    // On the document, so the end is heard even if the touched node went away mid-drag.
+    const onEnd = (e: TouchEvent): void => {
+      if (id === null) return;
+      if (ours(e.touches)) return; // another finger lifted
+      id = null;
+      if (!active) return;
+      active = false;
+      settle();
+    };
     el.addEventListener('touchstart', onStart, { passive: true });
     el.addEventListener('touchmove', onMove, { passive: false });
-    el.addEventListener('touchend', onEnd);
-    el.addEventListener('touchcancel', onEnd);
+    document.addEventListener('touchend', onEnd);
+    document.addEventListener('touchcancel', onEnd);
     return () => {
       el.removeEventListener('touchstart', onStart);
       el.removeEventListener('touchmove', onMove);
-      el.removeEventListener('touchend', onEnd);
-      el.removeEventListener('touchcancel', onEnd);
+      document.removeEventListener('touchend', onEnd);
+      document.removeEventListener('touchcancel', onEnd);
     };
     // The listeners stay through the drag phase (the touch is still going); re-armed on 'page'.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -362,7 +414,7 @@ export function SettingsStack({
         ref={rootRef}
         className={`stack__layer stack__root${page ? ' is-frozen' : ''}${phase === 'page' ? ' is-covered' : ''}`}
         style={page ? frozen(geo.rootY) : undefined}
-        inert={phase === 'page'}
+        inert={phase !== 'idle' && phase !== 'pop'}
       >
         <Root push={push} />
         <div ref={dimRef} className="stack__dim" aria-hidden="true" />

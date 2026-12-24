@@ -20,6 +20,11 @@ export function rememberScroll(key: string): void {
   positions.set(key, pageY());
 }
 
+/** Remembers `y` as where screen `key` is, when the page offset now is not (a move in flight). */
+export function rememberScrollAt(key: string, y: number): void {
+  positions.set(key, y);
+}
+
 /**
  * Puts the page back where screen `key` was left (0 the first time). Call it
  * once the screen has mounted, before paint. It does not count as a scroll for

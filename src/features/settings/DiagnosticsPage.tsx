@@ -2,13 +2,15 @@
 // as a page in the app. The same checks still open standalone at
 // /lekka/diag.html, for when the app itself cannot start. Lazy, so neither
 // the checks nor their styles cost the initial bundle.
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import '../../diag/diag.css';
 import { renderDiagnostics } from '../../diag/checks';
 
 export function DiagnosticsPage() {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // Built before paint, so coming back to the tab finds the page at full
+  // height and its scroll offset can be restored.
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const stop = renderDiagnostics(el, { title: false });

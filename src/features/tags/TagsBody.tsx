@@ -4,7 +4,7 @@
 // promise settles. Shown in the Tags sheet (Edit Tags on Transactions) and on
 // the Expense Tags / Income Tags pages pushed in Settings: it lays out and
 // scrolls the same in either.
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import './tags.css';
 import { archivedTags, chipTags, findTagByName, normalizeTagName } from '../../core/tags';
 import type { Kind, Tag } from '../../core/types';
@@ -146,7 +146,7 @@ export function TagsBody({ kind }: { readonly kind: Kind }) {
   const archive = (tag: Tag): void => {
     settled(app.archiveTag(tag.id));
     say(`${tag.name} archived`);
-    listRef.current?.focus();
+    listRef.current?.focus({ preventScroll: true });
   };
   const restore = (tag: Tag): void => {
     settled(app.unarchiveTag(tag.id));
@@ -340,6 +340,22 @@ function TagRow(p: RowProps) {
     setDraft(null);
     if (err) p.onError(err);
   };
+  // A name still being typed when the row goes (the page popped, the tab
+  // switched, the sheet closed without a blur) is kept, not dropped.
+  const pending = useRef<{ draft: string | null; rename: (raw: string) => string | null }>({
+    draft: null,
+    rename: p.onRename,
+  });
+  useLayoutEffect(() => {
+    pending.current = { draft, rename: p.onRename };
+  });
+  useEffect(
+    () => () => {
+      const { draft: d, rename } = pending.current;
+      if (d !== null) rename(d);
+    },
+    [],
+  );
   return (
     <li
       className={`group__row tag-row${p.dragging ? ' is-dragging' : ''}`}
