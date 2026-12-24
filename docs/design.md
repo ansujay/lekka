@@ -387,14 +387,19 @@ Fixed layout, `height: 100dvh`, no page scrolling, nothing positioned by
 content that loads late. Top to bottom:
 
 1. **Header** (44px, at `--safe-t`): sentence left, ⋯ button right.
-2. **Spacer** (flex: 1): absorbs spare height, so everything below is
-   anchored to the bottom.
-3. **Amount tile** (`--tile-h`).
+2. **Spacer** (flex: 1).
+3. **Amount tile** (at least `--tile-h`, at most 1.6 × `--tile-h`).
 4. 8px, **Memo** (`--memo-h`).
-5. 12px, **Chip rows** (2 × `--chip-h` + `--chip-gap`). Income mode shows one
+5. **Spacer** (flex: 1).
+6. 12px, **Chip rows** (2 × `--chip-h` + `--chip-gap`). Income mode shows one
    row and keeps the second row's height empty, so the keypad stays put.
-6. 12px, **Keypad** (4 × `--key-h` + 3 × `--key-gap`).
-7. 12px, **Tab bar** (`--tab-h`), at `--tab-bottom`.
+7. 12px, **Keypad** (4 × `--key-h` + 3 × `--key-gap`).
+8. 12px, **Tab bar** (`--tab-h`), at `--tab-bottom`.
+
+Spare height goes to the tile first (flex 3 against the spacers' 1 each,
+up to its cap), the rest is split between the two spacers, so the controls
+stay anchored low without one empty band under the header. The table below
+is the minimum layout, before that spare height is shared out.
 
 Vertical budget (y in px from the top of the screen):
 
@@ -416,8 +421,9 @@ Vertical budget (y in px from the top of the screen):
 
 The chip rows and keypad sit in the lower 56% of the screen, the
 comfortable one-thumb zone; the tile is a short stretch. Only the header and
-⋯ are at the top. The spacer is the only flexible part, so another screen
-height changes only it, and nothing moves after first paint.
+⋯ are at the top. The tile and the two spacers are the only flexible parts,
+so another screen height changes only them, and nothing moves after first
+paint.
 
 **Header.** `--fs-subhead` 500 (capped 17px), `--label-2`, one line, ellipsis.
 The figure is tabular; when it changes the whole sentence is replaced with an
@@ -430,7 +436,10 @@ skeleton of the same box (`--fill`, radius `--r-xs`, 1em × 14ch) holds the
 place; the swap is opacity only. ⋯ button: 36px circle `--fill`, glyph
 `--label-1`, 44px hit area, `aria-label="Date and repeat"`.
 
-**Amount tile.** Inset at the gutter, height `--tile-h`, radius `--r-xl`. The
+**Amount tile.** Inset at the gutter, height from `--tile-h` up to 1.6 ×
+`--tile-h` (fixed at `--tile-h` on wide screens), radius `--r-xl`. The
+numeral sits at the tile's optical centre: a shrinkable 36px space above it
+balances the reserved line below it and the room under the digits. The
 whole tile is a button: `aria-label="Expense, ₹280. Switch to income"`.
 
 - Expense mode: background `--expense-tint`, numeral `--expense`. Label
@@ -457,7 +466,8 @@ whole tile is a button: `aria-label="Expense, ₹280. Switch to income"`.
   `aria-live="polite"` region announces "Saved ₹280, Food". No toast.
 
 **Memo.** Single-line input at the gutter, height `--memo-h`, radius
-`--r-sm`, `--surface` with a hairline border, placeholder "Add a note" in
+`--r-sm`, no border and no background: centred text under the tile, with
+`--fill` behind it only while focused. Placeholder "Add a note" in
 `--label-3`, `clamp(16px, 1rem, 20px)`: never below 16px (iOS zoom), and
 capped at 20px inside the fixed layout (section 9). Never focused
 automatically. Enter blurs it.

@@ -131,7 +131,9 @@
   flex-direction: column;
 }
 
-/* The only flexible part: absorbs spare height so the controls sit low. */
+/* Spare height goes mostly to the tile (up to its cap); the rest is split
+   between these two, above the tile and between the note and the chips, so
+   the controls stay low without leaving one empty band at the top. */
 .tx__spacer {
   flex: 1 1 0;
   min-height: 0;
@@ -141,14 +143,14 @@
 
 .tile {
   position: relative;
-  flex: none;
-  height: var(--tile-h);
+  flex: 3 0 var(--tile-h);
+  max-height: calc(var(--tile-h) * 1.6);
   margin: 0 var(--gutter);
-  padding: 0 var(--sp-4) 6px;
+  padding: 6px var(--sp-4);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   overflow: hidden;
   border-radius: var(--r-xl);
   background: var(--expense-tint);
@@ -156,6 +158,15 @@
   transition:
     background-color var(--dur-base) var(--ease-in-out),
     color var(--dur-base) var(--ease-in-out);
+}
+
+/* Balances the reserved line under the numeral (18px) plus the room the
+   digits' line box leaves below them (18px), so the digits sit at the tile's
+   optical centre; it gives way first when the tile is at its smallest. */
+.tile::before {
+  content: '';
+  flex: 0 1 36px;
+  min-height: 0;
 }
 
 .tile--income {
@@ -264,7 +275,7 @@
 
 @media (max-height: 700px) {
   .tile {
-    padding-bottom: 4px;
+    padding-block: 4px;
   }
 
   .tile__label,
@@ -280,10 +291,14 @@
   height: var(--memo-h);
   margin: var(--sp-2) var(--gutter) 0;
   padding: 0 var(--sp-3);
-  border: 0.5px solid var(--separator);
+  /* Plain centred text under the numeral, not a boxed field: a quiet fill
+     shows only while it is being typed in. */
+  border: 0;
   border-radius: var(--r-sm);
-  background: var(--surface);
+  background: transparent;
   color: var(--label-1);
+  text-align: center;
+  transition: background-color var(--dur-fast) var(--ease-in-out);
   /* Grows with text size, but no further than 20px inside the fixed layout (design §9). */
   font-size: clamp(16px, 1rem, 20px);
   outline-offset: 0;
@@ -291,6 +306,10 @@
 
 .memo::placeholder {
   color: var(--label-3);
+}
+
+.memo:focus {
+  background: var(--fill);
 }
 
 /* ---------- Tag chips ---------- */
@@ -913,6 +932,7 @@
     grid-area: tile;
     height: auto;
     min-height: 0;
+    max-height: none;
     margin: 0;
   }
 
@@ -994,8 +1014,9 @@
     margin-right: 0;
   }
 
-  .memo {
-    background: var(--bg);
+  .tile {
+    flex: none;
+    height: var(--tile-h);
   }
 
   .keypad {
