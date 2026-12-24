@@ -330,24 +330,37 @@ export function Sheet({
     window.addEventListener('resize', onResize);
     // A `fit` sheet follows its content: if a row appears or goes, it springs
     // to the new height (not mid-drag, which owns the panel).
+    // Every report is checked (the first one too: content can change in the
+    // frame the observer starts, and skipping it left the sheet short), but it
+    // only moves when the fitted height really changed. Children swapped in
+    // later (a summary replacing "Reading…") are observed as they arrive.
     let ro: ResizeObserver | undefined;
+    let mo: MutationObserver | undefined;
     const body = bodyRef.current;
     if (live.current.detents.includes('fit') && body && typeof ResizeObserver === 'function') {
-      let first = true;
-      ro = new ResizeObserver(() => {
-        if (first) {
-          first = false;
-          return;
-        }
-        if (detent.current === 'fit' && !drag.current && !live.current.wide) goTo('fit', true);
-      });
+      // Where the panel was last seated (goTo writes it), not a fresh measure.
+      const seatedAt = (): number => parseFloat(panelRef.current?.style.getPropertyValue('--sheet-off') ?? '') || 0;
+      const refit = (): void => {
+        if (detent.current !== 'fit' || drag.current || live.current.wide) return;
+        if (Math.abs(offsetOf('fit') - seatedAt()) < 1) return;
+        goTo('fit', true);
+      };
+      ro = new ResizeObserver(refit);
       for (const child of Array.from(body.children)) ro.observe(child);
+      mo = new MutationObserver(() => {
+        for (const child of Array.from(body.children)) ro?.observe(child);
+        refit();
+      });
+      mo.observe(body, { childList: true });
+      // Content that changed between the enter slide and now.
+      refit();
     }
     return () => {
       window.removeEventListener('resize', onResize);
       ro?.disconnect();
+      mo?.disconnect();
     };
-  }, [phase, wide, goTo, stopSpring]);
+  }, [phase, wide, goTo, stopSpring, offsetOf]);
 
   // Modal behaviour: stack, scroll lock, Escape, Tab trap.
   const mounted = phase !== 'closed';
