@@ -30,8 +30,8 @@
 }
 
 .btn--destructive {
-  background: var(--expense-tint);
-  color: var(--expense);
+  background: var(--danger-tint);
+  color: var(--danger);
 }
 
 .btn:active:not(:disabled) {
@@ -79,7 +79,7 @@
 
 .row-action--destructive {
   justify-content: center;
-  color: var(--expense);
+  color: var(--danger);
 }
 
 .row-action__value {
@@ -258,7 +258,7 @@
 
 .sheet-error {
   margin: var(--sp-3) 0 0;
-  color: var(--expense);
+  color: var(--danger);
   font-size: var(--fs-subhead);
 }
 

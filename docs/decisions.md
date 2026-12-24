@@ -104,3 +104,13 @@ They are settled: do not change them without asking the owner.
     `nonRecurring`) and import parsing are unchanged, and the Delete All
     Data sheet still asks for the word "delete". BRIEF.md is left as
     written; this entry takes precedence over its wording.
+18. **Expenses are indigo; red means "watch out"** (2026-12-24). The owner
+    found the red expense tile and amounts too alarming for the mode used
+    most ("not all expenses are bad"). Expenses take the accent indigo
+    (`--expense` = `--accent`), income stays green, and vermilion moves to a
+    new `--danger` token used only for over budget, destructive actions,
+    warnings and errors. Meaning is still never carried by colour alone:
+    amounts keep their − / + sign and the tile its "Expense" / "Income" label.
+    In the same pass the entry tile was inset to 32px each side, allowed up
+    to 1.6 × `--tile-h`, the note was kept 16px above the chips (spare
+    height goes above the tile), and the tile's `₹` was raised to 0.8em.

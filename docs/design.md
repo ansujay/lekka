@@ -34,8 +34,10 @@ colours or artwork.
 
 ## 2. Colour
 
-One accent: **indigo**. Semantics: **vermilion** for expense and over budget,
-**green** for income and under budget. Values are in `tokens.css`.
+One accent: **indigo**, which expenses share: spending is ordinary, not an
+alarm. Semantics: **green** for income and under budget, **vermilion**
+(`--danger`) only for over budget, destructive actions, warnings and errors,
+so red always means "watch out". Values are in `tokens.css`.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
@@ -54,11 +56,13 @@ One accent: **indigo**. Semantics: **vermilion** for expense and over budget,
 | `--accent` | `#4646D2` | `#A0A0FF` | Links, selected state, primary button, focus ring |
 | `--accent-tint` | `#E5E5F9` | `#393950` | Secondary button, selected chip fill |
 | `--on-accent` | `#FFFFFF` | `#0E0E12` | Text on an accent fill (dark text in dark mode) |
-| `--expense` | `#C2352A` | `#FF7D6E` | Expense amounts, expense tile numeral |
-| `--expense-tint` | `#F9EBEA` | `#402C2C` | Expense tile background |
+| `--expense` | `#4646D2` | `#A0A0FF` | Expense amounts, expense tile numeral (= accent) |
+| `--expense-tint` | `#E5E5F9` | `#393950` | Expense tile background (= accent tint) |
+| `--danger` | `#C2352A` | `#FF7D6E` | Over budget, destructive buttons, warnings, errors |
+| `--danger-tint` | `#F9EBEA` | `#402C2C` | Destructive button and strong-warning background |
 | `--income` | `#167645` | `#3FD68C` | Income amounts, income tile numeral |
 | `--income-tint` | `#E8F1EC` | `#223A30` | Income tile background |
-| `--under` / `--over` | = income / = expense | same | Budget figures and Budget chart bars |
+| `--under` / `--over` | = income / = danger | same | Budget figures and Budget chart bars |
 
 Non-colour cue for each semantic:
 
@@ -91,14 +95,15 @@ indicators. Computed ratios:
 | `--label-2` | 6.6 | 7.4 | 6.1 | 8.2 | 7.1 | 5.9 |
 | `--label-3` | 5.2 | 5.8 | 4.8 | 6.6 | 5.7 | 4.8 |
 | `--accent` | 6.1 | 6.9 | 5.7 | 8.5 | 7.3 | 6.1 |
-| `--expense` | 4.9 | 5.5 | 4.5 | 7.9 | 6.8 | 5.7 |
+| `--expense` (= `--accent`) | 6.1 | 6.9 | 5.7 | 8.5 | 7.3 | 6.1 |
+| `--danger` | 4.9 | 5.5 | 4.5 | 7.9 | 6.8 | 5.7 |
 | `--income` | 5.1 | 5.7 | 4.7 | 10.6 | 9.1 | 7.6 |
 
 | Other pairs | Light | Dark |
 | --- | --- | --- |
 | `--on-accent` on `--accent` | 6.9 | 8.2 |
 | `--accent` on `--accent-tint` | 5.5 | 4.8 |
-| `--expense` on `--expense-tint` (tile) | 4.7 | 5.2 |
+| `--expense` on `--expense-tint` (tile) | 5.5 | 4.8 |
 | `--income` on `--income-tint` (tile) | 4.9 | 6.5 |
 | `--label-2` on expense / income tint | 6.4 / 6.4 | 5.4 / 5.1 |
 | Focus ring (`--accent`) vs `--bg` | 6.1 | 8.5 |
@@ -106,7 +111,7 @@ indicators. Computed ratios:
 
 Notes:
 
-- Light `--expense` on `--surface-2` is 4.5, the minimum: do not put expense
+- Light `--danger` on `--surface-2` is 4.5, the minimum: do not put danger
   text on `--surface-2` at small sizes.
 - Light keys and chips (`--surface` on `--bg`) are only 1.1:1 as shapes; they
   carry a hairline or `--shadow-key`, and their labels pass. This matches the
@@ -446,17 +451,19 @@ content that loads late. Top to bottom:
 
 1. **Header** (44px, at `--safe-t`): sentence left, ⋯ button right.
 2. **Spacer** (flex: 1).
-3. **Amount tile** (at least `--tile-h`, at most 1.3 × `--tile-h`).
+3. **Amount tile** (at least `--tile-h`, at most 1.6 × `--tile-h`), inset
+   2 × `--gutter` (32px) each side, past the chips and keys.
 4. 8px, **Note** field (`--memo-h`).
-5. **Spacer** (flex: 1).
+5. 16px (`--sp-4`), fixed: the note stays with the tags below it.
 6. 12px, **Chip rows** (2 × `--chip-h` + `--chip-gap`). Income mode shows one
    row and keeps the second row's height empty, so the keypad stays put.
 7. 12px, **Keypad** (4 × `--key-h` + 3 × `--key-gap`).
 8. 12px, **Tab bar** (`--tab-h`), at `--tab-bottom`.
 
-Spare height goes to the tile first (flex 3 against the spacers' 1 each,
-up to its cap), the rest is split between the two spacers, so the controls
-stay anchored low without one empty band under the header. The table below
+Spare height goes to the tile first (flex 3 against the top spacer's 1,
+up to its cap), the rest to the spacer above the tile, so the tile, note,
+chips and keypad stay together low on the screen, without a band of empty
+space between the note and the chips. The table below
 is the minimum layout, before that spare height is shared out.
 
 Vertical budget (y in px from the top of the screen). The keys were made
@@ -511,7 +518,7 @@ whole tile is a button: `aria-label="Expense, ₹280. Switch to income"`.
   "+ Income". When the savings split is above 0, a line under the numeral
   reads "₹X after N% saved", `--fs-footnote` `--label-2`. Its 18px line is
   reserved in both modes so the numeral never jumps.
-- Numeral: `--font-rounded`, 600, tabular, centred; the `₹` at 0.6em in
+- Numeral: `--font-rounded`, 600, tabular, centred; the `₹` at 0.8em in
   `--label-2`. Size `--tile-num` (56px; 46px compact) in px, so Dynamic Type
   cannot overflow the fixed tile. Steps down by length: up to 6 characters
   full size, 7–9 at 0.85×, 10 or more at 0.72×. Shows "₹0" in `--label-3`
