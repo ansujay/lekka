@@ -50,17 +50,11 @@ export function FilterMenu({
 
   const items = (): HTMLElement[] => [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? [])];
 
-  // Focus the checked grouping on open; close on an outside press.
+  // Focus the checked grouping on open.
   useEffect(() => {
     if (!open) return;
     const first = menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]');
     first?.focus();
-    const onDown = (e: PointerEvent): void => {
-      const t = e.target as Node;
-      if (!menuRef.current?.contains(t) && !btnRef.current?.contains(t)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', onDown, true);
-    return () => document.removeEventListener('pointerdown', onDown, true);
   }, [open]);
 
   const close = (refocus: boolean): void => {
@@ -106,6 +100,11 @@ export function FilterMenu({
       >
         <FilterGlyph />
       </button>
+      {/* A tap outside only closes the menu, as on iOS: a transparent backdrop
+          takes it (and any scroll), so the row or control beneath is not
+          activated. Closed on click, not pointerdown, so the whole tap lands
+          on the backdrop and no click falls through once it has gone. */}
+      {open && <div className="fmenu-backdrop" aria-hidden="true" data-testid="fmenu-backdrop" onClick={() => close(false)} />}
       {open && (
         <div
           ref={menuRef}

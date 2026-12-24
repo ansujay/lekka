@@ -20,6 +20,8 @@ import './history.css';
 // not between launches: the brief remembers only the filter menu's choices.
 let sessionType: PeriodType = 'M';
 let sessionSearch = '';
+// Open groups (Repeating, a tag's rows) survive a switch to another tab and back.
+let sessionExpanded: ReadonlySet<string> = new Set();
 
 const selectIx = (s: AppState) => (s.status === 'ready' ? selectIndex(s) : null);
 
@@ -42,7 +44,7 @@ export function HistoryScreen() {
 
   const [type, setTypeState] = useState<PeriodType>(sessionType);
   const [search, setSearchState] = useState(sessionSearch);
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(sessionExpanded);
   const deferredSearch = useDeferredValue(search);
 
   const setType = useCallback((t: PeriodType) => {
@@ -70,6 +72,7 @@ export function HistoryScreen() {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
+      sessionExpanded = next;
       return next;
     });
   }, []);
@@ -178,6 +181,7 @@ export function HistoryScreen() {
         {model && ix && model.summaries.length > 0 && (
           <HistoryList
             key={`${type}|${grouping}`}
+            listKey={`${type}|${grouping}`}
             model={model}
             ix={ix}
             expanded={expanded}
