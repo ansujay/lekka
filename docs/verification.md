@@ -394,7 +394,7 @@ installed to the Home Screen (standalone). Current Safari is 26.x.
 
 ---
 
-## Device checklist (for a `/lekka/diag.html` page run from the Home Screen icon)
+## Device checklist (Settings › Device Diagnostics in the installed app; also standalone at `/lekka/diag.html`)
 
 1. Show `navigator.standalone`, `matchMedia('(display-mode: standalone)')`
    and the user agent / iOS version.

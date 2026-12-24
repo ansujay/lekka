@@ -205,7 +205,7 @@ under the dark-theme selectors, because from Safari 18.2
 ## 6. Motion
 
 **[motion.md](motion.md) is the source of truth for motion**: the spring
-tokens and their durations, every animated moment (T1–T8, N1–N5, S1–S5,
+tokens and their durations, every animated moment (T1–T8, N1–N7, S1–S5,
 I1–I6, H1–H6, A1–A6) with its reduced-motion variant, the `motion.ts`
 helpers, and what never animates. Where this section and motion.md differ,
 motion.md wins. What follows is a summary.
@@ -323,8 +323,11 @@ Dimensions are CSS px (= iOS points).
   scroll offset and the compact state, and screens keep their open state
   (History's period, search and open groups, with its measured row heights
   so the offset lands on the same rows; Insights' period and open cards).
-- **Re-tapping the active tab** scrolls it to the top (smooth; instant under
-  reduced motion), as on iOS.
+- **Re-tapping the active tab** pops a page pushed in it to the tab's root
+  (Settings, §8.16); at the root it scrolls to the top (smooth; instant
+  under reduced motion), as on iOS. A page pushed in Settings is part of the
+  tab's place: switching tabs and back finds it still open (memory only; a
+  cold start opens Transactions with nothing pushed).
 - **Badge** (`.nav-badge`, e.g. backup due on Settings): 9px `--over` dot
   on the icon's top-right corner, ringed 2px in `--glass-solid`; absolutely
   placed so nothing moves. In the sidebar an 8px dot after the label. The
@@ -767,13 +770,22 @@ because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: no
   `--fs-footnote` `--label-2`, 16px left, 6px above the group.
 - Row: min-height 48px, padding 0 16px, label `--fs-body` left, value right
   in `--label-2` or a control. Separators inset 16px.
-- Rows that open another view or sheet (Settings: Restore from Backup,
-  Import from Nudget, Expense Tags, Income Tags, Device Diagnostics; the
-  import Time Zone row) are disclosure rows (`.row-action--nav`): label in
-  `--label-1` and a trailing chevron (`Chevron`, about 12px tall) in
-  `--label-3`. Rows that act at once (Back Up Now, Export CSV) stay
-  `--accent` text with no chevron; the destructive Delete All Data… row is
-  centred red text.
+- **A chevron means a push, and nothing else** (owner, 2026-12-24;
+  decisions #21). Rows that push a page (§8.16: Settings › Expense Tags,
+  Income Tags, Device Diagnostics) are disclosure rows (`.row-action--nav`):
+  label in `--label-1` and a trailing chevron (`Chevron`, about 12px tall)
+  in `--label-3`. Every other tappable row is an action row: `--accent`
+  text, no chevron, whether it acts at once (Back Up Now, Export CSV) or
+  starts something modal: a file picker (Restore from Backup…), the
+  full-screen import flow with its Cancel (Import from Nudget…), or a sheet.
+  An ellipsis ends the label only where a further choice follows before
+  anything happens (HIG): "Restore from Backup…", "Import from Nudget…",
+  "Delete All Data…" (centred `--danger` text). The welcome screen's
+  choices are worded the same way ("Restore from Backup…", "Import from
+  Nudget…", "Start Fresh").
+- A row that shows a value and opens a sheet to change it (the import's
+  Time Zone row) has no chevron either: the label stays `--label-1` and the
+  value is `--accent`, marking it as the thing to tap.
 - Inputs in rows: borderless, values right aligned, `--fs-input`. Amounts
   use `inputmode="numeric"` and tabular figures.
 - Text fields (everywhere) draw no focus ring: the caret is `--accent` and
@@ -859,15 +871,69 @@ because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: no
   radii, softened nose); Check; Swap (both shafts 4.5–19.5); Pencil (with a
   ferrule line); Up/down chevrons; Chevron (one right chevron for History
   rows 12px, Insights cards, import rows and Settings rows 14px, rotated 90°
-  when open); Filter; Search; trend arrow and dash; Repeat (a loop with two
-  arrowheads: 0.82em after a name, 20px in the Repeating well); Cross;
-  Plus / Minus (20px, stepper buttons); Info and Warning (18px, before
-  import warning titles, `--accent` / `--expense`); Tag outline (18px,
-  `--label-3`, a tag without an emoji).
+  when open); ChevronBack (the pushed page's back button: 15 tall on the 24
+  grid, stroke 2, a step heavier to sit with the 17px label, as iOS's);
+  Filter; Search; trend arrow and dash; Repeat (a loop with two arrowheads:
+  0.82em after a name, 20px in the Repeating well); Cross; Plus / Minus
+  (20px, stepper buttons); Info and Warning (18px, before import warning
+  titles, `--accent` / `--expense`); Tag outline (18px, `--label-3`, a tag
+  without an emoji).
 - Signs in text stay text: "+ Income" / "− Expense", signed amounts, "·".
 - App icon (`scripts/make-icons.mjs`): a white L (16 thick, round ends) and
   a coin (r=12, top and right edges level with the L's) on a vertical
   gradient #5c5ce6 → #3b3bc2; maskable variant drawn at 0.78.
+
+### 8.16 Pushed pages (Settings)
+
+The iOS navigation-stack pattern, inside the Settings tab
+(`src/features/settings/SettingsStack.tsx`, `stack.css`; motion N6, N7):
+
+- **What pushes**: a chevron row. Settings › Expense Tags and Income Tags
+  (the tag editor, the same `TagsBody` as the Tags sheet; Edit Tags on
+  Transactions still opens it as a sheet, a modal task from the entry
+  screen) and Device Diagnostics (the device checklist, `src/diag/checks.ts`,
+  lazily loaded; `diag.html` keeps a standalone copy for when the app cannot
+  start).
+- **Bar** (phone): fixed, `--safe-t` + `--nav-h` (44px), the same height as
+  the compact bar. Leading: a Plain back button, `ChevronBack` (24px, stroke
+  2) and "Settings" in `--accent` `--fs-body`, 44px tall, 8px from the
+  leading edge (plus the safe area); its accessible name is "Back to
+  Settings". Centred: the page title, `--fs-body` 600, an `h1` (focus moves
+  to it on push). Transparent at rest; once content scrolls under it, it
+  turns `.glass.glass--flat` over `--dur-fade` (iOS's scroll-edge look).
+  Wide: the bar is the page's 52px header row in the content column, the
+  title `--fs-title-3` 700.
+- **Content**: a `.screen` like any other, on `--bg`; the page scrolls the
+  document as every screen does, and the tab bar compacts on it as usual.
+  It starts at the top.
+- **Pop**: the back button; Escape (not while a sheet is open; a name being
+  edited takes the first Escape); tapping the Settings tab again; or the
+  edge swipe below. Focus returns to the row that pushed. The root comes
+  back at the offset it was left at.
+- **Edge swipe**: a horizontal drag that starts within 24px of the leading
+  edge of the content area follows the finger 1:1: the page moves with it,
+  the root comes in from a third of the way out beneath it, and its dim
+  thins. Released past a third of the width, or flicked right faster than
+  500px/s, it pops; otherwise it springs back. A move that is mostly
+  vertical first is left to scroll; a touch that starts on a control owning
+  its drag (a tag's reorder handle, `[data-sheet-nodrag]`) is the
+  control's. The page layer is `touch-action: pan-y`: nothing pans
+  sideways there anyway (§7), and it keeps a sideways move from being the
+  browser's, so the swipe can hold it. The global no-zoom and no-sideways-
+  bounce rules (§7) are unchanged.
+- **Layers**: whichever page the document's scroll offset does not belong
+  to is frozen: a fixed layer over the content area (`left: 0`; on wide
+  `--sidebar-w`) showing its content at the offset it was left at. While a
+  page is shown the root is frozen and hidden under it (kept laid out, so
+  its title bar is right when it comes back); during a push, pop or swipe
+  both are frozen and a spacer holds the document's height, so nothing
+  scrolls and the tab bar keeps its state. The page casts a soft shadow on
+  its leading edge while it moves; the root dims under it (black 10%, dark
+  35%).
+- **State**: which page is pushed lives in memory (`src/state/subpage.ts`)
+  for the session, like every tab's place (§8.1).
+- Semantics: the page is a `region` labelled by its `h1`; the root under it
+  is `inert` and `visibility: hidden`.
 
 ## 9. Accessibility checklist
 
