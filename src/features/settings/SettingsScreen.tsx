@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import '../../ui/controls.css';
-import type { Kind, Settings } from '../../core/types';
+import type { Settings } from '../../core/types';
 import { useApp, useAppState, useNow } from '../../state/react';
 import { lastBackupText, selectBackupStatus } from '../../state/selectors';
 import { useUpdateReady } from '../../state/updateReady';
@@ -19,13 +19,16 @@ import { backUpNow, backupOutcomeMessage, csvOutcomeMessage, exportCsv, formatCa
 import { RestoreButton } from '../data/RestoreButton';
 import { SnapshotList } from '../data/SnapshotList';
 import { openImport } from '../import/importHost';
+import type { SubpageId } from '../../state/subpage';
+import { SettingsStack, type PageDef, type Push } from './SettingsStack';
 
-// Lazy: the tag editor is only needed when asked for, and stays out of the initial chunk.
-const TagsSheet = lazyChunk(() => import('../tags/TagsSheet').then((m) => ({ default: m.TagsSheet })));
+// Lazy: the pages' content is only needed when one is pushed, and stays out of the initial chunk.
+const TagsBody = lazyChunk(() => import('../tags/TagsBody').then((m) => ({ default: m.TagsBody })));
+const DiagnosticsPage = lazyChunk(() => import('./DiagnosticsPage').then((m) => ({ default: m.DiagnosticsPage })));
 
 type ThemeChoice = Settings['theme'];
 
-/** Disclosure chevron size on rows that open a view or sheet (about 12px tall). */
+/** Disclosure chevron size on rows that push a page (about 12px tall). */
 const CHEVRON = 20;
 
 const THEMES: readonly { id: ThemeChoice; label: string }[] = [
@@ -246,7 +249,66 @@ function crossfadeTheme(apply: () => void): void {
   }
 }
 
+const PAGE_TITLES: Record<SubpageId, string> = {
+  'tags-expense': 'Expense Tags',
+  'tags-income': 'Income Tags',
+  diagnostics: 'Device Diagnostics',
+};
+
+function describePage(id: SubpageId): PageDef {
+  const content =
+    id === 'diagnostics' ? <DiagnosticsPage /> : <TagsBody kind={id === 'tags-expense' ? 'expense' : 'income'} />;
+  return {
+    title: PAGE_TITLES[id],
+    content: (
+      <ChunkBoundary key={id} fallback={<div aria-busy="true" />}>
+        {content}
+      </ChunkBoundary>
+    ),
+  };
+}
+
+/**
+ * Settings: the root list, and the pages its chevron rows push (Expense Tags,
+ * Income Tags, Device Diagnostics). Rows that act, or start a task in a sheet
+ * or the import flow, have no chevron and end in "…" where a choice follows.
+ */
 export function SettingsScreen() {
+  // Warm the pages' code while the list is read, so a push slides in with its content.
+  useEffect(() => {
+    const warm = (): void => {
+      TagsBody.preload();
+      DiagnosticsPage.preload();
+    };
+    if (typeof requestIdleCallback === 'function') {
+      const id = requestIdleCallback(warm, { timeout: 3000 });
+      return () => cancelIdleCallback(id);
+    }
+    const t = window.setTimeout(warm, 1000);
+    return () => window.clearTimeout(t);
+  }, []);
+  return <SettingsStack root={SettingsRoot} page={describePage} />;
+}
+
+/** One row that pushes a page: label, chevron, and `data-push` so focus can come back to it. */
+function PushRow({ id, push, disabled }: { readonly id: SubpageId; readonly push: Push; readonly disabled?: boolean }) {
+  return (
+    <li className="group__row group__row--action">
+      <button
+        type="button"
+        className="row-action row-action--nav"
+        data-push={id}
+        disabled={disabled}
+        onClick={() => push(id)}
+      >
+        <span>{PAGE_TITLES[id]}</span>
+        <Chevron className="row-action__chev" size={CHEVRON} />
+      </button>
+    </li>
+  );
+}
+
+function SettingsRoot({ push }: { readonly push: Push }) {
   const app = useApp();
   const now = useNow();
   const ready = useAppState((s) => s.status === 'ready');
@@ -261,7 +323,6 @@ export function SettingsScreen() {
   }, []);
   const [message, setMessage] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [tags, setTags] = useState<{ kind: Kind; open: boolean } | null>(null);
   const submitId = useId();
 
   // Synchronous from the tap to share(): the file is built from memory inside backUpNow.
@@ -301,9 +362,8 @@ export function SettingsScreen() {
           </button>
         </li>
         <li className="group__row group__row--action">
-          <RestoreButton className="row-action row-action--nav" onDone={setMessage}>
-            <span>Restore from Backup</span>
-            <Chevron className="row-action__chev" size={CHEVRON} />
+          <RestoreButton className="row-action" onDone={setMessage}>
+            <span>Restore from Backup…</span>
           </RestoreButton>
         </li>
         <li className="group__row group__row--action">
@@ -312,9 +372,8 @@ export function SettingsScreen() {
           </button>
         </li>
         <li className="group__row group__row--action">
-          <button type="button" className="row-action row-action--nav" disabled={!ready} onClick={openImport}>
-            <span>Import from Nudget</span>
-            <Chevron className="row-action__chev" size={CHEVRON} />
+          <button type="button" className="row-action" disabled={!ready} onClick={openImport}>
+            <span>Import from Nudget…</span>
           </button>
         </li>
       </ul>
@@ -370,19 +429,8 @@ export function SettingsScreen() {
 
       <h2 className="group-title">Tags</h2>
       <ul className="group">
-        {(['expense', 'income'] as const).map((kind) => (
-          <li key={kind} className="group__row group__row--action">
-            <button
-              type="button"
-              className="row-action row-action--nav"
-              disabled={!ready}
-              onClick={() => setTags({ kind, open: true })}
-            >
-              <span>{kind === 'expense' ? 'Expense Tags' : 'Income Tags'}</span>
-              <Chevron className="row-action__chev" size={CHEVRON} />
-            </button>
-          </li>
-        ))}
+        <PushRow id="tags-expense" push={push} disabled={!ready} />
+        <PushRow id="tags-income" push={push} disabled={!ready} />
       </ul>
 
       <h2 className="group-title">Entry</h2>
@@ -422,20 +470,9 @@ export function SettingsScreen() {
           <span>Build Date</span>
           <span className="group__value">{formatCalendarDate(__BUILD_DATE__)}</span>
         </li>
-        <li className="group__row group__row--action">
-          <a className="row-action row-action--nav" href={`${import.meta.env.BASE_URL}diag.html`}>
-            <span>Device Diagnostics</span>
-            <Chevron className="row-action__chev" size={CHEVRON} />
-          </a>
-        </li>
+        <PushRow id="diagnostics" push={push} />
       </ul>
       <InstallNotice />
-
-      {tags && (
-        <ChunkBoundary variant="overlay" onDismiss={() => setTags({ ...tags, open: false })}>
-          <TagsSheet open={tags.open} kind={tags.kind} onClose={() => setTags({ ...tags, open: false })} />
-        </ChunkBoundary>
-      )}
 
       <DeleteAllSheet
         open={deleteOpen}

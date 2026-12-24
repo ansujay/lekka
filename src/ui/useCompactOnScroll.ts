@@ -26,7 +26,15 @@ export function rememberScroll(key: string): void {
  * the compact state, which comes back as it was.
  */
 export function restoreScroll(key: string): void {
-  const y = positions.get(key) ?? 0;
+  jumpScroll(positions.get(key) ?? 0);
+}
+
+/**
+ * Puts the page at `y` without it counting as the user scrolling: the compact
+ * state stays as it was (unless `y` is the top). For a pushed page and its pop
+ * (Settings), which swap what the page offset belongs to.
+ */
+export function jumpScroll(y: number): void {
   if (Math.abs(window.scrollY - y) < 1) return;
   jumped = true;
   window.scrollTo(0, y);

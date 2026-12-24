@@ -49,11 +49,11 @@ export function FirstRunScreen() {
       <h1 id="first-run-title">Welcome to Lekka</h1>
       <p className="first-run__lead">There is no data on this device yet. How would you like to start?</p>
       <RestoreButton className="choice choice--primary" onDone={setMessage}>
-        <span className="choice__title">Restore from Backup</span>
+        <span className="choice__title">Restore from Backup…</span>
         <span className="choice__text">Choose a lekka-backup file from Files or iCloud Drive.</span>
       </RestoreButton>
       <button type="button" className="choice" disabled={!ready} onClick={openImport}>
-        <span className="choice__title">Import from Nudget</span>
+        <span className="choice__title">Import from Nudget…</span>
         <span className="choice__text">Bring in the expenses and incomes files exported from Nudget.</span>
       </button>
       <button type="button" className="choice" disabled={!ready || busy} onClick={startFresh}>

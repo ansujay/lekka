@@ -8,6 +8,7 @@ import { useWide } from './features/transactions/useEntry';
 import { EditHost } from './features/edit/EditHost';
 import { closeImport, ImportFlow, useImportOpen } from './features/import/importHost';
 import { onTabRequest } from './state/nav';
+import { popSubpage } from './state/subpage';
 import { ChunkBoundary } from './ui/ChunkBoundary';
 import { lazyChunk } from './ui/lazyChunk';
 import { TabBar } from './ui/TabBar';
@@ -191,11 +192,13 @@ function Shell() {
     current.current = id;
     setTab(id);
   }, []);
-  // The tab bar and sidebar: tapping the tab already shown scrolls it to the
-  // top, as on iOS (Transactions never scrolls).
+  // The tab bar and sidebar: tapping the tab already shown pops a page pushed
+  // in it (Settings), else scrolls it to the top, as on iOS (Transactions
+  // never scrolls).
   const select = useCallback(
     (id: TabId) => {
       if (id !== current.current) go(id);
+      else if (id === 'settings' && popSubpage()) return;
       else if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
     },
     [go],
