@@ -39,7 +39,9 @@ export function lekkaServiceWorker(): Plugin {
     writeBundle() {
       const files = walk(outDir)
         .map((p) => relative(outDir, p).split('\\').join('/'))
-        .filter((f) => f !== 'sw.js')
+        // Launch images are read by iOS once, when the app is added to the Home
+        // Screen; precaching all 44 would only slow every update.
+        .filter((f) => f !== 'sw.js' && !f.startsWith('splash/'))
         .sort();
       const hash = createHash('sha256');
       for (const f of files) {

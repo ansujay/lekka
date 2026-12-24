@@ -255,6 +255,11 @@ Rules (detail in motion.md §1, §4.4 and §6):
   - Transactions takes two columns and never scrolls (section 8.5).
 - Rotation changes CSS only: the entry draft lives in the entry store, so
   the typed amount, note, mode and selected tag survive it.
+- **Launch images**: a plain screen in `--bg` (light and dark, both
+  orientations, each current iPhone size), from `scripts/make-splash.mjs`
+  into `public/splash/` and the marked block in `index.html`, so a cold
+  start shows the app's colour instead of a white flash. They are left out
+  of the service worker's precache (iOS reads them at install).
 - **No page bounce**: `html` and `body` have `overscroll-behavior: none`
   and `body` has `overflow-x: clip`, so a swipe never drags or rubber-bands
   the whole document and nothing pans it sideways, as in a native app.
