@@ -11,6 +11,7 @@ import type { LocalDate } from '../../core/types';
 import { openEdit, wasRestored } from '../edit/editTarget';
 import { canAnimate, fadeIn, ms, play, reducedMotion, token } from '../../ui/motion';
 import { Roll } from '../../ui/Roll';
+import { Chevron, InlineRepeat, RepeatGlyph } from '../../ui/icons';
 import {
   anchorAt,
   anchorShift,
@@ -450,32 +451,15 @@ export function HistoryList({
   );
 }
 
-function Chevron({ open }: { readonly open: boolean }) {
-  return (
-    <svg
-      className={`hrow__chev${open ? ' is-open' : ''}`}
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4.5 2.5L8 6l-3.5 3.5" />
-    </svg>
-  );
+function RowChevron({ open }: { readonly open: boolean }) {
+  return <Chevron className={`hrow__chev${open ? ' is-open' : ''}`} size={12} />;
 }
 
 function Repeat() {
   return (
     <>
       {' '}
-      <span className="hrow__rep" aria-hidden="true">
-        ↻
-      </span>
+      <InlineRepeat />
     </>
   );
 }
@@ -598,7 +582,7 @@ const ItemView = memo(function ItemView({
             data-testid="repeating-group"
           >
             <span className="hrow__well hrow__well--rep" aria-hidden="true">
-              ↻
+              <RepeatGlyph size={20} />
             </span>
             <span className="hrow__text">
               <span className="hrow__name">Repeating · {g.count}</span>
@@ -607,7 +591,7 @@ const ItemView = memo(function ItemView({
               {g.income > 0 && <span className="amount--income">+{formatMoney(g.income, symbol)}</span>}
               {g.spending > 0 && <span className="amount--expense">−{formatMoney(g.spending, symbol)}</span>}
             </span>
-            <Chevron open={item.open} />
+            <RowChevron open={item.open} />
           </button>
         </div>
       );
@@ -668,7 +652,7 @@ const ItemView = memo(function ItemView({
               <span className="hrow__sub">{pct}</span>
             </span>
             <span className={`hrow__amount amount--${g.kind}`}>{signedMoney(g.kind, g.total, symbol)}</span>
-            <Chevron open={item.open} />
+            <RowChevron open={item.open} />
           </button>
         </div>
       );

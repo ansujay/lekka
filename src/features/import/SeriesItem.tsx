@@ -4,7 +4,7 @@
 import { useId, useState } from 'react';
 import type { ImportSeries, ImportSeriesPatch, ImportTag } from '../../core/import';
 import type { Frequency, LocalDate } from '../../core/types';
-import { UpDownGlyph } from '../transactions/glyphs';
+import { Chevron, TagGlyph, UpDownGlyph } from '../../ui/icons';
 import {
   FREQUENCY_OPTIONS,
   dateLabel,
@@ -95,7 +95,7 @@ export function SeriesItem({
         }}
       >
         <span className="import-series__emoji" aria-hidden="true">
-          {tag?.emoji ?? '•'}
+          {tag?.emoji ?? <TagGlyph className="glyph-tag" />}
         </span>
         <span className="import-series__text">
           <span className="import-series__name">
@@ -113,9 +113,7 @@ export function SeriesItem({
           </span>
           <span className="import-series__per">{perText(s.frequency)}</span>
         </span>
-        <span className="import-series__chev" aria-hidden="true">
-          ›
-        </span>
+        <Chevron className="import-series__chev" size={14} />
       </button>
       {s.spread && !open && (
         <p className="import-series__note">

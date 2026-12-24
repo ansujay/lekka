@@ -1,6 +1,6 @@
 import { memo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Kind, Tag } from '../../core/types';
-import { PencilGlyph, CheckGlyph } from './glyphs';
+import { PencilGlyph, Check } from '../../ui/icons';
 import { useEntry } from './useEntry';
 
 export interface ChipFlash {
@@ -110,7 +110,7 @@ export const TagChips = memo(function TagChips({ tags, kind, loading, submitOnTa
       >
         {isSelected ? (
           <span className="chip__emoji chip__check" aria-hidden="true">
-            <CheckGlyph size={14} />
+            <Check size={14} />
           </span>
         ) : (
           t.emoji && (

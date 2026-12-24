@@ -3,6 +3,7 @@
 // opens a searchable list in a sheet.
 import { useId, useMemo, useState } from 'react';
 import { Sheet } from '../../ui/Sheet';
+import { Check } from '../../ui/icons';
 import { useClock } from '../../state/react';
 import { allTimeZones, deviceTimeZone, filterZones, formatOffset, zoneLabel, zoneOffsetMinutes } from './importView';
 
@@ -121,7 +122,11 @@ function ZoneSheet({
               </span>
               <span className="row-action__value">
                 {offsetText(z, now)}
-                {z === value && <span aria-label=", selected"> ✓</span>}
+                {z === value && (
+                  <span className="import-zone__check" role="img" aria-label="selected">
+                    <Check size={16} />
+                  </span>
+                )}
               </span>
             </button>
           </li>

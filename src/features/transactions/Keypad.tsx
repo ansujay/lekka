@@ -1,6 +1,6 @@
 import { memo, useRef, type ReactNode } from 'react';
 import { checkAction, isSamePress } from './entry';
-import { BackspaceGlyph, CheckGlyph } from './glyphs';
+import { BackspaceGlyph, Check } from '../../ui/icons';
 import { entryStore, useEntry } from './useEntry';
 
 const LONG_PRESS_MS = 500;
@@ -121,7 +121,7 @@ export const Keypad = memo(function Keypad({
         skipTab={wide}
         onPress={onCheck}
       >
-        <CheckGlyph />
+        <Check size={26} />
       </Key>
     </div>
   );

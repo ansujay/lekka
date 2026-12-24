@@ -423,7 +423,6 @@
 
 .hrow__well--rep {
   color: var(--accent);
-  font-weight: 600;
 }
 
 .hrow__text {
@@ -441,13 +440,6 @@
   overflow-wrap: normal;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.hrow__rep {
-  display: inline-block;
-  font-size: 12px;
-  color: var(--label-2);
-  vertical-align: 1px;
 }
 
 .hrow__sub {

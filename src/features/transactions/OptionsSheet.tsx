@@ -5,7 +5,7 @@ import '../../ui/controls.css';
 import { isLocalDate } from '../../core/dates';
 import type { LocalDate } from '../../core/types';
 import { Sheet } from '../../ui/Sheet';
-import { UpDownGlyph } from './glyphs';
+import { MinusGlyph, PlusGlyph, UpDownGlyph } from '../../ui/icons';
 import { afterSavings, amountOf, REPEATS, type Repeat } from './entry';
 import { entryStore, groupRupees, useEntry } from './useEntry';
 
@@ -110,7 +110,7 @@ export default function OptionsSheet({
                 disabled={pct <= 0}
                 onClick={() => entryStore.dispatch({ type: 'setSavingsPct', pct: pct - 1 })}
               >
-                −
+                <MinusGlyph />
               </button>
               <input
                 type="range"
@@ -136,7 +136,7 @@ export default function OptionsSheet({
                 disabled={pct >= 100}
                 onClick={() => entryStore.dispatch({ type: 'setSavingsPct', pct: pct + 1 })}
               >
-                +
+                <PlusGlyph />
               </button>
             </div>
           </section>

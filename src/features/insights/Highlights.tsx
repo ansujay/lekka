@@ -2,6 +2,7 @@ import { tagOf, type DatasetIndex } from '../../core/index-data';
 import type { InsightsModel } from '../../core/insights';
 import { formatMoney, roundRupees } from '../../core/money';
 import { Roll } from '../../ui/Roll';
+import { TagGlyph } from '../../ui/icons';
 import { signedMoney, percent } from './wording';
 
 interface Row {
@@ -68,7 +69,7 @@ export function Highlights({
           return (
             <div key={`${r.key}|${r.tagId}`} className="icard__hl fade-in" role="listitem" data-testid={`highlight-${r.key}`}>
               <span className="icard__emoji" aria-hidden="true">
-                {tag.emoji ?? '•'}
+                {tag.emoji ?? <TagGlyph className="glyph-tag" />}
               </span>
               <span className="icard__tagtext">
                 <span className="icard__hllabel">{r.label}</span>

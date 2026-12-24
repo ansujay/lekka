@@ -10,6 +10,7 @@ import { useApp, useAppState, useClock, useNow } from '../../state/react';
 import { selectIndex } from '../../state/selectors';
 import { LargeTitle } from '../../ui/LargeTitle';
 import { PeriodSelector } from '../../ui/PeriodSelector';
+import { SearchGlyph } from '../../ui/icons';
 import { preloadEdit } from '../edit/editTarget';
 import { FilterMenu } from './FilterMenu';
 import { HistoryList } from './HistoryList';
@@ -136,10 +137,7 @@ export function HistoryScreen() {
       <div className="history__controls">
         <PeriodSelector value={type} onChange={setType} thumb />
         <label className="hsearch">
-          <svg className="hsearch__glyph" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-            <circle cx="10.5" cy="10.5" r="6.5" />
-            <path d="M15.5 15.5L20 20" />
-          </svg>
+          <SearchGlyph className="hsearch__glyph" />
           <span className="sr-only">Search notes and tags</span>
           <input
             ref={searchRef}
