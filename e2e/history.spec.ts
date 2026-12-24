@@ -246,18 +246,22 @@ test.describe('History compact bar', () => {
     for (const y of [1500, 4000, 9000]) {
       await page.evaluate((top) => scrollTo(0, top), y);
       await expect(bar).toHaveClass(/is-collapsed/);
-      // The card under the bar's bottom edge: the last card head above it.
+      // The card under the bar's bottom edge: the list item there carries its
+      // card's key ("M:2026-10-01"), whose month and year the bar must show.
       await expect
         .poll(
           () =>
             page.evaluate(() => {
-              const edge = document.querySelector('.navbar')?.getBoundingClientRect().bottom ?? 0;
-              const heads = [...document.querySelectorAll<HTMLElement>('.hcard-head__title')]
-                .filter((h) => h.getBoundingClientRect().top < edge)
-                .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
-              const card = heads.at(-1)?.textContent ?? '';
+              const edge = document.querySelector<HTMLElement>('.navbar')?.offsetHeight ?? 0;
+              const under = [...document.querySelectorAll<HTMLElement>('.hi:not(.hi--ghost)')].find((el) => {
+                const r = el.getBoundingClientRect();
+                return r.top <= edge && r.bottom > edge;
+              });
+              const m = /\|M:(\d{4})-(\d{2})-01/.exec(under?.dataset['key'] ?? '');
+              const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+              const expected = m ? `${months[Number(m[2]) - 1]} ${m[1]}` : '?';
               const text = document.querySelector('[data-testid="navbar-title"]')?.textContent ?? '';
-              return card !== '' && text.startsWith(card) && / \d{4}$/.test(text) ? 'ok' : `${card} / ${text}`;
+              return text === expected ? 'ok' : `${expected} / ${text}`;
             }),
           { message: `bar title at ${y}` },
         )

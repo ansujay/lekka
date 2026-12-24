@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { collectErrors, openSettings, restoreFile, startFresh, syntheticBackup, watchCsp } from './helpers.ts';
 
 async function openTags(page: Page, kind: 'Expense' | 'Income') {
-  await page.getByRole('button', { name: new RegExp(`^${kind} tags`) }).click();
+  await page.getByRole('button', { name: new RegExp(`^${kind} Tags`) }).click();
   const dialog = page.getByRole('dialog', { name: `${kind} tags` });
   await expect(dialog).toBeVisible();
   return dialog;

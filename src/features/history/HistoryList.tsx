@@ -120,8 +120,11 @@ export function HistoryList({
     const el = listRef.current;
     const report = onCurrentRef.current;
     if (!el || !report) return;
-    const bar = document.querySelector('.navbar');
-    const edge = bar ? bar.getBoundingClientRect().bottom : 0;
+    // The bar is fixed at the top of the viewport; its height is its bottom
+    // edge (0 on wide, where it is not shown). Not its rect: while a tab
+    // slides in, the screen's transform makes the fixed bar scroll with it.
+    const bar = document.querySelector<HTMLElement>('.navbar');
+    const edge = bar ? bar.offsetHeight : 0;
     const it = l.items[indexAt(l.offsets, Math.max(0, edge - el.getBoundingClientRect().top))];
     const card = it ? it.card : null;
     if (card === current.current) return;
