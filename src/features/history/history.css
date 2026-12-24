@@ -85,13 +85,6 @@
   color: var(--label-3);
 }
 
-/* Focus is a hairline in the field's own shape, not a 3px ring round a field
-   the user is typing in (the caret already says where focus is). */
-.hsearch__input:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 1.5px var(--focus-ring);
-}
-
 /* Clear button: a --label-3 circled cross, as iOS draws it (not WebKit's blue). */
 .hsearch__input::-webkit-search-cancel-button {
   -webkit-appearance: none;
@@ -111,6 +104,23 @@
 
 .fmenu-anchor {
   position: relative;
+}
+
+/* A tap outside the open menu only closes it (FilterMenu.tsx). Transparent,
+   over the whole screen, and it takes scrolls too, so the list cannot move
+   under the menu. */
+.fmenu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* While the menu is open its fixed action row rises above the tab bar
+   (z-index 20), so the backdrop covers the tab bar as well. */
+.large-title__actions:has(.fmenu) {
+  z-index: 25;
 }
 
 .fmenu {
@@ -138,9 +148,16 @@
   text-align: left;
 }
 
-.fmenu__item:hover,
-.fmenu__item:focus-visible {
+.fmenu__item:focus-visible,
+.fmenu__item:active {
   background: var(--fill);
+}
+
+/* iOS applies :hover on tap and keeps it: only where there is a real pointer. */
+@media (hover: hover) {
+  .fmenu__item:hover {
+    background: var(--fill);
+  }
 }
 
 .fmenu__item:focus-visible {
@@ -358,8 +375,11 @@
   touch-action: manipulation;
 }
 
+/* Pressed fill after 70ms, so a scroll that starts on a row does not flash
+   it; release is instant (as .row-action, controls.css). */
 .hrow:active {
   background: var(--fill);
+  transition: background-color 0s 70ms;
 }
 
 .hrow:focus-visible {

@@ -513,6 +513,11 @@
   caret-color: transparent;
 }
 
+/* Focus: an accent hairline in the field's shape (no ring, shell.css). */
+.import-tag__emoji-input:focus {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
 .import-tag__emoji-input::placeholder {
   color: var(--label-3);
 }

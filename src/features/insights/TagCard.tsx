@@ -1,10 +1,10 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { tagFigures } from '../../core/figures';
 import type { TagCard as Card } from '../../core/insights';
 import { formatMoney, roundRupees } from '../../core/money';
 import { Roll } from '../../ui/Roll';
 import type { PeriodType, Tag } from '../../core/types';
-import { Chevron, Collapse, MeasureChart } from './parts';
+import { Chevron, Collapse, MeasureChart, useSessionOpen } from './parts';
 import type { InsightsData } from './useInsights';
 import { byEnd, comparison, unitName } from './wording';
 
@@ -22,7 +22,7 @@ export function TagCard({
   readonly type: PeriodType;
   readonly data: InsightsData;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen, restored] = useSessionOpen(`tag:${card.tagId}`);
   const id = useId();
   const sentenceId = `${id}-s`;
   const { symbol } = data;
@@ -57,6 +57,7 @@ export function TagCard({
       <Collapse id={id} open={open}>
         <MeasureChart
           open={open}
+          still={restored}
           type={type}
           points={data.points}
           pick={(p) => {

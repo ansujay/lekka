@@ -368,6 +368,7 @@ function TagRow(p: RowProps) {
       <div
         ref={(el) => p.registerHandle(el)}
         className="tag-row__handle"
+        data-sheet-nodrag=""
         role="slider"
         tabIndex={0}
         aria-label={`Reorder ${tag.name}`}

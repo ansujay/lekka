@@ -53,6 +53,21 @@ function newHeights(): HeightCache<HeightClass> {
   return new HeightCache<HeightClass>(scaledDefaults(rootPx()));
 }
 
+// Measured heights are kept for the session, per list (period type and
+// grouping) and text size. Coming back to History then lays the list out
+// exactly as it was left, so the scroll offset the shell restores lands on the
+// same rows (estimates alone would put other rows there). Memory only.
+const sessionHeights = new Map<string, HeightCache<HeightClass>>();
+function heightsFor(list: string): HeightCache<HeightClass> {
+  const key = `${list}|${rootPx()}`;
+  let h = sessionHeights.get(key);
+  if (!h) {
+    h = newHeights();
+    sessionHeights.set(key, h);
+  }
+  return h;
+}
+
 /** A sheet is open: the body is pinned (Sheet's scroll lock), so the window does not scroll. */
 function scrollLocked(): boolean {
   return document.body.style.position === 'fixed';
@@ -74,6 +89,7 @@ function openRow(row: HistoryRow): void {
 }
 
 export function HistoryList({
+  listKey,
   model,
   ix,
   expanded,
@@ -81,6 +97,8 @@ export function HistoryList({
   symbol,
   today,
 }: {
+  /** Which list this is (period type and grouping): its measured heights are kept under it. */
+  readonly listKey: string;
   readonly model: HistoryModel;
   readonly ix: DatasetIndex;
   readonly expanded: ReadonlySet<string>;
@@ -89,7 +107,7 @@ export function HistoryList({
   readonly today: LocalDate;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
-  const [heights, setHeights] = useState(newHeights);
+  const [heights, setHeights] = useState(() => heightsFor(listKey));
   const [, setMeasured] = useState(0);
   const [view, setView] = useState({ top: 0, bottom: 1200, locked: false });
   // The row that last had focus stays mounted even when scrolled out of the
@@ -148,7 +166,7 @@ export function HistoryList({
       const now = rootPx();
       if (now !== px) {
         px = now;
-        setHeights(newHeights());
+        setHeights(heightsFor(listKey));
       }
       onScroll();
     };
@@ -160,7 +178,7 @@ export function HistoryList({
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
     };
-  }, []);
+  }, [listKey]);
 
   // ---- measurement ----
   // One ResizeObserver for every mounted item, created on first use (outside

@@ -70,8 +70,9 @@ Theme: `:root` holds light values. Dark values apply under
 `prefers-color-scheme: dark` unless `<html data-theme="light">`, and always
 under `<html data-theme="dark">`. Settings → Theme writes `data-theme`
 (removed for System). Also set `<meta name="theme-color">` per scheme to
-`--bg`, and `apple-mobile-web-app-status-bar-style` to `black-translucent` so
-content runs under the status bar (pad with `--safe-t`).
+`--bg`, and `apple-mobile-web-app-status-bar-style` to `default`: the
+installed app's status bar takes the page background and its text follows
+the system scheme. Screens still pad the top with `--safe-t`.
 
 ### 2.1 Contrast (WCAG 2.x, computed)
 
@@ -293,6 +294,13 @@ Dimensions are CSS px (= iOS points).
   Scrolling up 8px, reaching the top, or reaching the end restores it.
   Transactions never scrolls, so its bar is always full. Scroll containers
   keep `padding-bottom: var(--tab-clear)` so nothing reflows.
+- **Each tab keeps its place** for the session (memory only; a cold start
+  opens Transactions at the top): switching away and back restores the
+  scroll offset and the compact state, and screens keep their open state
+  (History's period, search and open groups, with its measured row heights
+  so the offset lands on the same rows; Insights' period and open cards).
+- **Re-tapping the active tab** scrolls it to the top (smooth; instant under
+  reduced motion), as on iOS.
 - **Badge** (`.nav-badge`, e.g. backup due on Settings): 9px `--over` dot
   on the icon's top-right corner, ringed 2px in `--glass-solid`; absolutely
   placed so nothing moves. In the sidebar an 8px dot after the label. The
@@ -357,7 +365,17 @@ Sheet:
   change size while dragging; not worth the jank risk on iOS.)
 - **Grabber**: 36×5px, radius 3, `--label-3` at 50% opacity, centred, 6px
   from the top. The 44px strip around it is a drag handle; so is any
-  downward drag that starts while the content is scrolled to the top.
+  mostly vertical (|dy| > |dx|) downward drag that starts while the content
+  is scrolled to the top. A touch that starts on a control owning its own
+  drag (`[data-sheet-nodrag]`, e.g. a tag's reorder handle, or
+  `input[type="range"]`) never moves the sheet.
+- **Keyboard** (iOS): while a sheet is open, `--kb` on `.sheet-root` holds
+  the keyboard's height (layout viewport minus visual viewport; 0 with no
+  keyboard or while pinch-zoomed) and is added to the body's bottom padding.
+  A field focused under the keyboard is scrolled into the visible part of
+  the body; the panel's detent and transform are not touched. After a field
+  loses focus any pan iOS left behind is undone (`scrollTo(0, 0)`, the body
+  being pinned).
 - **Header row**: 52px: leading Close / Cancel (Plain button), centred title
   `--fs-body` 600, trailing Save / Done (Plain, 600). The ⋯ sheet has only
   a trailing Done.
@@ -369,11 +387,12 @@ Sheet:
   §7.5) and snaps back if kept.
 - Open: slides up (`--dur-slow`, `--ease-spring-soft`), scrim fades in.
   Reduced motion: both fade.
-- Initial detent: ⋯ sheet half; Tags and Edit Transaction full. Questions
-  asked over Edit Transaction (Discard changes?, Delete repeating item?) are
-  nested sheets at half; "Apply change" (All occurrences / From a date
-  onward) opens full because its date field would not fit (decided in
-  Phase 5).
+- Initial detent: Tags and Edit Transaction full. A `fit` sheet is as tall
+  as its header and content, capped at full (then its body scrolls): the ⋯
+  sheet, the questions asked over Edit Transaction (Discard changes?, Delete
+  repeating item?, Apply change), Restore backup, Restore snapshot and
+  Delete all data. So the primary button sits just above the home indicator,
+  with no empty panel under it.
 - `Sheet` props (Phase 5): `closeLabel` (default "Close") and an optional
   trailing `action` ({ label, onClick, disabled }) for Save. Every way of
   closing (Close, Escape, scrim, drag) calls `onClose`; an owner with unsaved
@@ -389,7 +408,11 @@ header row, no grabber. Opens from scale .96 + opacity 0 over `--dur-base`
 
 Popovers (History filter menu, Repeat choices, tag picker on wide): `.glass`,
 radius `--r-md`, min-width 220px, rows 44px, anchored to the trigger, fade +
-scale .96 from the anchor over `--dur-fast`.
+scale .96 from the anchor over `--dur-fast`. The History filter menu sits
+over a transparent full-screen backdrop (tab bar included): a tap outside
+only closes the menu and never reaches what is beneath, and the page cannot
+scroll while it is open. Rows show `--fill` when pressed; hover fills only
+under `(hover: hover)`.
 
 ### 8.5 Transactions screen (phone)
 
@@ -640,7 +663,9 @@ nothing moves after first paint.
   - Repeating: `↻` 12px after the name; share rows read "₹499 yearly" on
     the second line.
   - Separator: none between entry rows (the date dividers separate days);
-    group and nested rows keep a hairline inset 60px. Pressed: `--fill` background. Rows are buttons opening Edit
+    group and nested rows keep a hairline inset 60px. Pressed: `--fill` background, shown after 70ms so a
+    scroll that starts on a row does not flash it (also Settings action rows and Insights card heads); release
+    clears it at once. Rows are buttons opening Edit
     Transaction.
 - **Repeating group row** (Group by Date, shorter periods): same row with a
   `↻` well, "Repeating · N", the total, and a rotating chevron; expands in
@@ -676,10 +701,14 @@ All capsule (`--r-full`), `--fs-body` 600, `user-select: none`.
 | Destructive | `--expense-tint` | `--expense` | 50 or 44 |
 | Round icon | `--fill`, 36px circle | `--label-1` | 44 hit |
 
-Pressed: Plain at opacity .6; others `filter: brightness(.94)` (dark 1.15)
-and scale .98. Disabled: opacity .4 and `aria-disabled`. Focus (every
-control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
-`:focus-visible` only.
+Pressed: Plain at opacity .6 (also the other text buttons: tag Archive /
+Restore / Delete, Archived toggle, a button value pill, an unselected
+segment); others `filter: brightness(.94)` (dark 1.15) and scale .98.
+Disabled: opacity .4 and `aria-disabled`. Focus (every control but text
+fields): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
+`:focus-visible` only. `:hover` styles sit inside `@media (hover: hover)`,
+because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: none`
+(no link preview or callout on a long press); text fields keep their menu.
 
 ### 8.11 Segmented period selector
 
@@ -704,6 +733,12 @@ control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
   `--label-3`. Separators inset 16px.
 - Inputs in rows: borderless, values right aligned, `--fs-input`. Amounts
   use `inputmode="numeric"` and tabular figures.
+- Text fields (everywhere) draw no focus ring: the caret is `--accent` and
+  the field shows its own quiet cue while focused: a `--fill` background on
+  borderless fields (note, memo, search, tag names, currency symbol), an
+  `--accent` border on a boxed `.text-input`, an `--accent` 1.5px inset
+  hairline on a value pill. Free-text fields that are not prose (search,
+  the delete confirmation) turn off autocapitalise and autocorrect.
 - Toggle: 51×31, track `--fill` off / `--accent` on, white 27px knob
   (`--knob`) with a shadow; the whole row toggles it (`role="switch"`).
 - Date: native `<input type="date">` shown as a value pill (`--fill`, radius
@@ -778,5 +813,6 @@ control): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
 - `prefers-reduced-motion` per section 6; `prefers-reduced-transparency` per
   section 5.
 - Touch targets at least 44 × 44, including round buttons and segments.
-- Focus is visible (`:focus-visible` ring), trapped in sheets and dialogs,
-  and restored on close.
+- Focus is visible (`:focus-visible` ring; text fields use their focus fill
+  or border, section 8.12), trapped in sheets and dialogs, and restored on
+  close.

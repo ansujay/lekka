@@ -1,9 +1,9 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { formatMoney, roundRupees } from '../../core/money';
 import type { SummaryCard as Card } from '../../core/insights';
 import type { PeriodType } from '../../core/types';
 import { Roll } from '../../ui/Roll';
-import { Arrow, Chevron, Collapse, MeasureChart, type PickedValue } from './parts';
+import { Arrow, Chevron, Collapse, MeasureChart, useSessionOpen, type PickedValue } from './parts';
 import type { InsightsData } from './useInsights';
 import { comparison, directionWord, isGood, MEASURE_NAME, projectionSentence, unitName } from './wording';
 import type { ChartPoint } from '../../core/insights';
@@ -27,7 +27,7 @@ export function SummaryCard({
   /** Reading order, for staggering the headline roll (I2). */
   readonly order: number;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen, restored] = useSessionOpen(`summary:${card.measure}`);
   const id = useId();
   const sentenceId = `${id}-s`;
   const { symbol } = data;
@@ -83,6 +83,7 @@ export function SummaryCard({
       <Collapse id={id} open={open}>
         <MeasureChart
           open={open}
+          still={restored}
           type={type}
           points={data.points}
           pick={PICK[card.measure]}

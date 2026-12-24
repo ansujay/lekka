@@ -34,6 +34,8 @@ export interface ChartBar {
 export interface BarChartProps {
   /** The card is open: bars grow when it opens (I4) and morph on a data change (I5). */
   readonly open?: boolean;
+  /** Shown already open (a card kept open from earlier in the session): the bars are drawn in place, without growing. */
+  readonly still?: boolean;
   readonly type: PeriodType;
   /** Ascending, newest last. The chart draws as many of the newest as fit. */
   readonly bars: readonly ChartBar[];
@@ -264,7 +266,9 @@ export function BarChart(props: BarChartProps) {
     }
     if (!svg) return;
     st.open = true;
-    if (!st.grown || st.bars !== shown) animateBars(svg, st, zeroY, geo, avgY, labelKey);
+    // Kept open from before: until the bars are first drawn, nothing moves.
+    const quiet = props.still === true && st.geo.size === 0;
+    if (!quiet && (!st.grown || st.bars !== shown)) animateBars(svg, st, zeroY, geo, avgY, labelKey);
     st.grown = true;
     st.bars = shown;
     st.geo = geo;
