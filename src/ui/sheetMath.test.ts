@@ -53,3 +53,19 @@ describe('settle', () => {
     expect(settle(10, 900, one, FULL)).toBe('dismiss');
   });
 });
+
+describe('fit detent', () => {
+  it('shows exactly the content height, capped at full', () => {
+    expect(detentOffsets(['fit'], VH, FULL, 300)).toEqual([{ detent: 'fit', offset: FULL - 300 }]);
+    expect(detentOffsets(['fit'], VH, FULL, FULL + 200)).toEqual([{ detent: 'fit', offset: 0 }]);
+  });
+  it('is the whole panel when the content height is unknown', () => {
+    expect(detentOffsets(['fit'], VH, FULL)).toEqual([{ detent: 'fit', offset: 0 }]);
+  });
+  it('a drag down past 40% of the fitted height dismisses; less springs back', () => {
+    const fit = detentOffsets(['fit'], VH, FULL, 300);
+    const top = fit[0]?.offset ?? 0;
+    expect(settle(top + 100, 0, fit, FULL)).toEqual({ detent: 'fit' });
+    expect(settle(top + 130, 0, fit, FULL)).toBe('dismiss');
+  });
+});

@@ -1,6 +1,7 @@
 // Pure geometry for the bottom sheet (docs/design.md 8.4). The panel is laid
 // out once at full height; a detent is a downward translateY "offset".
-export type Detent = 'half' | 'full';
+/** `fit` is the height of the sheet's own content (header and body), capped at full. */
+export type Detent = 'fit' | 'half' | 'full';
 
 export const DISMISS_VELOCITY = 800; // px/s, downward
 export const DISMISS_FRACTION = 0.4; // of the lowest detent's visible height
@@ -12,15 +13,21 @@ export function halfHeight(viewportH: number, fullH: number): number {
   return Math.min(fullH, Math.max(MIN_HALF, viewportH * 0.5));
 }
 
-/** translateY of each allowed detent for a panel of height `fullH`. Full is 0. */
+/**
+ * translateY of each allowed detent for a panel of height `fullH`. Full is 0;
+ * `fitH` is the content's height, for the `fit` detent (full when unknown).
+ */
 export function detentOffsets(
   detents: readonly Detent[],
   viewportH: number,
   fullH: number,
+  fitH: number = fullH,
 ): { detent: Detent; offset: number }[] {
   const list = detents.length ? detents : (['full'] as const);
+  const visible = (d: Detent): number =>
+    d === 'full' ? fullH : d === 'half' ? halfHeight(viewportH, fullH) : Math.min(fullH, Math.max(0, fitH));
   return [...new Set(list)]
-    .map((detent) => ({ detent, offset: detent === 'full' ? 0 : fullH - halfHeight(viewportH, fullH) }))
+    .map((detent) => ({ detent, offset: Math.round(fullH - visible(detent)) }))
     .sort((a, b) => a.offset - b.offset);
 }
 

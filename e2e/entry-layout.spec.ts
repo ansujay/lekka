@@ -313,6 +313,29 @@ test.describe('Wide window', () => {
   });
 });
 
+test('phone: the ⋯ sheet is as tall as its content, with no empty panel under Done', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phone sheet only');
+  await page.goto('/lekka/');
+  await startFresh(page);
+  await page.getByTestId('options-button').click();
+  const sheet = page.getByTestId('options-sheet');
+  await expect(sheet).toBeVisible();
+  const done = sheet.getByRole('button', { name: 'Done' });
+  const vh = page.viewportSize()?.height ?? 0;
+  // Once it has slid in (two readings 80 ms apart agree), Done ends within the
+  // body's bottom padding (16px plus the home-indicator inset) of the screen's bottom.
+  const bottomGap = async (): Promise<number | null> => {
+    const a = await done.boundingBox();
+    await page.waitForTimeout(80);
+    const b = await done.boundingBox();
+    return a && b && a.y === b.y ? vh - (b.y + b.height) : null;
+  };
+  await expect.poll(bottomGap).not.toBeNull();
+  const gap = (await bottomGap()) ?? -1;
+  expect(gap).toBeGreaterThanOrEqual(8);
+  expect(gap).toBeLessThanOrEqual(60);
+});
+
 test.describe('⋯ sheet rows', () => {
   /** The sheet slides (phone) or scales (wide) in: wait until it stops moving. */
   async function settled(page: Page): Promise<void> {
