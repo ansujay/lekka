@@ -327,11 +327,15 @@ risk, and a priority:
   swipe may take the gesture, or both may act. Unverified; see the device
   checks in verification.md (pushed pages).
 - Robustness: only the finger that started the swipe moves the page
-  (`Touch.identifier`; a second finger changes nothing), its end is heard on
-  the document (the touched node may be gone), and a pop asked for during
-  the swipe (the Settings tab) takes over from where the layers are. A name
-  being edited is blurred (so committed) before the layers freeze, which
-  also lets the keyboard go first.
+  (`Touch.identifier`; a second finger changes nothing). Its end is heard on
+  the document; the end of a touch whose node was removed mid-swipe never
+  arrives, so the next touch anywhere settles the swipe, and Escape or the
+  Settings tab pop it. A `touchcancel` (the system took the touch) always
+  springs back, never completes the pop. A pop asked for during the swipe
+  takes over from where the layers are; under RM it fades from there. A
+  name being edited is blurred (so committed) before the layers freeze; the
+  blur starts the keyboard's dismissal, and whether the layers freeze at
+  the page's own offset with the keyboard up is device check 14.
 
 ### 3.3 Sheets, banners, popovers
 

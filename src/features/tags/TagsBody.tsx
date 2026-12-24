@@ -87,6 +87,27 @@ export function TagsBody({ kind }: { readonly kind: Kind }) {
     return null;
   };
 
+  /**
+   * A draft name left in a row that is going away (no blur, nothing to show
+   * an error in). Checked against the state as it is now: a tag archived or
+   * deleted meanwhile, an empty or unchanged name, or a duplicate writes
+   * nothing. Never throws: it runs in an unmount cleanup.
+   */
+  const renameLeftover = (id: string, raw: string): void => {
+    try {
+      const now = app.getState().dataset.tags;
+      const tag = now.find((t) => t.id === id);
+      if (!tag || tag.archivedAt !== undefined || tag.deletedAt !== undefined) return;
+      const clean = normalizeTagName(raw);
+      if (clean === '' || clean === tag.name) return;
+      const dup = findTagByName(now, kind, clean);
+      if (dup && dup.id !== id) return;
+      settled(app.editTag(id, { name: clean }));
+    } catch {
+      // Nothing to report to: the row is gone. The name stays as it was.
+    }
+  };
+
   const setEmoji = (tag: Tag, raw: string): void => {
     const r = pickEmoji(raw);
     if (r.kind === 'invalid') return;
@@ -225,6 +246,7 @@ export function TagsBody({ kind }: { readonly kind: Kind }) {
                   else handles.current.delete(tag.id);
                 }}
                 onRename={(raw) => renameTag(tag, raw)}
+                onLeave={(raw) => renameLeftover(tag.id, raw)}
                 onEmoji={(raw) => setEmoji(tag, raw)}
                 onArchive={() => archive(tag)}
                 onHandleKey={(e) => keyMove(e, i)}
@@ -321,6 +343,8 @@ interface RowProps {
   readonly offset: number;
   readonly registerHandle: (el: HTMLElement | null) => void;
   readonly onRename: (raw: string) => string | null;
+  /** Commits a draft name left when the row unmounts (quietly; see renameLeftover). */
+  readonly onLeave: (raw: string) => void;
   readonly onEmoji: (raw: string) => void;
   readonly onArchive: () => void;
   readonly onHandleKey: (e: KeyboardEvent) => void;
@@ -342,17 +366,17 @@ function TagRow(p: RowProps) {
   };
   // A name still being typed when the row goes (the page popped, the tab
   // switched, the sheet closed without a blur) is kept, not dropped.
-  const pending = useRef<{ draft: string | null; rename: (raw: string) => string | null }>({
+  const pending = useRef<{ draft: string | null; leave: (raw: string) => void }>({
     draft: null,
-    rename: p.onRename,
+    leave: p.onLeave,
   });
   useLayoutEffect(() => {
-    pending.current = { draft, rename: p.onRename };
+    pending.current = { draft, leave: p.onLeave };
   });
   useEffect(
     () => () => {
-      const { draft: d, rename } = pending.current;
-      if (d !== null) rename(d);
+      const { draft: d, leave } = pending.current;
+      if (d !== null) leave(d);
     },
     [],
   );

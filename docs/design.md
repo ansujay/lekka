@@ -908,9 +908,9 @@ The iOS navigation-stack pattern, inside the Settings tab
 - **Content**: a `.screen` like any other, on `--bg`; the page scrolls the
   document as every screen does. The tab bar keeps its labels.
   It starts at the top.
-- **Pop**: the back button; Escape (not while a sheet is open; a name being
-  edited takes the first Escape); tapping the Settings tab again; or the
-  edge swipe below. Focus returns to the row that pushed. The root comes
+- **Pop**: the back button; Escape (also mid-push or mid-swipe; not while
+  a sheet or alert is open; a name being edited takes the first Escape);
+  tapping the Settings tab again; or the edge swipe below. Focus returns to the row that pushed. The root comes
   back at the offset it was left at.
 - **Edge swipe**: a horizontal drag that starts within 24px of the leading
   edge of the content area follows the finger 1:1: the page moves with it,
@@ -935,12 +935,15 @@ The iOS navigation-stack pattern, inside the Settings tab
 - **State**: which page is pushed lives in memory (`src/state/subpage.ts`)
   for the session, like every tab's place (§8.1).
 - Semantics: the page is a `region` labelled by its `h1`. The root is
-  `inert` whenever a page is up or moving (push, page, swipe), and
-  `visibility: hidden` once the page has settled over it; during a pop it
-  is live again. The page is `inert` while it pops.
+  `inert` whenever a page is up or moving (push, page, swipe, pop), and
+  `visibility: hidden` once the page has settled over it; it is live again
+  only when the pop has finished. The page is `inert` while it pops.
 - Edits are kept: popping (any way) first blurs a field being edited on the
   page, so a tag name being typed is committed; a tag row that goes away
-  with a name still in draft (a tab switch) commits it too.
+  with a name still in draft (a tab switch) commits it too, unless the tag
+  has meanwhile been archived or deleted, or the name is empty, unchanged
+  or another tag's (then nothing is written; there is no row left to show
+  an error in).
 
 ## 9. Accessibility checklist
 

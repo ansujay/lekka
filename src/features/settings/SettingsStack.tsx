@@ -100,8 +100,9 @@ export function SettingsStack({
    * Ends any edit in progress on the page (a tag name being typed), so it is
    * committed before the page goes: iOS does not blur a field when a button
    * is tapped or a swipe starts, and WebKit fires no blur for a focused node
-   * that is removed. Blurring first also lets the keyboard go before the
-   * layers freeze, so they freeze at the page's own offset.
+   * that is removed. Blurring also starts the keyboard's dismissal before
+   * the layers freeze; whether iOS's own pan back is done by then is not
+   * known (verification.md, device check 14).
    */
   const endEdits = useCallback(() => {
     const a = document.activeElement;
@@ -233,7 +234,12 @@ export function SettingsStack({
     const fromDim = nowO(2, '1');
     const fromFade = nowO(0, '1');
     if (busy) els.forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
-    if (busy) clearPlace();
+    // With motion, the layers spring on from the values read above. Reduced
+    // motion only fades: a page a finger left part-way stays where it is and
+    // fades from there, the root under it is put back at rest at once (a cut,
+    // not a slide), and its dim fades with the page.
+    if (busy && !reducedMotion()) clearPlace();
+    if (busy && reducedMotion()) r.style.transform = '';
     const o: KeyframeAnimationOptions = reducedMotion()
       ? { duration: ms('dur-fade'), easing: 'linear', fill: 'forwards' }
       : { duration: ms('spring-sheet-dur'), easing: token('spring-sheet'), fill: 'forwards' };
@@ -241,6 +247,7 @@ export function SettingsStack({
     if (reducedMotion()) {
       // RM: the page crossfades over the root, which stays where it is.
       main = play(p, enter ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: fromFade }, { opacity: 0 }], o);
+      if (!enter && busy) play(dim, [{ opacity: fromDim }, { opacity: 0 }], o);
     } else {
       const shown = 'translateX(0px)';
       const away = `translateX(${w}px)`;
@@ -263,10 +270,10 @@ export function SettingsStack({
     };
   }, [phase, stop, clearPlace, popped]);
 
-  // Escape pops, also during the push (not while a sheet is open: the sheet
-  // takes it, and the app is inert then).
+  // Escape pops, also during the push or a swipe (not while a sheet is open:
+  // the sheet takes it, and the app is inert then).
   useEffect(() => {
-    if (phase !== 'page' && phase !== 'push') return;
+    if (phase !== 'page' && phase !== 'push' && phase !== 'drag') return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (document.getElementById('root')?.inert) return;
@@ -300,7 +307,19 @@ export function SettingsStack({
       for (let i = 0; i < list.length; i++) if (list[i]?.identifier === id) return list[i] ?? null;
       return null;
     };
+    /**
+     * A new touch while a swipe is held, but the followed finger is no longer
+     * down: its end was never heard (touch events of a node removed mid-drag
+     * do not reach the document). Settle now rather than stay mid-drag.
+     */
+    const missedEnd = (e: TouchEvent): void => {
+      if (!active || ours(e.touches)) return;
+      active = false;
+      id = null;
+      settle(false);
+    };
     const onStart = (e: TouchEvent): void => {
+      missedEnd(e);
       // Another finger while one is followed changes nothing.
       if (id !== null && ours(e.touches)) return;
       id = null;
@@ -350,7 +369,8 @@ export function SettingsStack({
       samples.push({ t: now, x });
       while (samples.length > 2 && now - (samples[0] as { t: number }).t > 100) samples.shift();
     };
-    const settle = (): void => {
+    /** Lets the page go: on to the pop or back, by position and speed; a cancelled touch always goes back. */
+    const settle = (cancelled: boolean): void => {
       const a = samples[0];
       const b = samples[samples.length - 1];
       samples = [];
@@ -358,7 +378,7 @@ export function SettingsStack({
       const held = b ? performance.now() - b.t > 100 : true;
       const v = a && b && !held ? ((b.x - a.x) / Math.max(b.t - a.t, 16)) * 1000 : 0;
       const w = el.offsetWidth;
-      const complete = v > FLICK || (x > w * COMPLETE_AT && v > -FLICK);
+      const complete = !cancelled && (v > FLICK || (x > w * COMPLETE_AT && v > -FLICK));
       if (complete) setSubpageState({ page: null, rootY: rootY.current });
       const finish = (): void => {
         if (complete) popped();
@@ -382,22 +402,27 @@ export function SettingsStack({
       });
       running.current = run;
     };
-    // On the document, so the end is heard even if the touched node went away mid-drag.
+    // On the document, where a touch's end arrives while its node is still
+    // in the page. The end of a touch whose node was removed mid-drag never
+    // arrives; the next touch anywhere settles it (missedEnd), and Escape or
+    // the Settings tab still pop.
     const onEnd = (e: TouchEvent): void => {
       if (id === null) return;
       if (ours(e.touches)) return; // another finger lifted
       id = null;
       if (!active) return;
       active = false;
-      settle();
+      settle(e.type === 'touchcancel');
     };
     el.addEventListener('touchstart', onStart, { passive: true });
     el.addEventListener('touchmove', onMove, { passive: false });
+    document.addEventListener('touchstart', missedEnd, { passive: true });
     document.addEventListener('touchend', onEnd);
     document.addEventListener('touchcancel', onEnd);
     return () => {
       el.removeEventListener('touchstart', onStart);
       el.removeEventListener('touchmove', onMove);
+      document.removeEventListener('touchstart', missedEnd);
       document.removeEventListener('touchend', onEnd);
       document.removeEventListener('touchcancel', onEnd);
     };
@@ -414,7 +439,7 @@ export function SettingsStack({
         ref={rootRef}
         className={`stack__layer stack__root${page ? ' is-frozen' : ''}${phase === 'page' ? ' is-covered' : ''}`}
         style={page ? frozen(geo.rootY) : undefined}
-        inert={phase !== 'idle' && phase !== 'pop'}
+        inert={phase !== 'idle'}
       >
         <Root push={push} />
         <div ref={dimRef} className="stack__dim" aria-hidden="true" />
