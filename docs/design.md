@@ -242,9 +242,9 @@ Rules (detail in motion.md §1, §4.4 and §6):
   (`--key-h`, `--chip-h`, `--tile-h`, `--tile-num`, `--memo-h`, gaps) to
   their small values. Already in `tokens.css`.
 - **Landscape phone**: `@media (orientation: landscape) and (max-height:
-  499.98px)` (disjoint from Wide). The manifest asks for `"portrait"`, but
-  iOS rotates an installed web app anyway and a web app cannot lock it, so
-  landscape is designed for:
+  499.98px)` (disjoint from Wide). The manifest sets no orientation (iOS
+  rotates an installed web app whatever it says), so landscape is designed
+  for:
   - The tab bar becomes a **rail**: the same glass capsule, standing at the
     leading edge (`--rail-x` = safe-left + 8px, `--rail-w` 60px, 4 × 52px
     tabs, vertically centred between the safe areas), icons only (the names
@@ -255,6 +255,11 @@ Rules (detail in motion.md §1, §4.4 and §6):
   - Transactions takes two columns and never scrolls (section 8.5).
 - Rotation changes CSS only: the entry draft lives in the entry store, so
   the typed amount, note, mode and selected tag survive it.
+- **No page bounce**: `html` and `body` have `overscroll-behavior: none`
+  and `body` has `overflow-x: clip`, so a swipe never drags or rubber-bands
+  the whole document and nothing pans it sideways, as in a native app.
+  Scrolling screens stop at their ends; inner scrollers contain their own
+  overscroll.
 - Content width on wide: lists and Insights max 720px centred; Settings
   640px; Transactions per section 8.14.
 
