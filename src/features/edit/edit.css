@@ -195,7 +195,7 @@
 .edit__problem {
   min-height: 1.35em;
   margin: 0 var(--sp-4);
-  color: var(--expense);
+  color: var(--danger);
   font-size: var(--fs-subhead);
 }
 

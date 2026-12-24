@@ -35,14 +35,16 @@
   --focus-ring: #4646d2;
 
   /* Colour: semantics (always paired with a sign, word or icon) */
-  --expense: #c2352a;
-  --expense-tint: #f9ebea;
+  --expense: #4646d2;       /* Lekka indigo: spending is ordinary, not alarming */
+  --expense-tint: #e5e5f9;
   --income: #167645;
   --income-tint: #e8f1ec;
   --under: var(--income);
   --under-tint: var(--income-tint);
-  --over: var(--expense);
-  --over-tint: var(--expense-tint);
+  --danger: #c2352a;        /* over budget, destructive actions, warnings, errors */
+  --danger-tint: #f9ebea;
+  --over: var(--danger);
+  --over-tint: var(--danger-tint);
   --projection-alpha: 0.38; /* lighter tip of current-period bars */
 
   /* Glass (see glass.css; blur/saturate are literals there, not tokens) */
@@ -210,8 +212,10 @@
     --accent-tint: #393950;
     --on-accent: #0e0e12;
     --focus-ring: #a0a0ff;
-    --expense: #ff7d6e;
-    --expense-tint: #402c2c;
+    --expense: #a0a0ff;
+    --expense-tint: #393950;
+    --danger: #ff7d6e;
+    --danger-tint: #402c2c;
     --income: #3fd68c;
     --income-tint: #223a30;
     --projection-alpha: 0.45;
@@ -249,8 +253,10 @@
   --accent-tint: #393950;
   --on-accent: #0e0e12;
   --focus-ring: #a0a0ff;
-  --expense: #ff7d6e;
-  --expense-tint: #402c2c;
+  --expense: #a0a0ff;
+  --expense-tint: #393950;
+  --danger: #ff7d6e;
+  --danger-tint: #402c2c;
   --income: #3fd68c;
   --income-tint: #223a30;
   --projection-alpha: 0.45;

@@ -88,7 +88,7 @@
 }
 
 .import-warn-text {
-  color: var(--expense);
+  color: var(--danger);
 }
 
 /* ---------- Files and zone ---------- */
@@ -241,7 +241,7 @@
 }
 
 .import-warning--strong {
-  background: var(--expense-tint);
+  background: var(--danger-tint);
   box-shadow: none;
 }
 
@@ -268,7 +268,7 @@
 }
 
 .import-warning--strong .import-warning__icon {
-  color: var(--expense);
+  color: var(--danger);
 }
 
 .import-warning__actions {
@@ -598,7 +598,7 @@
 }
 
 .import-off {
-  color: var(--expense);
+  color: var(--danger);
   font-weight: 600;
   white-space: normal;
 }

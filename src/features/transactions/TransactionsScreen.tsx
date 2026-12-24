@@ -204,7 +204,7 @@ export function TransactionsScreen() {
           <div className="tx__spacer" />
           <AmountTile symbol={symbol} hint={hint} />
           <MemoField />
-          <div className="tx__spacer" />
+          <div className="tx__spacer tx__spacer--note" />
           <div ref={chipsRef} className="tx__chips">
             <TagChips
               tags={tags}

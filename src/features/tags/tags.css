@@ -27,7 +27,7 @@
 .tags__message {
   min-height: 1.2em;
   margin: var(--sp-2) var(--sp-1) 0;
-  color: var(--expense);
+  color: var(--danger);
   font-size: var(--fs-footnote);
 }
 
@@ -86,6 +86,12 @@
 }
 
 .tag-row__emoji {
+  /* iOS gives inputs inner padding; at 22px in a 44px box that crops the
+     emoji (and the placeholder) on the right. */
+  padding: 0;
+  text-indent: 0;
+  appearance: none;
+  -webkit-appearance: none;
   border: 0;
   background: transparent;
   color: inherit;
@@ -133,7 +139,7 @@
 }
 
 .tag-action--destructive {
-  color: var(--expense);
+  color: var(--danger);
 }
 
 /* Text buttons dim under the finger (as .btn-plain, shell.css). */
