@@ -114,6 +114,12 @@ They are settled: do not change them without asking the owner.
     In the same pass the entry tile was inset to 32px each side, allowed up
     to 1.6 × `--tile-h`, the note was kept 16px above the chips (spare
     height goes above the tile), and the tile's `₹` was raised to 0.8em.
+19. **Expense chips fill column by column** (2026-12-24). The chips used to
+    put the first half of the tag list in row 1 and the rest in row 2, so the
+    tags visible without scrolling were 1–4 and n/2+1 onwards, and that split
+    moved whenever a tag was added or archived. Now tag 1 is top-left, tag 2
+    under it, tag 3 beside tag 1, and so on: the owner orders tags by how
+    often they are used and the most-used are always one tap away.
 20. **Tab bar labels always show** (2026-12-24). The tab bar no longer
     shrinks to icons when a screen is scrolled down; the owner preferred the
     labels visible at all times.

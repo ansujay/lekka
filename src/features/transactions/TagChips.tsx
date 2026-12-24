@@ -41,12 +41,18 @@ function onChipUp(e: PointerEvent<HTMLDivElement>): void {
   for (const el of e.currentTarget.querySelectorAll<HTMLElement>('.chip[data-pressed]')) delete el.dataset['pressed'];
 }
 
+/** The wide layout (transactions.css), where the chips wrap instead of scrolling. */
+const WRAPPED = '(min-width: 900px) and (min-height: 500px)';
+
 export const TagChips = memo(function TagChips({ tags, kind, loading, submitOnTag, flash, onTag, onEditTags }: Props) {
   const selected = useEntry((s) => (submitOnTag ? null : s.draft.tagId));
   const [focusIndex, setFocusIndex] = useState(0);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const count = tags.length + 1; // + Edit Tags
-  const rowOne = kind === 'expense' ? Math.ceil(tags.length / 2) : count;
+  // Expense chips fill two rows column by column: tag 1 top-left, tag 2 under
+  // it, tag 3 next to tag 1, and so on, so the top of the list is always what
+  // shows without scrolling. Edit Tags takes the next slot. Income: one row.
+  const twoRows = kind === 'expense';
   const current = Math.min(focusIndex, count - 1);
 
   const move = (i: number): void => {
@@ -55,21 +61,25 @@ export const TagChips = memo(function TagChips({ tags, kind, loading, submitOnTa
     refs.current[next]?.focus();
   };
 
+  // Two rows side by side on phone: the chip to the right is two along the
+  // list. On wide screens the chips wrap in list order, so it is the next one.
+  const step = (): number => (twoRows && !matchMedia(WRAPPED).matches ? 2 : 1);
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const i = current;
     switch (e.key) {
       case 'ArrowRight':
-        move(i + 1);
+        if (i + step() < count) move(i + step());
         break;
       case 'ArrowLeft':
-        move(i - 1);
+        if (i - step() >= 0) move(i - step());
         break;
       case 'ArrowDown':
-        move(kind === 'expense' && i < rowOne ? i + rowOne : i + 1);
+        if (!twoRows || i % 2 === 0) move(i + 1);
         break;
       case 'ArrowUp':
-        move(kind === 'expense' && i >= rowOne ? i - rowOne : i - 1);
+        if (!twoRows || i % 2 === 1) move(i - 1);
         break;
       case 'Home':
         move(0);
@@ -105,6 +115,7 @@ export const TagChips = memo(function TagChips({ tags, kind, loading, submitOnTa
         aria-describedby={submitOnTag ? 'chip-hint' : undefined}
         aria-pressed={submitOnTag ? undefined : isSelected}
         data-tag-id={t.id}
+        style={{ order: i }}
         onFocus={() => setFocusIndex(i)}
         onClick={() => onTag(t.id)}
       >
@@ -134,6 +145,7 @@ export const TagChips = memo(function TagChips({ tags, kind, loading, submitOnTa
       className="chip chip--edit"
       tabIndex={current === tags.length ? 0 : -1}
       aria-haspopup="dialog"
+      style={{ order: tags.length }}
       onFocus={() => setFocusIndex(tags.length)}
       onClick={onEditTags}
     >
@@ -144,8 +156,10 @@ export const TagChips = memo(function TagChips({ tags, kind, loading, submitOnTa
     </button>
   );
 
-  const first = tags.slice(0, rowOne);
-  const rest = tags.slice(rowOne);
+  // `order` keeps list order when the wide layout flattens the rows.
+  const top = tags.flatMap((t, i) => (!twoRows || i % 2 === 0 ? [chip(t, i)] : []));
+  const bottom = twoRows ? tags.flatMap((t, i) => (i % 2 === 1 ? [chip(t, i)] : [])) : [];
+  const editInTop = !twoRows || tags.length % 2 === 0;
   return (
     <div
       className={`chips${kind === 'income' ? ' chips--one' : ''}`}
@@ -166,12 +180,12 @@ export const TagChips = memo(function TagChips({ tags, kind, loading, submitOnTa
       {!loading && (
         <div className="chips__rows">
           <div className="chips__row">
-            {first.map((t, i) => chip(t, i))}
-            {kind === 'income' && edit}
+            {top}
+            {editInTop && edit}
           </div>
           <div className="chips__row">
-            {kind === 'expense' && rest.map((t, i) => chip(t, rowOne + i))}
-            {kind === 'expense' && edit}
+            {bottom}
+            {!editInTop && edit}
           </div>
         </div>
       )}

@@ -265,6 +265,36 @@ test.describe('Transactions entry', () => {
     await expect(amount(page)).toHaveText('₹0');
   });
 
+  test('phone: expense chips fill the two rows column by column, in tag order', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone layout only');
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await expect(chip(page, 'Food')).toBeVisible();
+    const db = await readDb(page);
+    const ids = db.tags
+      .filter((t) => t.kind === 'expense' && !t.archivedAt && !t.deletedAt)
+      .sort((a, b) => a.order - b.order)
+      .map((t) => t.id);
+    const rowIds = (n: number) =>
+      page.locator('.chips__row').nth(n).locator('[data-tag-id]').evaluateAll((els) => els.map((el) => el.getAttribute('data-tag-id')));
+    expect(await rowIds(0)).toEqual(ids.filter((_, i) => i % 2 === 0));
+    expect(await rowIds(1)).toEqual(ids.filter((_, i) => i % 2 === 1));
+    // The two most-used slots sit at the start of each row, one above the other.
+    const [a, b] = await Promise.all(
+      ids.slice(0, 2).map((id) => page.locator(`.chip[data-tag-id="${id}"]`).boundingBox()),
+    );
+    expect(Math.abs((a?.x ?? 0) - (b?.x ?? 1))).toBeLessThan(1);
+    expect(b!.y).toBeGreaterThan(a!.y);
+    // Arrow keys follow the layout: Down to the tag below, Right two along.
+    await page.locator(`.chip[data-tag-id="${ids[0]}"]`).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator(`.chip[data-tag-id="${ids[1]}"]`)).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator(`.chip[data-tag-id="${ids[3]}"]`)).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator(`.chip[data-tag-id="${ids[2]}"]`)).toBeFocused();
+  });
+
   test('a key held down for a long time still counts once', async ({ page }) => {
     await page.goto('/lekka/');
     await startFresh(page);
