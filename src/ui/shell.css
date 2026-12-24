@@ -7,12 +7,28 @@
   box-sizing: border-box;
 }
 
-/* An app, not a page (owner): a swipe never drags or rubber-bands the whole
-   document, and nothing pans it sideways. Lists still scroll; they stop at
-   their ends instead of bouncing. Inner scrollers (sheets, chips) contain
-   their own overscroll. */
+/* An app, not a page (owner):
+   - Nothing ever pans the document sideways (no horizontal overscroll, and
+     body clips anything wider than the screen, below).
+   - The fixed entry screen never moves at all, so its document has no
+     vertical rubber-band either. The scrolling tabs (History, Insights,
+     Settings) keep iOS's normal vertical rubber-band, as native lists do,
+     and the large title stretches when pulled (LargeTitle.tsx).
+   - No pinch or double-tap zoom: only panning is allowed on the page. More
+     specific rules (sheet handle, chart, tag handle) narrow this further.
+     iOS Safari also needs the gesture events stopped (main.tsx).
+   Inner scrollers (sheets, chips) contain their own overscroll. */
+html {
+  touch-action: pan-x pan-y;
+}
+
 html,
 body {
+  overscroll-behavior-x: none;
+}
+
+html:has([data-fixed-screen]),
+html:has([data-fixed-screen]) body {
   overscroll-behavior: none;
 }
 
@@ -105,15 +121,6 @@ textarea:focus-visible {
   padding-right: calc(var(--gutter) + var(--safe-r));
   padding-bottom: var(--tab-clear);
   padding-left: calc(var(--gutter) + var(--safe-l));
-}
-
-/* Transactions: fixed layout, never scrolls, nothing moves after first paint. */
-.screen--fixed {
-  height: 100dvh;
-  overflow: hidden;
-  padding-top: var(--safe-t);
-  display: flex;
-  flex-direction: column;
 }
 
 .empty-state {
@@ -401,11 +408,6 @@ textarea:focus-visible {
     padding-bottom: var(--sp-8);
     max-width: 720px;
     margin: 0 auto;
-  }
-
-  .screen--fixed {
-    max-width: none;
-    padding-top: 0;
   }
 }
 
