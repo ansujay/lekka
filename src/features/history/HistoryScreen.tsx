@@ -148,6 +148,9 @@ export function HistoryScreen() {
             placeholder="Search"
             value={search}
             autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             enterKeyHint="search"
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => {

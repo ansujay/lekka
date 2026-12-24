@@ -64,8 +64,10 @@
   touch-action: manipulation;
 }
 
+/* Pressed fill after 70ms (no flash when a scroll starts here); release is instant. */
 .icard__head:active {
   background: var(--fill);
+  transition: background-color 0s 70ms;
 }
 
 .icard__top {

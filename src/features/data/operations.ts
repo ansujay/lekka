@@ -2,6 +2,7 @@
 // first-run screen. Lazy: none of this is on the boot path.
 import { backupFileName, parseBackup, serializeBackup, type BackupError, type BackupFileV1 } from '../../core/backup';
 import { csvFileNames, tagsCsv, transactionsCsv } from '../../core/csv';
+import { isLocalDate, ymd } from '../../core/dates';
 import type { App } from '../../state/app';
 import { selectIndex } from '../../state/selectors';
 import { deliverFiles, type DeliverOutcome } from './deliver';
@@ -121,6 +122,15 @@ const dateTime = new Intl.DateTimeFormat('en-IN', {
 
 export function formatDateTime(ms: number): string {
   return dateTime.format(ms);
+}
+
+const dateOnly = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** A calendar date "YYYY-MM-DD" as the app shows dates ("23 Dec 2026"); anything else as given. */
+export function formatCalendarDate(d: string): string {
+  if (!isLocalDate(d)) return d;
+  const { y, m, d: day } = ymd(d);
+  return dateOnly.format(new Date(y, m - 1, day));
 }
 
 export function plural(n: number, one: string, many: string): string {

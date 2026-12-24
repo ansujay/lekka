@@ -64,8 +64,11 @@
   text-decoration: none;
 }
 
+/* The pressed fill waits 70ms, so a touch that starts a scroll does not flash
+   the row (native lists delay their highlight); release clears it at once. */
 .row-action:active:not(:disabled) {
   background: var(--fill);
+  transition: background-color 0s 70ms;
 }
 
 .row-action:disabled,
@@ -170,11 +173,18 @@
 .inline-input {
   width: 4.5em;
   min-height: var(--hit);
+  padding: 0 var(--sp-2);
   border: 0;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--label-2);
   text-align: right;
   font-size: var(--fs-input);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.inline-input:focus {
+  background: var(--fill);
 }
 
 .text-input {
@@ -185,6 +195,11 @@
   border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--label-1);
+}
+
+/* Boxed field: the border turns accent while typing (no ring, shell.css). */
+.text-input:focus {
+  border-color: var(--accent);
 }
 
 /* Quiet: no box until used, like the entry note and History search. A
@@ -198,6 +213,7 @@
 
 .text-input--quiet:focus,
 .text-input--quiet:not(:placeholder-shown) {
+  border-color: transparent;
   background: var(--fill);
 }
 

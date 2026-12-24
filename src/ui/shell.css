@@ -25,6 +25,9 @@ body {
   font-size: var(--fs-body);
   -webkit-user-select: none;
   user-select: none;
+  /* No link preview or callout menu on a long press, as in a native app.
+     Text fields keep their own menu (below). */
+  -webkit-touch-callout: none;
 }
 
 button {
@@ -47,11 +50,26 @@ select {
   font-size: var(--fs-input);
   -webkit-user-select: text;
   user-select: text;
+  -webkit-touch-callout: default;
+}
+
+input,
+textarea {
+  caret-color: var(--accent);
 }
 
 :focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* A text field shows the caret and its own quiet focus cue (a fill, or an
+   accent border on a boxed field), not a 3px ring: iOS fields draw no ring,
+   and inputs match :focus-visible on touch too. Every field styles :focus
+   itself, so keyboard users still see where they are. */
+input:not([type='checkbox'], [type='radio'], [type='range']):focus-visible,
+textarea:focus-visible {
+  outline: none;
 }
 
 .sr-only {
@@ -304,16 +322,20 @@ select {
   margin-top: 2px;
 }
 
-.sidebar__item:hover {
-  background: var(--fill);
-}
-
 .sidebar__item.is-active {
   color: var(--accent);
 }
 
-.sidebar__item.is-active:hover {
-  background: none;
+/* Hover only where there is a pointer to hover with: iOS applies :hover on a
+   tap and keeps it until the next tap elsewhere. */
+@media (hover: hover) {
+  .sidebar__item:hover {
+    background: var(--fill);
+  }
+
+  .sidebar__item.is-active:hover {
+    background: none;
+  }
 }
 
 /* N2: one selected fill that slides between the items (transform only). */
@@ -670,7 +692,7 @@ select {
   margin: 6px auto 0;
   border-radius: 3px;
   background: var(--label-3);
-  opacity: 0.5;
+  opacity: 0.6;
 }
 
 .sheet__header {
@@ -723,6 +745,14 @@ select {
 .btn-plain[aria-disabled='true'] {
   opacity: 0.4;
   cursor: default;
+}
+
+/* Text buttons dim under the finger, as iOS text buttons do (filled buttons,
+   chips and rows have their own pressed look; a selected segment's thumb
+   shrinks instead). Release is instant. */
+.btn-plain:active:not([aria-disabled='true']),
+.segmented__item:active:not(.is-selected, .is-on, [aria-disabled='true']) {
+  opacity: 0.6;
 }
 
 @media (min-width: 900px) and (min-height: 500px) {

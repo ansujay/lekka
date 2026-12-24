@@ -33,6 +33,9 @@ async function verifyPages(cache) {
     for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
       const url = new URL(m[1], self.location.origin + page);
       if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE_PATH)) continue;
+      // Launch images are read by iOS at install from the network, not from
+      // this cache, so they are left out of the precache on purpose.
+      if (url.pathname.startsWith(SCOPE_PATH + 'splash/')) continue;
       if (!PRECACHE.includes(url.pathname)) {
         await caches.delete(CACHE);
         throw new Error('Stale page in precache: ' + page + ' references ' + url.pathname);
