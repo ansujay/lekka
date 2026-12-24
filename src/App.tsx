@@ -12,8 +12,8 @@ import { ChunkBoundary } from './ui/ChunkBoundary';
 import { lazyChunk } from './ui/lazyChunk';
 import { TabBar } from './ui/TabBar';
 import { Sidebar } from './ui/Sidebar';
-import { useCompactOnScroll } from './ui/useCompactOnScroll';
-import { enterScreen } from './ui/motion';
+import { restoreScroll, rememberScroll, useCompactOnScroll } from './ui/useCompactOnScroll';
+import { enterScreen, reducedMotion } from './ui/motion';
 
 const InsightsScreen = lazyChunk(() =>
   import('./features/insights/InsightsScreen').then((m) => ({
@@ -56,11 +56,13 @@ function Screen({ tab }: { readonly tab: TabId }) {
  * animation), else the sign of the move between tabs.
  */
 function Enter({
+  tab,
   dir,
   entry,
   host,
   children,
 }: {
+  readonly tab: TabId;
   readonly dir: number;
   readonly entry: boolean;
   readonly host: RefObject<HTMLElement | null>;
@@ -68,6 +70,8 @@ function Enter({
 }) {
   const wide = useWide();
   useLayoutEffect(() => {
+    // The screen is back where it was left (docs/design.md 8.1), before its first paint.
+    restoreScroll(tab);
     const el = host.current?.firstElementChild;
     if (dir !== 0 && el) enterScreen(el, dir, entry, wide);
     // Once per mount: the boundary is keyed by tab.
@@ -175,7 +179,27 @@ function Shell() {
   // Tab state lives in memory only: a cold start always opens Transactions.
   const [tab, setTab] = useState<TabId>(INITIAL_TAB);
   const compact = useCompactOnScroll(tab !== 'transactions', tab);
-  const select = useCallback((id: TabId) => setTab(id), []);
+  const current = useRef(tab);
+  useLayoutEffect(() => {
+    current.current = tab;
+  }, [tab]);
+  // Another tab: remember where this one is, so coming back finds it there.
+  // (Not when the import flow asks: the page offset then is the import's.)
+  const go = useCallback((id: TabId, remember = true) => {
+    if (id === current.current) return;
+    if (remember) rememberScroll(current.current);
+    current.current = id;
+    setTab(id);
+  }, []);
+  // The tab bar and sidebar: tapping the tab already shown scrolls it to the
+  // top, as on iOS (Transactions never scrolls).
+  const select = useCallback(
+    (id: TabId) => {
+      if (id !== current.current) go(id);
+      else if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    },
+    [go],
+  );
   // The direction of the last move between tabs (0: none yet, so no animation on launch).
   const mainRef = useRef<HTMLElement>(null);
   const [move, setMove] = useState({ tab, dir: 0 });
@@ -184,7 +208,7 @@ function Shell() {
     const to = TABS.findIndex((t) => t.id === tab);
     setMove({ tab, dir: to > from ? 1 : -1 });
   }
-  useEffect(() => onTabRequest(setTab), []);
+  useEffect(() => onTabRequest((id) => go(id, false)), [go]);
   // The backup prompt (BRIEF §8: after 7 days or 50 new entries). On the entry
   // screen nothing may appear or move (§7.1), so the prompt is a dot on the
   // Settings destination, where the reminder and "Back up now" are.
@@ -199,12 +223,12 @@ function Shell() {
       const target = Number.isInteger(n) ? TABS[n - 1] : undefined;
       if (target) {
         e.preventDefault();
-        setTab(target.id);
+        go(target.id);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [go]);
 
   return (
     <div className="app">
@@ -212,7 +236,7 @@ function Shell() {
       <main ref={mainRef} className="app__main">
         {/* Keyed by tab: a screen that failed to load does not block the others. */}
         <ChunkBoundary key={tab} fallback={<div className="screen" aria-busy="true" />}>
-          <Enter dir={move.tab === tab ? move.dir : 0} entry={tab === 'transactions'} host={mainRef}>
+          <Enter tab={tab} dir={move.tab === tab ? move.dir : 0} entry={tab === 'transactions'} host={mainRef}>
             <Screen tab={tab} />
           </Enter>
         </ChunkBoundary>

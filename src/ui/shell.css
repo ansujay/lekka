@@ -693,7 +693,8 @@ select {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 calc(var(--sp-4) + var(--safe-r)) calc(var(--sheet-off, 0px) + var(--safe-b) + var(--sp-4))
+  /* --kb: the on-screen keyboard's height (Sheet.tsx), room to scroll a field above it. */
+  padding: 0 calc(var(--sp-4) + var(--safe-r)) calc(var(--sheet-off, 0px) + var(--safe-b) + var(--sp-4) + var(--kb, 0px))
     calc(var(--sp-4) + var(--safe-l));
 }
 

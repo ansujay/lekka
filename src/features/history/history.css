@@ -113,6 +113,23 @@
   position: relative;
 }
 
+/* A tap outside the open menu only closes it (FilterMenu.tsx). Transparent,
+   over the whole screen, and it takes scrolls too, so the list cannot move
+   under the menu. */
+.fmenu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* While the menu is open its fixed action row rises above the tab bar
+   (z-index 20), so the backdrop covers the tab bar as well. */
+.large-title__actions:has(.fmenu) {
+  z-index: 25;
+}
+
 .fmenu {
   position: absolute;
   z-index: 30;
@@ -138,9 +155,16 @@
   text-align: left;
 }
 
-.fmenu__item:hover,
-.fmenu__item:focus-visible {
+.fmenu__item:focus-visible,
+.fmenu__item:active {
   background: var(--fill);
+}
+
+/* iOS applies :hover on tap and keeps it: only where there is a real pointer. */
+@media (hover: hover) {
+  .fmenu__item:hover {
+    background: var(--fill);
+  }
 }
 
 .fmenu__item:focus-visible {

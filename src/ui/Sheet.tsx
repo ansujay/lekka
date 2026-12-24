@@ -42,6 +42,8 @@ const FOCUSABLE =
 // dismissals after a drag use the JS spring (spring.ts), which carries the
 // flick's velocity; a linear() curve always starts at rest.
 const SLOW = 'transform var(--spring-sheet-dur) var(--spring-sheet)';
+/** Touches that start on these never drag the sheet: the control owns the drag. */
+const NO_DRAG = '[data-sheet-nodrag], input[type="range"]';
 /** Unmount even if the spring never reports (a hidden tab pauses rAF). */
 const EXIT_MAX_MS = 700;
 
@@ -94,7 +96,8 @@ function unlockScroll(): void {
 /**
  * Height the panel needs to show its handle and all of its content: the
  * handle, the content's extent and the body's own bottom padding (without the
- * detent offset the body adds to it, which is the current `--sheet-off`).
+ * detent offset the body adds to it, which is the current `--sheet-off`, nor
+ * the keyboard's height, `--kb`).
  */
 function fitHeight(panel: HTMLElement, body: HTMLElement | null): number {
   const handle = panel.querySelector<HTMLElement>('.sheet__handle')?.offsetHeight ?? 0;
@@ -104,7 +107,9 @@ function fitHeight(panel: HTMLElement, body: HTMLElement | null): number {
   for (const child of Array.from(body.children)) bottom = Math.max(bottom, child.getBoundingClientRect().bottom - top);
   const style = getComputedStyle(body);
   const off = parseFloat(panel.style.getPropertyValue('--sheet-off')) || 0;
-  const pad = Math.max(0, parseFloat(style.paddingBottom) - off);
+  // Nor the keyboard's room (`--kb`), which is not content.
+  const kb = parseFloat(style.getPropertyValue('--kb')) || 0;
+  const pad = Math.max(0, parseFloat(style.paddingBottom) - off - kb);
   // `bottom` is measured from the body's top edge, so it already holds its top padding.
   return Math.ceil(handle + bottom + pad);
 }
@@ -392,6 +397,90 @@ export function Sheet({
     };
   }, [modal]);
 
+  // The on-screen keyboard (iOS). It shrinks the visual viewport, not the
+  // layout one, so the fixed sheet does not move and a focused field can sit
+  // under it; left alone, iOS then pans the whole page, header and all.
+  // `--kb` is the keyboard's height: the body gets that much more bottom
+  // padding (shell.css), so it has room to scroll a field above the keyboard,
+  // and the field is scrolled there inside the body. The panel's transform
+  // and detents are never touched. With no keyboard `--kb` is 0px and nothing
+  // here changes anything.
+  useEffect(() => {
+    const root = rootRef.current;
+    const body = bodyRef.current;
+    const vv = window.visualViewport;
+    if (!modal || !root || !body || !vv) return;
+    let kb = 0;
+    /** A field focused before the keyboard was up: reveal it once the keyboard has opened. */
+    let pending: HTMLElement | null = null;
+    let pendingTimer = 0;
+    let frame = 0;
+    const reveal = (el: HTMLElement): void => {
+      if (!el.isConnected || !body.contains(el)) return;
+      const r = el.getBoundingClientRect();
+      const b = body.getBoundingClientRect();
+      // The part of the body the user can see: below its top edge, above the keyboard.
+      const top = Math.max(b.top, vv.offsetTop);
+      const bottom = Math.min(b.bottom, vv.offsetTop + vv.height);
+      if (bottom - top < 40) return;
+      if (r.top >= top + 8 && r.bottom <= bottom - 8) return;
+      body.scrollTop += (r.top + r.bottom) / 2 - (top + bottom) / 2;
+    };
+    const sync = (): void => {
+      // Pinch zoom also shrinks the visual viewport: that is not a keyboard.
+      const next = vv.scale > 1.01 ? 0 : Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      if (next !== kb) {
+        kb = next;
+        root.style.setProperty('--kb', `${kb}px`);
+      }
+      if (kb > 0 && pending) {
+        const el = pending;
+        pending = null;
+        window.clearTimeout(pendingTimer);
+        reveal(el);
+      }
+    };
+    const isField = (t: EventTarget | null): t is HTMLElement =>
+      t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    const onFocusIn = (e: FocusEvent): void => {
+      if (!isField(e.target) || !body.contains(e.target)) return;
+      if (kb > 0) {
+        // Keyboard already up (moving between fields): reveal on the next frame.
+        const el = e.target;
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => reveal(el));
+        return;
+      }
+      pending = e.target;
+      window.clearTimeout(pendingTimer);
+      pendingTimer = window.setTimeout(() => (pending = null), 1000);
+    };
+    const onFocusOut = (): void => {
+      // iOS may leave the page panned after the keyboard goes. The body is
+      // pinned (position: fixed) while a sheet is open, so the right scroll is 0.
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (isField(document.activeElement) && body.contains(document.activeElement)) return;
+        if (window.scrollY !== 0 && document.body.style.position === 'fixed') window.scrollTo(0, 0);
+      });
+    };
+    root.style.setProperty('--kb', '0px');
+    sync();
+    vv.addEventListener('resize', sync);
+    vv.addEventListener('scroll', sync);
+    body.addEventListener('focusin', onFocusIn);
+    body.addEventListener('focusout', onFocusOut);
+    return () => {
+      vv.removeEventListener('resize', sync);
+      vv.removeEventListener('scroll', sync);
+      body.removeEventListener('focusin', onFocusIn);
+      body.removeEventListener('focusout', onFocusOut);
+      window.clearTimeout(pendingTimer);
+      cancelAnimationFrame(frame);
+      root.style.setProperty('--kb', '0px');
+    };
+  }, [modal]);
+
   // ---- dragging (phone only) ----
 
   const beginDrag = useCallback(
@@ -468,20 +557,29 @@ export function Sheet({
   useEffect(() => {
     const body = bodyRef.current;
     if (!mounted || !body) return;
+    let startX = 0;
     let startY = 0;
     let tracking = false;
     let active = false;
     const onStart = (e: TouchEvent): void => {
-      tracking = !live.current.wide && e.touches.length === 1 && body.scrollTop <= 0;
       active = false;
+      // A control that owns its own drag (a tag's reorder handle, a slider)
+      // keeps the touch: the sheet must not move under it.
+      const own = e.target instanceof Element && e.target.closest(NO_DRAG) !== null;
+      tracking = !own && !live.current.wide && e.touches.length === 1 && body.scrollTop <= 0;
+      startX = e.touches[0]?.clientX ?? 0;
       startY = e.touches[0]?.clientY ?? 0;
     };
     const onMove = (e: TouchEvent): void => {
       const y = e.touches[0]?.clientY ?? 0;
       if (tracking && !active) {
+        const dx = (e.touches[0]?.clientX ?? 0) - startX;
         const dy = y - startY;
         const top = geometry().offsets[0]?.offset ?? 0;
-        if (dy > 6 && body.scrollTop <= 0) active = true;
+        // Only a mostly vertical move is the sheet's; a sideways one is the content's.
+        if (Math.abs(dy) <= Math.abs(dx)) {
+          if (Math.abs(dx) > 6) tracking = false;
+        } else if (dy > 6 && body.scrollTop <= 0) active = true;
         else if (dy < -6 && offsetOf(detent.current) > top + 1) active = true;
         else if (dy < -6) tracking = false;
         if (active) beginDrag(y);

@@ -288,6 +288,13 @@ Dimensions are CSS px (= iOS points).
   Scrolling up 8px, reaching the top, or reaching the end restores it.
   Transactions never scrolls, so its bar is always full. Scroll containers
   keep `padding-bottom: var(--tab-clear)` so nothing reflows.
+- **Each tab keeps its place** for the session (memory only; a cold start
+  opens Transactions at the top): switching away and back restores the
+  scroll offset and the compact state, and screens keep their open state
+  (History's period, search and open groups, with its measured row heights
+  so the offset lands on the same rows; Insights' period and open cards).
+- **Re-tapping the active tab** scrolls it to the top (smooth; instant under
+  reduced motion), as on iOS.
 - **Badge** (`.nav-badge`, e.g. backup due on Settings): 9px `--over` dot
   on the icon's top-right corner, ringed 2px in `--glass-solid`; absolutely
   placed so nothing moves. In the sidebar an 8px dot after the label. The
@@ -352,7 +359,17 @@ Sheet:
   change size while dragging; not worth the jank risk on iOS.)
 - **Grabber**: 36×5px, radius 3, `--label-3` at 50% opacity, centred, 6px
   from the top. The 44px strip around it is a drag handle; so is any
-  downward drag that starts while the content is scrolled to the top.
+  mostly vertical (|dy| > |dx|) downward drag that starts while the content
+  is scrolled to the top. A touch that starts on a control owning its own
+  drag (`[data-sheet-nodrag]`, e.g. a tag's reorder handle, or
+  `input[type="range"]`) never moves the sheet.
+- **Keyboard** (iOS): while a sheet is open, `--kb` on `.sheet-root` holds
+  the keyboard's height (layout viewport minus visual viewport; 0 with no
+  keyboard or while pinch-zoomed) and is added to the body's bottom padding.
+  A field focused under the keyboard is scrolled into the visible part of
+  the body; the panel's detent and transform are not touched. After a field
+  loses focus any pan iOS left behind is undone (`scrollTo(0, 0)`, the body
+  being pinned).
 - **Header row**: 52px: leading Close / Cancel (Plain button), centred title
   `--fs-body` 600, trailing Save / Done (Plain, 600). The ⋯ sheet has only
   a trailing Done.
@@ -384,7 +401,11 @@ header row, no grabber. Opens from scale .96 + opacity 0 over `--dur-base`
 
 Popovers (History filter menu, Repeat choices, tag picker on wide): `.glass`,
 radius `--r-md`, min-width 220px, rows 44px, anchored to the trigger, fade +
-scale .96 from the anchor over `--dur-fast`.
+scale .96 from the anchor over `--dur-fast`. The History filter menu sits
+over a transparent full-screen backdrop (tab bar included): a tap outside
+only closes the menu and never reaches what is beneath, and the page cannot
+scroll while it is open. Rows show `--fill` when pressed; hover fills only
+under `(hover: hover)`.
 
 ### 8.5 Transactions screen (phone)
 
