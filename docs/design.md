@@ -547,10 +547,14 @@ automatically. Enter blurs it.
 
 **Chip rows.** One horizontal scroller holding two flex rows that scroll
 together (`overflow-x: auto`, padding-inline and `scroll-padding-inline`
-16px, scrollbar hidden, `overscroll-behavior-x: contain`). Row 1 holds the
-first ceil(n/2) tags in tag order, row 2 the rest followed by Edit Tags, so
-reading order runs left to right, then down. Income mode: one row. On wide
-screens chips wrap instead. On touch (`pointer: coarse`) each chip's hit area
+16px, scrollbar hidden, `overscroll-behavior-x: contain`). Expense tags fill
+the two rows column by column in tag order: tag 1 top-left, tag 2 under it,
+tag 3 beside tag 1, and so on, with Edit Tags in the next slot. The top of
+the tag list is therefore always what shows without scrolling, and adding or
+archiving a tag never moves the others between rows (decisions.md #19).
+Arrow keys follow the layout: Right / Left move two along the list, Down /
+Up switch rows. Income mode: one row. On wide screens chips wrap instead, in
+list order (`order` on each chip), and Right / Left move one along. On touch (`pointer: coarse`) each chip's hit area
 is 44px tall without changing its look: an invisible `::before` reaching
 (44 − `--chip-h`) / 2 above and below, which the strip's 4px slack and the
 44px row pitch (`--chip-h` + `--chip-gap`, 40 + 8 or 36 + 8) hold without
