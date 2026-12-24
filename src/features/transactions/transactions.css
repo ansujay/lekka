@@ -166,12 +166,19 @@
     color var(--dur-base) var(--ease-in-out);
 }
 
-/* Balances the reserved line under the numeral (18px) plus the room the
-   digits' line box leaves below them (18px), so the digits sit at the tile's
-   optical centre; it gives way first when the tile is at its smallest. */
+/* Keeps the numeral clear of the label at the top; shrinks when the tile is
+   at its smallest. */
 .tile::before {
   content: '';
   flex: 0 1 36px;
+  min-height: 0;
+}
+
+/* With the 18px sub line this balances the 36px above, so the numeral is at
+   the tile's true centre. A short tile gives this space up first. */
+.tile::after {
+  content: '';
+  flex: 0 1000 18px;
   min-height: 0;
 }
 

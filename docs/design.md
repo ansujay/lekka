@@ -509,10 +509,11 @@ skeleton of the same box (`--fill`, radius `--r-xs`, 1em × 14ch) holds the
 place; the swap is opacity only. ⋯ button: 36px circle `--fill`, glyph
 `--label-1`, 44px hit area, `aria-label="Date and Repeat"`.
 
-**Amount tile.** Inset at the gutter, height from `--tile-h` up to 1.3 ×
-`--tile-h` (fixed at `--tile-h` on wide screens), radius `--r-xl`. The
-numeral sits at the tile's optical centre: a shrinkable 36px space above it
-balances the reserved line below it and the room under the digits. The
+**Amount tile.** Inset at twice the gutter, height from `--tile-h` up to
+1.6 × `--tile-h` (fixed at `--tile-h` on wide screens), radius `--r-xl`. The
+numeral sits at the tile's true centre: 36px above it is balanced by the
+18px sub line and an 18px space below. A short tile gives up the space below
+first, so there the numeral sits a little low, clear of the label. The
 whole tile is a button: `aria-label="Expense, ₹280. Switch to income"`.
 
 - Expense mode: background `--expense-tint`, numeral `--expense`. Label
