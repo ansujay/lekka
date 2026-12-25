@@ -2,7 +2,7 @@
 // turned to landscape (iOS rotates an installed web app whatever the
 // manifest says), a narrow wide window, touch hit areas, and the ⋯ sheet's rows.
 import { expect, test, type Page } from '@playwright/test';
-import { nav, startFresh } from './helpers.ts';
+import { nav, startFresh, submitSwitch } from './helpers.ts';
 
 interface Insets {
   readonly top: number;
@@ -202,7 +202,7 @@ test.describe('Rotation', () => {
     await startFresh(page);
     // Tag selection (rather than save on tap), so a selection exists to keep.
     await nav(page).getByRole('button', { name: 'Settings' }).tap();
-    await page.getByRole('switch', { name: /Submit Expense When Tagged/ }).tap();
+    await (await submitSwitch(page)).tap();
     await nav(page).getByRole('button', { name: 'Transactions' }).tap();
     for (const k of '2805') await page.getByTestId(`key-${k}`).tap();
     await page.getByTestId('memo').fill('rent share');

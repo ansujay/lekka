@@ -10,8 +10,6 @@ import { ChunkBoundary } from '../../ui/ChunkBoundary';
 import { Check, Chevron } from '../../ui/icons';
 import { LargeTitle } from '../../ui/LargeTitle';
 import { lazyChunk } from '../../ui/lazyChunk';
-import { reducedMotion } from '../../ui/motion';
-import { applyTheme } from '../../state/theme';
 import { InstallNotice } from '../data/InstallNotice';
 import { backUpNow, backupOutcomeMessage, formatCalendarDate } from '../data/operations';
 import { useSnapshots } from '../data/SnapshotList';
@@ -19,6 +17,7 @@ import type { SubpageId } from '../../state/subpage';
 import { DataPage } from './DataPage';
 import { SettingsStack, type PageDef, type Push } from './SettingsStack';
 import { SnapshotsPage } from './SnapshotsPage';
+import { crossfadeTheme, ThemePicker } from './ThemePicker';
 
 // Lazy: the pages' content is only needed when one is pushed, and stays out of the initial chunk.
 const TagsBody = lazyChunk(() => import('../tags/TagsBody').then((m) => ({ default: m.TagsBody })));
@@ -79,10 +78,7 @@ function ThemeControl() {
   // S1: the colours crossfade (a view transition where there is one).
   const choose = (id: ThemeChoice): void => {
     if (id === theme) return;
-    crossfadeTheme(() => {
-      applyTheme(id);
-      void app.updateSettings({ theme: id });
-    });
+    crossfadeTheme(app, { theme: id });
   };
   // Arrow keys move and select; only the selected radio is in the Tab order.
   const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
@@ -95,7 +91,7 @@ function ThemeControl() {
     ref.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
   };
   return (
-    <div ref={ref} className="segmented" role="radiogroup" aria-label="Theme" onKeyDown={onKey}>
+    <div ref={ref} className="segmented" role="radiogroup" aria-label="Appearance" onKeyDown={onKey}>
       {THEMES.map((t) => (
         <button
           key={t.id}
@@ -142,25 +138,6 @@ function CurrencyRow() {
       />
     </li>
   );
-}
-
-/**
- * A1: a theme the user picks crossfades the whole page (a same-document View
- * Transition, Safari 18+). The theme is applied inside the callback, after the
- * old page is captured. Without the API, or under reduced motion, it switches
- * at once. A change of the system's scheme is never animated (theme.ts).
- */
-function crossfadeTheme(apply: () => void): void {
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-  if (typeof doc.startViewTransition !== 'function' || reducedMotion() || document.visibilityState !== 'visible') {
-    apply();
-    return;
-  }
-  try {
-    doc.startViewTransition(apply);
-  } catch {
-    apply();
-  }
 }
 
 const PAGE_TITLES: Record<SubpageId, string> = {
@@ -315,6 +292,7 @@ function SettingsRoot({ push }: { readonly push: Push }) {
       <h2 className="group-title">Appearance</h2>
       <div className="group group--pad">
         <ThemeControl />
+        <ThemePicker />
       </div>
       <ul className="group">
         <CurrencyRow />

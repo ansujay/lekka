@@ -159,8 +159,9 @@
   justify-content: center;
   overflow: hidden;
   border-radius: var(--r-xl);
-  background: var(--expense-tint);
-  color: var(--expense);
+  background: var(--tile-e);
+  color: var(--tile-e-ink);
+  box-shadow: var(--tile-shadow);
   transition:
     background-color var(--dur-base) var(--ease-in-out),
     color var(--dur-base) var(--ease-in-out);
@@ -183,8 +184,8 @@
 }
 
 .tile--income {
-  background: var(--income-tint);
-  color: var(--income);
+  background: var(--tile-i);
+  color: var(--tile-i-ink);
 }
 
 .tile:focus-visible {
@@ -200,7 +201,7 @@
   font-size: min(var(--fs-footnote), 15px);
   line-height: 18px;
   font-weight: 600;
-  color: var(--label-2);
+  color: var(--tile-sub);
   white-space: nowrap;
 }
 
@@ -222,7 +223,7 @@
   top: 12px;
   right: var(--sp-4);
   display: flex;
-  color: var(--label-3);
+  color: var(--tile-faint);
 }
 
 .tile__stage {
@@ -251,13 +252,13 @@
 }
 
 .tile__num--zero {
-  color: var(--label-3);
+  color: var(--tile-faint);
 }
 
 .tile__sym {
   margin-right: 0.04em;
   font-size: 0.8em;
-  color: var(--label-2);
+  color: var(--tile-sub);
 }
 
 .tile__num--zero .tile__sym {
@@ -286,7 +287,7 @@
   height: 18px;
   font-size: min(var(--fs-footnote), 15px);
   line-height: 18px;
-  color: var(--label-2);
+  color: var(--tile-sub);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -322,50 +323,50 @@
 @keyframes tx-flip-to-income {
   0% {
     transform: perspective(900px) rotateY(0deg);
-    background-color: var(--expense-tint);
-    color: var(--expense);
+    background-color: var(--tile-e);
+    color: var(--tile-e-ink);
     animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
   }
   38% {
     transform: perspective(900px) rotateY(90deg);
-    background-color: var(--expense-tint);
-    color: var(--expense);
+    background-color: var(--tile-e);
+    color: var(--tile-e-ink);
   }
   38.01% {
     transform: perspective(900px) rotateY(-90deg);
-    background-color: var(--income-tint);
-    color: var(--income);
+    background-color: var(--tile-i);
+    color: var(--tile-i-ink);
     animation-timing-function: cubic-bezier(0.2, 1.3, 0.5, 1);
   }
   100% {
     transform: perspective(900px) rotateY(0deg);
-    background-color: var(--income-tint);
-    color: var(--income);
+    background-color: var(--tile-i);
+    color: var(--tile-i-ink);
   }
 }
 
 @keyframes tx-flip-to-expense {
   0% {
     transform: perspective(900px) rotateY(0deg);
-    background-color: var(--income-tint);
-    color: var(--income);
+    background-color: var(--tile-i);
+    color: var(--tile-i-ink);
     animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
   }
   38% {
     transform: perspective(900px) rotateY(-90deg);
-    background-color: var(--income-tint);
-    color: var(--income);
+    background-color: var(--tile-i);
+    color: var(--tile-i-ink);
   }
   38.01% {
     transform: perspective(900px) rotateY(90deg);
-    background-color: var(--expense-tint);
-    color: var(--expense);
+    background-color: var(--tile-e);
+    color: var(--tile-e-ink);
     animation-timing-function: cubic-bezier(0.2, 1.3, 0.5, 1);
   }
   100% {
     transform: perspective(900px) rotateY(0deg);
-    background-color: var(--expense-tint);
-    color: var(--expense);
+    background-color: var(--tile-e);
+    color: var(--tile-e-ink);
   }
 }
 
@@ -456,10 +457,10 @@
   justify-content: center;
   gap: 6px;
   border-radius: var(--r-full);
-  background: var(--surface);
+  background: var(--chip-bg);
   /* The hairline is an inset shadow, not a border, so the chip has no border
      and its hit area (::before) is measured from its outer edge. */
-  box-shadow: inset 0 0 0 0.5px var(--separator), var(--shadow-1);
+  box-shadow: var(--chip-edge);
   -webkit-touch-callout: none;
   position: relative;
   /* T2: release springs back; the press itself is quick. */

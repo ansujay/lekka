@@ -160,10 +160,11 @@ function Content() {
   const firstRun = useAppState((s) => s.firstRun);
   const failed = useAppState((s) => s.status === 'error');
   const theme = useAppState((s) => (s.status === 'loading' ? null : s.settings.theme));
+  const palette = useAppState((s) => s.settings.palette ?? 'lekka');
 
   useEffect(() => {
-    if (theme) applyTheme(theme);
-  }, [theme]);
+    if (theme) applyTheme(theme, palette);
+  }, [theme, palette]);
 
   if (failed) return <StorageError />;
   if (firstRun) {

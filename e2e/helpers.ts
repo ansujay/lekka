@@ -150,6 +150,19 @@ export function syntheticBackup(entries: number, opts: { idPrefix?: string; expo
   );
 }
 
+/**
+ * The Submit Expense When Tagged switch, scrolled clear of the floating tab bar.
+ * It waits for the screen to arrive: a click on a moving element makes
+ * Playwright scroll again by itself, which can put the switch behind the bar.
+ */
+export async function submitSwitch(page: Page): Promise<Locator> {
+  const toggle = page.getByRole('switch', { name: 'Submit Expense When Tagged' });
+  await expect(toggle).toBeVisible();
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  await toggle.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  return toggle;
+}
+
 /** Pushes Settings › Manage Data (from the Settings root). Returns the page. */
 export async function openData(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: /^Manage Data/ }).click();

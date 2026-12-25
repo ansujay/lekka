@@ -190,3 +190,16 @@ They are settled: do not change them without asking the owner.
     its row in Settings shows the last backup's day. When a backup is due,
     the card at the top of Settings still has its own Back Up Now, and an
     empty device still offers Restore first, on the Welcome screen.
+29. **Colour themes** (2026-12-25, version 1.1). BRIEF §7.6 has System, Light
+    and Dark only. The owner added seven colour themes, each with light and
+    dark: Lekka (the default), Nudget, Filter Coffee, Mysore Silk, Monsoon,
+    KGF and Ink. Nudget uses the original app's tile, page and text colours,
+    including white text on its dark-mode tiles, below our 4.5:1 rule. KGF
+    follows the films' grade: amber-sepia, desaturated, crushed blacks, warm
+    highlights, high contrast. The choice is a setting (`palette`), so
+    backups carry it. The schema version stays 1: a missing or unknown theme
+    means Lekka and never stops a restore.
+30. **App icon: gold coin, symmetric L** (2026-12-25, version 1.1). The coin
+    was white and read as a dot; it is now gold. The L's arms are equal, so
+    the coin sits on its diagonal with the same gap on both sides. Installed
+    apps keep the icon they were added with.

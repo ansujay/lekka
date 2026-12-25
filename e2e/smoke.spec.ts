@@ -83,6 +83,71 @@ test('both themes render, and the chosen theme persists', async ({ page }) => {
   expect(await bg()).toBe('rgb(10, 10, 12)');
 });
 
+test('a colour theme applies everywhere, in light and dark, and persists', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.goto('/lekka/');
+  await startFresh(page);
+  const html = page.locator('html');
+  const bg = (): Promise<string> => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const chrome = (scheme: string): Promise<string | null> =>
+    page.locator(`meta[name="theme-color"][media*="${scheme}"]`).getAttribute('content');
+  const swatch = (name: string) => page.getByRole('radio', { name }).locator('.swatch__tile').first();
+
+  await nav(page).getByRole('button', { name: 'Settings' }).click();
+  const themes = page.getByRole('radiogroup', { name: 'Theme' });
+  await expect(themes.getByRole('radio')).toHaveText([
+    /Lekka/, /Nudget/, /Filter Coffee/, /Mysore Silk/, /Monsoon/, /KGF/, /Ink/,
+  ]);
+  await expect(themes.getByRole('radio', { name: 'Lekka' })).toHaveAttribute('aria-checked', 'true');
+
+  await themes.getByRole('radio', { name: 'Nudget' }).click();
+  await expect(html).toHaveAttribute('data-palette', 'nudget');
+  expect(await bg()).toBe('rgb(255, 255, 255)');
+  expect([await chrome('light'), await chrome('dark')]).toEqual(['#ffffff', '#000000']);
+  // The previews keep their own colours whatever the current theme.
+  await expect(swatch('Lekka')).toHaveCSS('background-color', 'rgb(229, 229, 249)');
+  await expect(swatch('Nudget')).toHaveCSS('background-color', 'rgb(0, 242, 182)');
+  await expect(swatch('KGF')).toHaveCSS('background-color', 'rgb(23, 17, 11)');
+
+  // It follows the system's scheme, and the manual one.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await bg()).toBe('rgb(0, 0, 0)');
+  await expect(swatch('Lekka')).toHaveCSS('background-color', 'rgb(57, 57, 80)');
+  await page.getByRole('radio', { name: 'Light' }).click();
+  expect(await bg()).toBe('rgb(255, 255, 255)');
+  await expect(swatch('Lekka')).toHaveCSS('background-color', 'rgb(229, 229, 249)');
+
+  // Arrow keys move and select.
+  await themes.getByRole('radio', { name: 'Nudget' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(themes.getByRole('radio', { name: 'Filter Coffee' })).toBeFocused();
+  await expect(html).toHaveAttribute('data-palette', 'coffee');
+  await themes.getByRole('radio', { name: 'Nudget' }).click();
+
+  // A theme chosen at the row's end is fully in view, clear of the edge.
+  const ink = themes.getByRole('radio', { name: 'Ink' });
+  await ink.click();
+  await expect
+    .poll(() => ink.evaluate((el) => (el.parentElement?.getBoundingClientRect().right ?? 0) - el.getBoundingClientRect().right))
+    .toBeGreaterThan(8);
+  await themes.getByRole('radio', { name: 'Nudget' }).click();
+
+  // Stored in settings: a reload keeps it, and the tile has the theme's own colours.
+  await page.reload();
+  await expect(html).toHaveAttribute('data-palette', 'nudget');
+  const tile = page.getByTestId('amount-tile');
+  await expect(tile).toHaveCSS('background-color', 'rgb(0, 242, 182)');
+  await tile.click();
+  await expect(tile).toHaveCSS('background-color', 'rgb(0, 204, 255)');
+
+  await nav(page).getByRole('button', { name: 'Settings' }).click();
+  await themes.getByRole('radio', { name: 'Lekka' }).click();
+  await expect(html).not.toHaveAttribute('data-palette');
+  expect(await bg()).toBe('rgb(242, 242, 246)');
+  expect(errors).toEqual([]);
+});
+
 test('works offline after the first load', async ({ page, context }) => {
   const errors = collectErrors(page);
   await page.goto('/lekka/');

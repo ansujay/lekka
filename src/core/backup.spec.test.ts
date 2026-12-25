@@ -273,6 +273,16 @@ describe('serializeBackup', () => {
     );
   })();
 
+  it('carries the colour theme; a backup without one, or with one from a later version, still restores', () => {
+    const v = parsedOk(serializeBackup(ds, { ...settings, palette: 'kgf' }, 1));
+    expect(v.settings.palette).toBe('kgf');
+    expect(serializeBackup(ds, settings, 1)).not.toContain('palette');
+    expect('palette' in parsedOk(serializeBackup(ds, settings, 1)).settings).toBe(false);
+    for (const later of ['neon', 7, null]) {
+      expect('palette' in parsedOk(textWith([['settings', 'palette'], later])).settings).toBe(false);
+    }
+  });
+
   it('round-trips through parseBackup, including soft-deleted records', () => {
     const text = serializeBackup(ds, settings, 1798020000000);
     const v = parsedOk(text);

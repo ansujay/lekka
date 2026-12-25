@@ -1,3 +1,5 @@
+<img src="public/icons/icon.svg" alt="" width="80" height="80">
+
 # Lekka
 
 A personal expense and income tracker, built as an installable web app.
@@ -5,13 +7,13 @@ All data stays in the browser on each device; the hosted site is static files.
 
 ## Status
 
-Version 1.0.7. Every phase of the brief is built.
+Version 1.1.0. Every phase of the brief is built.
 
 - Transactions: keypad entry, tags, note, repeating items, budget header.
 - History: virtualised list, filters, grouping, edit and delete.
 - Insights: period summaries, tag breakdown, charts.
 - Data: backup and restore, CSV export, internal snapshots, import from Nudget.
-- Settings: theme, currency symbol, tag editor, About page, device diagnostics.
+- Settings: light and dark, seven colour themes, currency symbol, tag editor, About page, device diagnostics.
 - Offline-first PWA: installable, works without a connection.
 
 [BRIEF.md](BRIEF.md) is the full specification. Design and decisions are in
@@ -52,6 +54,7 @@ npm run test:e2e     # Playwright against the built site (vite preview)
   and also opens standalone at `/lekka/diag.html`, for when the app itself
   cannot start. Both render `src/diag/checks.ts`.
 - `node scripts/make-icons.mjs` regenerates the app icons in `public/icons/`.
+- `node scripts/make-themes.mjs` regenerates the colour themes in `src/ui/themes.css`.
 - The site is served from `/lekka/` and shares its origin with other GitHub
   Pages projects of the same account. **Never rename the repository.** Caches
   are prefixed `lekka-` and the database is named `lekka-db`.
