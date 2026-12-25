@@ -1,0 +1,24 @@
+/* "Update Ready" row (Settings > About): text left, a Plain button right. */
+.update-row {
+  gap: var(--sp-3);
+}
+
+.update-row__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--sp-2) 0;
+}
+
+.update-row__note {
+  color: var(--label-2);
+  font-size: var(--fs-footnote);
+}
+
+/* The tap area reaches the row's edge; the label stays on the inset. */
+.update-row__button {
+  flex: none;
+  align-self: center;
+  margin-right: calc(var(--sp-4) * -1);
+  padding: 0 var(--sp-4);
+}

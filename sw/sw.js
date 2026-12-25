@@ -9,7 +9,8 @@ const CACHE = SHELL_PREFIX + VERSION;
 const SCOPE_PATH = '/lekka/';
 
 self.addEventListener('install', (event) => {
-  // No skipWaiting: a new version activates on the next launch.
+  // No skipWaiting here: a new version activates on the next launch, or when
+  // the user taps Update (the message below).
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
@@ -43,6 +44,24 @@ async function verifyPages(cache) {
     }
   }
 }
+
+/* Settings > About > Update. Activating drops the old version's files, so it is
+   refused while another Lekka window still runs on them. */
+self.addEventListener('message', (event) => {
+  if (!event.data || event.data.type !== 'activate') return;
+  const reply = event.ports[0];
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const ours = windows.filter((c) => new URL(c.url).pathname.startsWith(SCOPE_PATH));
+      if (ours.length > 1) {
+        if (reply) reply.postMessage('other-windows');
+        return;
+      }
+      await self.skipWaiting();
+    })(),
+  );
+});
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
