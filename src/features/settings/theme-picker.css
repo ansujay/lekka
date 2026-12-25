@@ -1,0 +1,67 @@
+/* The row runs to the card's edges, so a cut-off theme shows there is more. */
+.themes {
+  display: flex;
+  gap: var(--sp-2);
+  margin: var(--sp-2) calc(var(--sp-3) * -1) 0;
+  padding: var(--sp-1) var(--sp-3) 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.themes::-webkit-scrollbar {
+  display: none;
+}
+
+.theme {
+  flex: none;
+  width: 80px;
+  font-size: min(var(--fs-footnote), 15px);
+  line-height: 1.25;
+  color: var(--label-1);
+}
+
+.theme[aria-checked='true'] {
+  font-weight: 600;
+}
+
+.theme:focus-visible {
+  outline-offset: -1px;
+  border-radius: var(--r-md);
+}
+
+.swatch {
+  display: flex;
+  gap: 4px;
+  height: 48px;
+  margin: 3px 3px 6px;
+  padding: 7px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  box-shadow: 0 0 0 0.5px rgb(128 128 128 / 0.5);
+}
+
+/* --theme-ring is set outside the swatch, so it is the current theme's accent. */
+.theme {
+  --theme-ring: var(--accent);
+}
+
+.theme[aria-checked='true'] .swatch {
+  box-shadow: 0 0 0 2.5px var(--theme-ring);
+}
+
+.swatch__tile {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--tile-e);
+  color: var(--tile-e-ink);
+  font: 700 17px/1 var(--font-rounded);
+}
+
+.swatch__tile--income {
+  background: var(--tile-i);
+  color: var(--tile-i-ink);
+}

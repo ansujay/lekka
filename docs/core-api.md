@@ -155,6 +155,7 @@ export type HistoryView = 'all' | 'nonRecurring' | 'recurring';
 export interface Settings {
   readonly currencySymbol: string;            // default '₹'
   readonly theme: 'system' | 'light' | 'dark';// default 'system'
+  readonly palette?: Palette;                 // colour theme; absent: 'lekka'
   readonly submitOnTag: boolean;              // default true
   readonly historyGrouping: HistoryGrouping;  // default 'date'
   readonly historyView: HistoryView;          // default 'all'

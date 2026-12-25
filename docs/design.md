@@ -76,9 +76,9 @@ Non-colour cue for each semantic:
 | Projection | Lighter bar tip **plus** a 1px dashed top edge on the tip |
 | Repeating | Repeat glyph (a loop with two arrowheads) after the tag name, with visually hidden text "repeating" |
 
-Theme: `:root` holds light values. Dark values apply under
+Appearance: `:root` holds light values. Dark values apply under
 `prefers-color-scheme: dark` unless `<html data-theme="light">`, and always
-under `<html data-theme="dark">`. Settings → Theme writes `data-theme`
+under `<html data-theme="dark">`. Settings → Appearance writes `data-theme`
 (removed for System). Also set `<meta name="theme-color">` per scheme to
 `--bg`, and `apple-mobile-web-app-status-bar-style` to `default`: the
 installed app's status bar takes the page background and its text follows
@@ -122,6 +122,25 @@ Notes:
   makes glass opaque.
 - `prefers-contrast: more` also swaps separators to `--separator-strong` and
   `--label-3` to `--label-2`.
+
+### 2.2 Colour themes
+
+`<html data-palette>` picks a theme (decisions #29): Lekka (no attribute; the
+values above), Nudget, Filter Coffee, Mysore Silk, Monsoon, KGF, Ink. Each has
+light and dark colours, chosen as above. A theme changes colours only, never
+layout, shape or type.
+
+- `scripts/make-themes.mjs` holds the colours and writes `src/ui/themes.css`.
+  `themes.test.ts` checks that the file is current and every pair in 2.1.
+- Components use the tokens, so they need nothing per theme. The amount tile
+  has its own (`--tile-e`, `--tile-i` and their `-ink`; `--tile-sub`,
+  `--tile-faint`), because Nudget and light KGF have solid tiles; the chips
+  have `--chip-bg` and `--chip-edge`, because Nudget outlines them.
+- The one exception to 4.5:1 is Nudget's white on its dark-mode tiles
+  (2.0:1 and 2.5:1), kept as the original app at the owner's request.
+- Settings → Appearance shows the themes in a row under System / Light /
+  Dark. A preview is the theme's page with its expense and income tiles.
+- The launch image and app icon stay Lekka's: iOS fixes them at install.
 
 ## 3. Type
 

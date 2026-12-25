@@ -28,6 +28,10 @@ export const FREQUENCIES: readonly Frequency[] = Object.freeze([
   'yearly',
 ] as const);
 
+/** The colour themes, in the order Settings shows them. */
+export const PALETTES = Object.freeze(['lekka', 'nudget', 'coffee', 'silk', 'monsoon', 'kgf', 'ink'] as const);
+export type Palette = (typeof PALETTES)[number];
+
 export type Result<T, E> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly errors: readonly E[] };
@@ -76,6 +80,8 @@ export type HistoryView = 'all' | 'nonRecurring' | 'recurring';
 export interface Settings {
   readonly currencySymbol: string;
   readonly theme: 'system' | 'light' | 'dark';
+  /** The colour theme. Absent (data from before 1.1): Lekka. */
+  readonly palette?: Palette;
   readonly submitOnTag: boolean;
   readonly historyGrouping: HistoryGrouping;
   readonly historyView: HistoryView;

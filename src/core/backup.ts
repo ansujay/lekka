@@ -3,7 +3,7 @@ import { isLocalDate } from './dates';
 import { canonicalJson } from './merge';
 import { normalizeTagName } from './tags';
 import type { Dataset, Entry, EpochMs, LocalDate, Result, Series, Settings, Tag } from './types';
-import { FREQUENCIES } from './types';
+import { FREQUENCIES, PALETTES } from './types';
 
 export const BACKUP_SCHEMA_VERSION = 1;
 
@@ -45,6 +45,7 @@ function settingsJson(s: Settings): string {
   return JSON.stringify({
     currencySymbol: s.currencySymbol,
     theme: s.theme,
+    palette: s.palette, // left out when absent
     submitOnTag: s.submitOnTag,
     historyGrouping: s.historyGrouping,
     historyView: s.historyView,
@@ -316,6 +317,9 @@ export function parseBackup(text: string): Result<BackupFileV1, BackupError> {
     settings = {};
     put(settings, 'currencySymbol', r.plainString('currencySymbol'));
     put(settings, 'theme', r.oneOf('theme', THEMES));
+    // Only a look: a theme this version does not know must not stop a restore.
+    const palette = rawSettings['palette'];
+    put(settings, 'palette', PALETTES.find((p) => p === palette));
     put(settings, 'submitOnTag', r.bool('submitOnTag'));
     put(settings, 'historyGrouping', r.oneOf('historyGrouping', GROUPINGS));
     put(settings, 'historyView', r.oneOf('historyView', VIEWS));

@@ -10,6 +10,7 @@ import {
   sharedFiles,
   startFresh,
   stubShare,
+  submitSwitch,
   syntheticBackup,
   watchCsp,
 } from './helpers.ts';
@@ -118,7 +119,7 @@ test.describe('storage and safety', () => {
     await page.goto('/lekka/');
     await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Lekka' })).toBeVisible();
     const backup = JSON.parse(syntheticBackup(5)) as { settings: Record<string, unknown> };
-    backup.settings = { ...backup.settings, currencySymbol: '$', theme: 'dark', submitOnTag: false };
+    backup.settings = { ...backup.settings, currencySymbol: '$', theme: 'dark', palette: 'kgf', submitOnTag: false };
     await page.getByTestId('restore-file').setInputFiles({
       name: 'lekka-backup-2026-12-01.json',
       mimeType: 'application/json',
@@ -131,6 +132,7 @@ test.describe('storage and safety', () => {
     await expect(page.getByTestId('amount-tile')).toBeVisible();
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 5, series: 2 });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('html')).toHaveAttribute('data-palette', 'kgf');
     await page.reload();
     await openSettings(page);
     await expect(page.getByLabel('Currency Symbol')).toHaveValue('$');
@@ -142,7 +144,7 @@ test.describe('storage and safety', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    const toggle = page.getByRole('switch', { name: 'Submit Expense When Tagged' });
+    const toggle = await submitSwitch(page);
     await expect(toggle).toBeChecked();
     // Every write now fails, as it would with no space left.
     await page.evaluate(() => {
@@ -266,7 +268,7 @@ test.describe('storage and safety', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    const toggle = page.getByRole('switch', { name: 'Submit Expense When Tagged' });
+    const toggle = await submitSwitch(page);
     await expect(toggle).toBeChecked();
     await toggle.click();
     await expect(toggle).not.toBeChecked();

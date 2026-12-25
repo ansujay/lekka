@@ -546,12 +546,12 @@ risk, and a priority:
 ### 3.6 App-wide
 
 **A1. Theme switch cross-fade** (P2)
-- Where: Settings → Theme.
+- Where: Settings → Appearance (System / Light / Dark, and the colour themes).
 - What moves: the whole page crossfades from the old theme to the new over
   240ms `--ease-in-out`.
 - RM: none, an instant switch. A full-screen crossfade is a large change
   even without movement.
-- Technique: `document.startViewTransition(() => applyTheme(t))` where
+- Technique: `document.startViewTransition(() => applyTheme(…))` where
   supported, which is Safari 18+. Use the default root crossfade, retimed in
   `::view-transition-old/new(root)`. Without the API, the switch is
   instant. Glass in the snapshot is flattened for 240ms, which is fine.

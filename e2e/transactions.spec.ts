@@ -5,7 +5,7 @@ import { buildIndex } from '../src/core/index-data.ts';
 import { formatMoney, roundRupees } from '../src/core/money.ts';
 import { periodContaining } from '../src/core/periods.ts';
 import type { Entry, LocalDate, Series, Tag } from '../src/core/types.ts';
-import { collectErrors, nav, restoreFile, startFresh, syntheticBackup } from './helpers.ts';
+import { collectErrors, nav, restoreFile, startFresh, submitSwitch, syntheticBackup } from './helpers.ts';
 
 interface Db {
   tags: Tag[];
@@ -230,7 +230,7 @@ test.describe('Transactions entry', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await nav(page).getByRole('button', { name: 'Settings' }).click();
-    await page.getByRole('switch', { name: /Submit Expense When Tagged/ }).click();
+    await (await submitSwitch(page)).click();
     await nav(page).getByRole('button', { name: 'Transactions' }).click();
     await typeKeys(page, '99');
     await chip(page, 'Health').click();
