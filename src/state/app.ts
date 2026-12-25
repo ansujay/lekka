@@ -186,6 +186,14 @@ export function createApp(deps: AppDeps) {
     void p.finally(() => background.delete(p));
   }
 
+  /** Writes of records and settings that have not finished, for savesDone(). */
+  const writes = new Set<Promise<unknown>>();
+  function trackWrite(p: Promise<unknown>): void {
+    writes.add(p);
+    const done = (): void => void writes.delete(p);
+    p.then(done, done);
+  }
+
   // ---------- optimistic changes ----------
   //
   // Memory is updated before the write commits. Whenever memory is rebuilt from
@@ -379,6 +387,7 @@ export function createApp(deps: AppDeps) {
       revision: state.revision + 1,
     });
     const p = dbPromise.then((db) => putRecords(db, changes, 'strict'));
+    trackWrite(p);
     p.then(
       () => {
         inflight.delete(changes);
@@ -513,6 +522,7 @@ export function createApp(deps: AppDeps) {
     const settings: Settings = { ...state.settings, ...patch };
     set({ settings });
     const p = dbPromise.then((db) => putSettings(db, settings));
+    trackWrite(p);
     // On failure the reload puts the stored settings back (for example, a
     // backup time that was never recorded must not look recorded).
     p.then(broadcast, saveFailed);
@@ -749,6 +759,11 @@ export function createApp(deps: AppDeps) {
     whenReady: (): Promise<void> => readyPromise,
     db: (): Promise<IDBDatabase> => dbPromise,
     /** Resolves when scheduled background work that has started has finished (tests). */
+    /** Resolves once every change made so far is stored (or has failed), so a reload loses nothing. */
+    savesDone: async (): Promise<void> => {
+      while (writes.size) await Promise.allSettled([...writes]);
+      await bulkChain.catch(() => undefined);
+    },
     whenIdle: async (): Promise<void> => {
       while (background.size) await Promise.allSettled([...background]);
     },

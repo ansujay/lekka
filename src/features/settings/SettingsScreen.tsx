@@ -3,7 +3,6 @@ import '../../ui/controls.css';
 import type { Settings } from '../../core/types';
 import { useApp, useAppState, useNow } from '../../state/react';
 import { daysAgo, lastBackupText, selectBackupStatus } from '../../state/selectors';
-import { useUpdateReady } from '../../state/updateReady';
 import { nextSegment } from '../../ui/PeriodSelector';
 import { persistenceStatus, type PersistStatus } from '../../storage/persist';
 import { ChunkBoundary } from '../../ui/ChunkBoundary';
@@ -18,6 +17,7 @@ import { DataPage } from './DataPage';
 import { SettingsStack, type PageDef, type Push } from './SettingsStack';
 import { SnapshotsPage } from './SnapshotsPage';
 import { crossfadeTheme, ThemePicker } from './ThemePicker';
+import { UpdateRow } from './UpdateRow';
 
 // Lazy: the pages' content is only needed when one is pushed, and stays out of the initial chunk.
 const TagsBody = lazyChunk(() => import('../tags/TagsBody').then((m) => ({ default: m.TagsBody })));
@@ -234,7 +234,6 @@ function SettingsRoot({ push }: { readonly push: Push }) {
   const backup = useAppState((s) => selectBackupStatus(s, now));
   const persist = usePersistStatus();
   const latest = useSnapshots()?.[0];
-  const updateReady = useUpdateReady();
   const switchRef = useRef<HTMLInputElement>(null);
   // The native `switch` attribute gives the iOS haptic for free; set it directly in case React drops it.
   useEffect(() => {
@@ -333,11 +332,7 @@ function SettingsRoot({ push }: { readonly push: Push }) {
           <span>Version</span>
           <span className="group__value">{__APP_VERSION__}</span>
         </li>
-        {updateReady && (
-          <li className="group__row" data-testid="update-ready">
-            <span role="status">Update ready — close and reopen Lekka</span>
-          </li>
-        )}
+        <UpdateRow />
         <li className="group__row">
           <span>Build Date</span>
           <span className="group__value">{formatCalendarDate(__BUILD_DATE__)}</span>

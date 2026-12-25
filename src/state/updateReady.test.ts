@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { watchForUpdate } from './updateReady';
+import { activateWaiting, watchForUpdate } from './updateReady';
 
 class Fake extends EventTarget {
   waiting: unknown = null;
@@ -68,5 +68,34 @@ describe('watchForUpdate', () => {
     w.state = 'installed';
     w.dispatchEvent(new Event('statechange'));
     expect(n).toBe(1);
+  });
+});
+
+describe('activateWaiting', () => {
+  const container = () => Object.assign(new EventTarget(), { controller: {} });
+
+  it('resolves once the new worker controls the page', async () => {
+    const c = container();
+    const sent: unknown[] = [];
+    const waiting = {
+      postMessage: (m: unknown) => {
+        sent.push(m);
+        c.dispatchEvent(new Event('controllerchange'));
+      },
+    };
+    expect(await activateWaiting(waiting, c)).toBe('updated');
+    expect(sent).toEqual([{ type: 'activate' }]);
+  });
+
+  it('reports a refusal because of other windows', async () => {
+    const waiting = {
+      postMessage: (_m: unknown, t?: unknown) => (t as MessagePort[])[0]?.postMessage('other-windows'),
+    };
+    expect(await activateWaiting(waiting, container())).toBe('other-windows');
+  });
+
+  it('gives up when nothing happens, or nothing is waiting', async () => {
+    expect(await activateWaiting({ postMessage: () => undefined }, container(), 20)).toBe('failed');
+    expect(await activateWaiting(null, container())).toBe('failed');
   });
 });

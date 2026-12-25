@@ -203,3 +203,10 @@ They are settled: do not change them without asking the owner.
     was white and read as a dot; it is now gold. The L's arms are equal, so
     the coin sits on its diagonal with the same gap on both sides. Installed
     apps keep the icon they were added with.
+31. **Update button** (2026-12-25, version 1.1.1). Settings › About offers
+    Update when a new version is waiting, instead of asking to close and
+    reopen. Nothing switches without the tap or a relaunch. Pending saves
+    finish before the reload; an amount typed but not saved is named in the
+    row first. The switch is refused while another Lekka window is open
+    (its files would be removed), and after 5 seconds without an answer the
+    row asks to close and reopen.
