@@ -15,7 +15,7 @@ function sizeClass(text: string): string {
 
 interface ResetAnim {
   readonly n: number;
-  /** 'save': up and out with "✓ Saved" (T4); 'clear': a long-press clear, down and out (T8). */
+  /** 'save': shrinks away with "✓ Saved" (T4); 'clear': a long-press clear, down and out (T8). */
   readonly kind: 'save' | 'clear';
   /** The digits that were saved (the numeral that leaves). */
   readonly old: string;
@@ -25,7 +25,7 @@ interface ResetAnim {
 
 /**
  * The amount tile: the whole tile is a button that flips expense and income.
- * After a durable save the old numeral leaves upwards and ₹0 (or digits typed
+ * After a save the tile gulps, the old numeral shrinks away and ₹0 (or digits typed
  * during the commit) rises in (docs/design.md §8.5).
  */
 export const AmountTile = memo(function AmountTile({
@@ -94,10 +94,14 @@ export const AmountTile = memo(function AmountTile({
   const numRef = useRef<HTMLSpanElement>(null);
   const shownDigits = useRef(digits);
   const swell = useRef<Animation | undefined>(undefined);
+  const gulp = useRef<Animation | undefined>(undefined);
   useLayoutEffect(() => {
     const typed = digits.length > shownDigits.current.length;
     shownDigits.current = digits;
-    if (!typed || reducedMotion()) return;
+    if (!typed) return;
+    // Typing ends the save's gulp at once, so the new digit is read on a still tile.
+    gulp.current?.cancel();
+    if (reducedMotion()) return;
     swell.current?.cancel();
     // The longest amounts nearly fill the tile, so they swell less.
     const by = groupRupees(amountOf(digits)).length >= 10 ? 1.03 : 1.09;
@@ -106,6 +110,26 @@ export const AmountTile = memo(function AmountTile({
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
     });
   }, [digits]);
+
+  // T4 (owner, 2026-12-25): a save makes the tile dip and spring back, as if
+  // it swallowed the amount. Not when the next amount is already being typed.
+  const tileRef = useRef<HTMLButtonElement>(null);
+  const shownSaved = useRef(saved);
+  useLayoutEffect(() => {
+    if (shownSaved.current === saved) return;
+    shownSaved.current = saved;
+    if (shownDigits.current !== '' || reducedMotion()) return;
+    gulp.current?.cancel();
+    gulp.current = tileRef.current?.animate(
+      [
+        { transform: 'scale(1)' },
+        { transform: 'scale(0.94)', offset: 0.22 },
+        { transform: 'scale(1.02)', offset: 0.6 },
+        { transform: 'scale(1)' },
+      ],
+      { duration: 520, easing: 'ease-out' },
+    );
+  }, [saved]);
 
   const amount = amountOf(digits);
   const text = groupRupees(amount);
@@ -116,6 +140,7 @@ export const AmountTile = memo(function AmountTile({
 
   return (
     <button
+      ref={tileRef}
       type="button"
       // A mode change turns the tile over like a card (owner, 2026-12-24): to
       // income one way, back to expense the other. Never on first paint or on

@@ -493,3 +493,51 @@ test('the longest amounts, which nearly fill the tile, swell less', async ({ pag
   // 88,88,888 (7 digits) is 9 characters; 8 and 9 digits are longer.
   expect(swells).toEqual([...Array<string>(7).fill('scale(1.09)'), 'scale(1.03)', 'scale(1.03)']);
 });
+
+for (const reduced of [false, true]) {
+  test(`saving ${reduced ? 'with Reduce Motion: nothing grows or dips' : 'gulps: the tag grows under the finger, the tile dips, and typing ends it'}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    await page.goto('/lekka/');
+    await startFresh(page);
+    // Hold the gulp part-way, so its effect can be read whatever the machine's speed.
+    await page.evaluate(() => {
+      const gulps: Animation[] = [];
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
+        const a = animate.apply(this, args);
+        if (this.getAttribute('data-testid') === 'amount-tile') {
+          a.pause();
+          a.currentTime = 114;
+          gulps.push(a);
+        }
+        return a;
+      };
+      (window as unknown as { __gulps: Animation[] }).__gulps = gulps;
+    });
+    const tile = page.getByTestId('amount-tile');
+    const scale = (): Promise<number> => tile.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+    await page.getByTestId('key-4').click();
+    const food = page.locator('.chip').first();
+    const box = (await food.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(food).toHaveCSS('transform', reduced ? 'none' : 'matrix(1.09, 0, 0, 1.09, 0, 0)');
+    if (!reduced) {
+      // The strip clips what leaves it: the grown chip still fits.
+      const fits = await food.evaluate((el) => {
+        const c = el.getBoundingClientRect();
+        const strip = el.closest('.chips')!.getBoundingClientRect();
+        return c.top >= strip.top && c.left >= strip.left;
+      });
+      expect(fits).toBe(true);
+    }
+    await page.mouse.up();
+    await expect(tile).toContainText('Saved');
+    await expect(food).not.toHaveAttribute('data-pressed');
+    expect(await page.evaluate(() => (window as unknown as { __gulps: Animation[] }).__gulps.length)).toBe(reduced ? 0 : 1);
+    if (!reduced) expect(await scale()).toBeLessThan(0.98);
+    await page.getByTestId('key-7').click();
+    await expect(page.getByTestId('amount')).toHaveText('₹7');
+    expect(await scale()).toBe(1);
+  });
+}
