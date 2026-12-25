@@ -539,10 +539,11 @@ whole tile is a button: `aria-label="Expense, ₹280. Switch to income"`.
   the turn passes edge-on, then slides in 6px. Never on first paint or on
   coming back to the tab. Reduced motion: the colours crossfade over
   `--dur-base` `--ease-in-out`, no turn. No size change.
-- **Save reset**: the moment the save is accepted, the old numeral slides up
-  10px and fades (`--dur-fast`, `--ease-in`) while "₹0" rises from 8px below
-  (`--dur-base`, `--ease-spring`, starting 70ms late so the two numerals
-  barely cross), and the tile label reads "✓ Saved" for
+- **Save reset** (the "gulp", owner, 2026-12-25; decisions #26): the moment
+  the save is accepted, the tile dips to 0.94× and springs back over 520ms,
+  the old numeral shrinks to 0.7× and fades (`--dur-fast`, `--ease-in`),
+  "₹0" rises from 8px below (`--spring-pop`, starting 150ms late so the two
+  numerals barely cross), and the tile label reads "✓ Saved" for
   900ms before returning. A key press during the animation cancels it and
   shows the new digit at once. Reduced motion: a `--dur-fade` crossfade. An
   `aria-live="polite"` region announces "Saved ₹280, Food". No toast.
@@ -625,7 +626,8 @@ nothing moves after first paint.
   hit area is 44px tall (section 8.5, Chip rows).
 - Emoji 1.1em; name `--fs-subhead` 500 `--label-1`, capped
   `min(0.88rem, 17px)` so rows keep their height. No emoji: name only.
-- Pressed: `scale(.95)` over `--dur-press`.
+- Pressed: grows to 1.09× over `--dur-press` and springs back, like the keys
+  (motion.md T2). Reduced motion: a `--fill` tint instead.
 - **Selected** (only with submitOnTag off): `--accent-tint` fill, 1.5px
   `--accent` border, name `--accent` 600, and a 14px check glyph in place of
   the emoji (shape cue). `aria-pressed="true"`. Pops with `--ease-spring`

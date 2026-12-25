@@ -146,13 +146,14 @@ risk, and a priority:
 **T2. Chip press** (P1)
 - Where: tag chips and Edit Tags.
 - Trigger: a press.
-- What moves: `scale(.95)` with a faint `--fill` overlay drawn by a
-  `::after` element using opacity. Release uses `--spring-snappy`.
-- RM: the overlay only.
+- What moves (owner, 2026-12-25): the chip grows to `scale(1.09)`, like the
+  keypad digits, and springs back with `--spring-pop`. A quick tap is held
+  for 110ms so it shows; a scroll lets go at once.
+- RM: a `--fill` overlay only.
 - Technique: CSS, as in T1.
 - Cost: compositor only.
-- Risk: `scale` on a chip inside a horizontal scroller is fine. Do not
-  animate the chip's `width`.
+- Risk: the strip clips at 4px above and below a chip; 1.09 needs under 2px.
+  Do not animate the chip's `width`.
 
 **T3. Chip select** (P1)
 - Where: chips, with `submitOnTag` off.
@@ -168,16 +169,18 @@ risk, and a priority:
 - Trigger: the save is accepted (the in-memory store is updated). It does
   not wait for IndexedDB, as now.
 - What moves:
-  - The old numeral moves up 10px and fades over `--dur-fast` `--ease-in`.
-  - "₹0" rises from 8px below with `--spring-pop` after a 60ms delay.
+  - The tile "gulps" (owner, 2026-12-25): `scale` 1 → 0.94 → 1.02 → 1 over
+    520ms. Skipped if the next amount is already being typed.
+  - The old numeral shrinks to 0.7 and fades over `--dur-fast` `--ease-in`.
+  - "₹0" rises from 8px below with `--spring-pop` after a 150ms delay.
   - The tile label swaps to "✓ Saved", slides 6px, and holds for 900ms.
   - The saving chip's fill flashes to `--accent-tint` and back over
     `--dur-base`.
   - The header figure rolls (moment T5).
 - RM: the numeral crossfades over `--dur-fade` and the label swaps with a
-  fade.
-- Technique: the existing CSS classes, retimed. A key press during the reset
-  removes the classes and shows the new digit in that same frame. This
+  fade; the tile stays still.
+- Technique: the existing CSS classes, and one WAAPI transform for the gulp.
+  A key press during the reset cancels it, removes the classes and shows the new digit in that same frame. This
   already happens; keep it.
 - Cost: compositor only.
 - Risk: the delayed "₹0" must use `animation-fill-mode: backwards`, so it is

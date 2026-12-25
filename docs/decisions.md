@@ -174,3 +174,8 @@ They are settled: do not change them without asking the owner.
     they chose both: the digit on the key grows under the finger, and the
     amount swells slightly with each digit. The grey fill behind a pressed
     key is gone. The digit still registers and shows on touch-down.
+26. **Saving has a "gulp"** (2026-12-25). After trying five versions on the
+    phone, the owner chose the quiet one: on a save the amount tile dips and
+    springs back while the amount shrinks away, and the tag that is tapped
+    grows slightly under the finger, as the keypad digits do. Nothing flies
+    across the screen. Typing the next amount ends it at once.
