@@ -99,7 +99,9 @@ export const AmountTile = memo(function AmountTile({
     shownDigits.current = digits;
     if (!typed || reducedMotion()) return;
     swell.current?.cancel();
-    swell.current = numRef.current?.animate([{ transform: 'scale(1.09)' }, { transform: 'scale(1)' }], {
+    // The longest amounts nearly fill the tile, so they swell less.
+    const by = groupRupees(amountOf(digits)).length >= 10 ? 1.03 : 1.09;
+    swell.current = numRef.current?.animate([{ transform: `scale(${by})` }, { transform: 'scale(1)' }], {
       duration: 260,
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
     });

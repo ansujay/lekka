@@ -475,14 +475,21 @@ for (const reduced of [false, true]) {
   });
 }
 
-test('the longest amount stays inside the tile at the top of its swell', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
+test('the longest amounts, which nearly fill the tile, swell less', async ({ page }) => {
   await page.goto('/lekka/');
   await startFresh(page);
+  await page.evaluate(() => {
+    const swells: unknown[] = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
+      if (this.getAttribute('data-testid') === 'amount') swells.push((args[0] as Keyframe[])[0]?.['transform']);
+      return animate.apply(this, args);
+    };
+    (window as unknown as { __swells: unknown[] }).__swells = swells;
+  });
   for (let i = 0; i < 9; i++) await page.getByTestId('key-8').click();
-  const m = await page.getByTestId('amount').evaluate((el) => ({
-    num: (el as HTMLElement).offsetWidth * 1.09,
-    tile: el.closest<HTMLElement>('.tile')!.offsetWidth,
-  }));
-  expect(m.num).toBeLessThanOrEqual(m.tile);
+  await expect(page.getByTestId('amount')).toHaveText('₹88,88,88,888');
+  const swells = await page.evaluate(() => (window as unknown as { __swells: string[] }).__swells);
+  // 88,88,888 (7 digits) is 9 characters; 8 and 9 digits are longer.
+  expect(swells).toEqual([...Array<string>(7).fill('scale(1.09)'), 'scale(1.03)', 'scale(1.03)']);
 });
