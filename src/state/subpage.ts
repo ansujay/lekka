@@ -4,7 +4,7 @@
 // (decisions #12). The shell reads it to make a re-tap of Settings pop to the
 // root, as on iOS.
 
-export type SubpageId = 'tags-expense' | 'tags-income' | 'about' | 'diagnostics';
+export type SubpageId = 'tags-expense' | 'tags-income' | 'snapshots' | 'about' | 'diagnostics';
 
 export interface SubpageState {
   /** The page shown over the Settings root, or null at the root. */

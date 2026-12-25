@@ -192,7 +192,10 @@ test('import and review: pick, edit, confirm, figures match the file; a repeat i
 
   // A pre-import snapshot is listed in Settings.
   await openSettings(page);
+  await page.getByRole('button', { name: /^Snapshots/ }).click();
   await expect(page.getByRole('list', { name: 'Snapshots' }).getByText('Before Import')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  await expect(page.getByRole('region', { name: 'Snapshots' })).toHaveCount(0);
 
   // A second import is not offered: restore the pre-import snapshot instead.
   await page.getByRole('button', { name: 'Import from Nudget' }).click();

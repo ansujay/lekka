@@ -179,3 +179,8 @@ They are settled: do not change them without asking the owner.
     springs back while the amount shrinks away, and the tag that is tapped
     grows slightly under the finger, as the keypad digits do. Nothing flies
     across the screen. Typing the next amount ends it at once.
+27. **Snapshots is its own page** (2026-12-25). BRIEF §7.6 lists the
+    snapshots in Settings' Data section. With 30 daily ones and 10 others
+    kept (#13), they would push everything below them far down, so Settings
+    now has one Snapshots row with the latest one's day, and the list with
+    Restore is on a pushed page.

@@ -59,7 +59,10 @@ test.describe('storage and safety', () => {
     // Merge leaves settings alone (never backed up on this device).
     await expect(page.getByTestId('last-backup')).toHaveText('Last: Never');
     // A pre-restore snapshot was taken first.
+    await page.getByRole('button', { name: /^Snapshots/ }).click();
     await expect(page.getByRole('list', { name: 'Snapshots' })).toContainText('Before Restore');
+    await page.getByRole('button', { name: 'Back to Settings' }).click();
+    await expect(page.getByRole('region', { name: 'Snapshots' })).toHaveCount(0);
 
     // Back Up Now: the share sheet receives one JSON file.
     await page.getByRole('button', { name: /^Back Up Now/ }).first().click();
@@ -174,6 +177,34 @@ test.describe('storage and safety', () => {
     await page.getByRole('dialog', { name: 'Restore Snapshot' }).getByRole('button', { name: 'Restore Snapshot' }).click();
     await expect(page.getByTestId('amount-tile')).toBeVisible();
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 12, series: 2 });
+  });
+
+  test('Snapshots is its own page: the row says when the latest was taken, and a restore reports back', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    const row = page.getByRole('button', { name: /^Snapshots/ });
+    await expect(row).toHaveText('Snapshots');
+    await restoreFile(page, syntheticBackup(12));
+    await expect(row).toContainText('Latest: Today');
+    // The long list is not on the root.
+    await expect(page.getByRole('list', { name: 'Snapshots' })).toHaveCount(0);
+    await row.click();
+    const sub = page.getByRole('region', { name: 'Snapshots' });
+    await expect(sub.getByRole('heading', { level: 1, name: 'Snapshots' })).toBeFocused();
+    await expect(sub).toContainText('The last 30 are kept');
+    // The snapshot from before that restore is empty: a second restore leaves one with data.
+    await page.getByRole('button', { name: 'Back to Settings' }).click();
+    await expect(row).toBeFocused();
+    await restoreFile(page, syntheticBackup(20));
+    await row.click();
+    const first = sub.getByRole('list', { name: 'Snapshots' }).getByRole('listitem').first();
+    await expect(first).toContainText('Before Restore');
+    await expect(first).toContainText('12 entries');
+    await first.getByRole('button', { name: /^Restore/ }).click();
+    await page.getByRole('dialog', { name: 'Restore Snapshot' }).getByRole('button', { name: 'Restore Snapshot' }).click();
+    await expect(sub.getByRole('status')).toContainText('Snapshot restored');
+    expect((await dbCounts(page)).entries).toBe(12);
   });
 
   test('without a share sheet, desktop backup and CSV export download files', async ({ page, isMobile }) => {

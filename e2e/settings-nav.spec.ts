@@ -158,10 +158,15 @@ test.describe('pushed pages', () => {
     await startFresh(page);
     await openSettings(page);
     const row = page.getByRole('button', { name: 'Income Tags', exact: true });
-    await row.scrollIntoViewIfNeeded();
-    await page.evaluate(() => window.scrollBy(0, 40));
-    const y = await page.evaluate(() => window.scrollY);
+    await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    // Playwright may scroll again before it clicks (when its first try finds the row still moving),
+    // so the place to come back to is where the page is at the press itself.
+    await page.evaluate(() => {
+      addEventListener('pointerdown', () => { document.documentElement.dataset['pressY'] = String(window.scrollY); }, { capture: true, once: true });
+    });
     await row.click();
+    const y = await page.evaluate(() => Number(document.documentElement.dataset['pressY']));
+    expect(y).toBeGreaterThan(0);
     const sub = page.getByRole('region', { name: 'Income Tags' });
     await expect(sub.getByRole('heading', { level: 1, name: 'Income Tags' })).toBeFocused();
     await expect(settingsTitle(page)).toBeHidden();
