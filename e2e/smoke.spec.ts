@@ -125,6 +125,14 @@ test('a colour theme applies everywhere, in light and dark, and persists', async
   await expect(html).toHaveAttribute('data-palette', 'coffee');
   await themes.getByRole('radio', { name: 'Nudget' }).click();
 
+  // A theme chosen at the row's end is fully in view, clear of the edge.
+  const ink = themes.getByRole('radio', { name: 'Ink' });
+  await ink.click();
+  await expect
+    .poll(() => ink.evaluate((el) => (el.parentElement?.getBoundingClientRect().right ?? 0) - el.getBoundingClientRect().right))
+    .toBeGreaterThan(8);
+  await themes.getByRole('radio', { name: 'Nudget' }).click();
+
   // Stored in settings: a reload keeps it, and the tile has the theme's own colours.
   await page.reload();
   await expect(html).toHaveAttribute('data-palette', 'nudget');

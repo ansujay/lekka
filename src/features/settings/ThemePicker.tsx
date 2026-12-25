@@ -20,6 +20,9 @@ const NAMES: Record<Palette, string> = {
   ink: 'Ink',
 };
 
+/** A chosen theme nearer than this to the row's edge is brought to the middle (px). */
+const EDGE = 24;
+
 /**
  * A1: a look the user picks crossfades the whole page (a same-document View
  * Transition, Safari 18+). It is applied inside the callback, after the old
@@ -49,13 +52,13 @@ export function ThemePicker() {
   const palette = useAppState((s) => s.settings.palette ?? 'lekka');
   const ref = useRef<HTMLDivElement>(null);
 
-  // The chosen theme is in view, without scrolling the page itself.
+  // The chosen theme is fully in view, without scrolling the page itself.
   useEffect(() => {
     const row = ref.current;
     const on = row?.querySelector<HTMLElement>('[aria-checked="true"]');
     if (!row || !on) return;
     const left = on.offsetLeft - row.offsetLeft;
-    if (left < row.scrollLeft || left + on.offsetWidth > row.scrollLeft + row.clientWidth) {
+    if (left - EDGE < row.scrollLeft || left + on.offsetWidth + EDGE > row.scrollLeft + row.clientWidth) {
       row.scrollLeft = left - (row.clientWidth - on.offsetWidth) / 2;
     }
   }, [palette]);

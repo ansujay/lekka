@@ -67,6 +67,7 @@ export const THEMES = {
   },
   coffee: {
     light: {
+      'label-4': 'rgb(70 50 30 / 0.3)',
       bg: '#f5eee5',
       surface: '#fffbf5',
       'surface-2': '#ebe1d4',
@@ -211,6 +212,7 @@ export const THEMES = {
   },
   kgf: {
     light: {
+      'label-4': 'rgb(70 50 30 / 0.3)',
       bg: '#dccfb9',
       surface: '#f1e8d8',
       'surface-2': '#d3c4ab',
@@ -286,6 +288,7 @@ export const THEMES = {
       'expense-tint': '#dedede',
     },
     dark: {
+      'knob-on': '#1c1c1c',
       bg: '#000000',
       surface: '#171717',
       'surface-2': '#262626',

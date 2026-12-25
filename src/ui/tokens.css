@@ -26,6 +26,7 @@
   --fill-selected: rgb(118 118 128 / 0.16); /* tab bar active pill */
   --thumb: #ffffff;                         /* segmented control thumb */
   --knob: #ffffff;                          /* switch knob, white in both themes */
+  --knob-on: var(--knob);                   /* a switch that is on; Ink's dark track is near white */
 
   /* Colour: accent (single) */
   --accent: #4646d2;

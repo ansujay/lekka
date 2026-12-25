@@ -178,7 +178,9 @@
   border-radius: 50%;
   background: var(--knob);
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.18), 0 0 0 0.5px rgb(0 0 0 / 0.04);
-  transition: transform var(--spring-snappy-dur) var(--spring-snappy);
+  transition:
+    transform var(--spring-snappy-dur) var(--spring-snappy),
+    background-color var(--dur-fast) var(--ease-in-out);
 }
 
 .switch:checked {
@@ -186,6 +188,7 @@
 }
 
 .switch:checked::before {
+  background: var(--knob-on);
   transform: translateX(20px);
 }
 
