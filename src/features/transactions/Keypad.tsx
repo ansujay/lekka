@@ -4,7 +4,8 @@ import { BackspaceGlyph, Check } from '../../ui/icons';
 import { entryStore, useEntry } from './useEntry';
 
 const LONG_PRESS_MS = 500;
-
+/** A quick tap still shows the digit at its full growth before it springs back. */
+const MIN_PRESSED_MS = 90;
 
 interface KeyProps {
   readonly className?: string;
@@ -26,11 +27,20 @@ interface KeyProps {
 function Key({ className, label, disabled, testId, skipTab, onPress, onLongPress, children }: KeyProps) {
   const upAt = useRef<number | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  const pressedAt = useRef(0);
+  const letGo = useRef<number | undefined>(undefined);
   const release = (e: { currentTarget: HTMLElement; type: string; timeStamp: number }): void => {
     // Only a real release is followed by this press's click (a cancel or a
     // pointer that slid off is not).
     if (e.type === 'pointerup') upAt.current = e.timeStamp;
-    delete e.currentTarget.dataset['pressed'];
+    const key = e.currentTarget;
+    window.clearTimeout(letGo.current);
+    letGo.current = window.setTimeout(
+      () => {
+        delete key.dataset['pressed'];
+      },
+      Math.max(0, MIN_PRESSED_MS - (e.timeStamp - pressedAt.current)),
+    );
     if (timer.current !== undefined) window.clearTimeout(timer.current);
     timer.current = undefined;
   };
@@ -48,6 +58,8 @@ function Key({ className, label, disabled, testId, skipTab, onPress, onLongPress
         e.preventDefault();
         upAt.current = null;
         // Pressed look without a React render (preventDefault can suppress :active).
+        window.clearTimeout(letGo.current);
+        pressedAt.current = e.timeStamp;
         e.currentTarget.dataset['pressed'] = '';
         onPress();
         if (onLongPress) {
@@ -66,7 +78,8 @@ function Key({ className, label, disabled, testId, skipTab, onPress, onLongPress
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {children}
+      {/* Only the face grows: the key itself keeps its size, so a grown key never covers its neighbour. */}
+      <span className="key__face">{children}</span>
     </button>
   );
 }

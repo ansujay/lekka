@@ -529,7 +529,9 @@ whole tile is a button: `aria-label="Expense, ₹280. Switch to income"`.
   `--label-2`. Size `--tile-num` (56px; 46px compact) in px, so Dynamic Type
   cannot overflow the fixed tile. Steps down by length: up to 6 characters
   full size, 7–9 at 0.85×, 10 or more at 0.72×. Shows "₹0" in `--label-3`
-  until the first digit.
+  until the first digit. Each typed digit shows at once and the amount
+  settles from 1.09× (1.03× from 10 characters, which nearly fill the tile)
+  over 260ms; deleting does not (motion.md T1).
 - Mode flip (owner, 2026-12-24): the tile turns over like a card, 420ms. It
   turns edge-on (`rotateY` 90°, ease-in, 38%) still in the old mode's
   colours, then swings round in the new mode's with a slight overshoot.
@@ -599,8 +601,10 @@ nothing moves after first paint.
   `-webkit-touch-callout: none`.
 - Act on `pointerdown` so rapid presses are never lost; keep `<button>`s so
   keyboard and VoiceOver work (handle `click` only when `event.detail === 0`).
-- Pressed: a `--fill` rounded cell under the finger and `scale(.95)` over
-  `--dur-press`; release over `--dur-fast` `--ease-out`.
+- Pressed (owner, 2026-12-25; decisions #25): what is on the key grows to
+  1.35× over `--dur-press` and springs back with `--spring-pop`; no fill
+  behind it. The key's own box never changes. A quick tap is held for 90ms so
+  the growth shows. Reduced motion: a `--fill` cell instead, no growth.
 - ⌫ and ✓ are a pair of solid shapes (owner, 2026-12-24; decisions #23),
   centred on the 0's line and in their columns: the hit area is still the
   whole cell, and they press like the digits.
