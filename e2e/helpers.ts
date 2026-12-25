@@ -150,8 +150,32 @@ export function syntheticBackup(entries: number, opts: { idPrefix?: string; expo
   );
 }
 
-/** Restores a backup through the UI's file picker (Settings or first run). */
-export async function restoreFile(page: Page, text: string, mode: 'merge' | 'replace' = 'merge'): Promise<void> {
+/** Pushes Settings › Manage Data (from the Settings root). Returns the page. */
+export async function openData(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: /^Manage Data/ }).click();
+  const sub = page.getByRole('region', { name: 'Manage Data' });
+  await expect(sub.getByRole('heading', { level: 1, name: 'Manage Data' })).toBeFocused();
+  await expect(page.locator('.stack__page')).not.toHaveClass(/is-frozen/);
+  return sub;
+}
+
+/** Back to the Settings root from a pushed page. */
+export async function backToSettings(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  await expect(page.locator('.stack__page')).toHaveCount(0);
+}
+
+/**
+ * Restores a backup through the UI's file picker: on the first-run screen, or
+ * from the Settings root by way of Manage Data and back. From Settings it
+ * returns what the page reported.
+ */
+export async function restoreFile(page: Page, text: string, mode: 'merge' | 'replace' = 'merge'): Promise<string> {
+  const firstRun = page.getByRole('heading', { level: 1, name: 'Welcome to Lekka' });
+  const settings = page.getByRole('heading', { level: 1, name: 'Settings' });
+  await expect(firstRun.or(settings).first()).toBeVisible();
+  const inSettings = !(await firstRun.isVisible());
+  const sub = inSettings ? await openData(page) : null;
   await page.getByTestId('restore-file').setInputFiles({
     name: 'lekka-backup-2026-12-01.json',
     mimeType: 'application/json',
@@ -163,6 +187,12 @@ export async function restoreFile(page: Page, text: string, mode: 'merge' | 'rep
   // On a device with no data there is no choice to make: the button reads "Restore Backup".
   await dialog.getByRole('button', { name: mode === 'merge' ? /^(Merge|Restore) Backup$/ : 'Replace Everything' }).click();
   await expect(dialog).toBeHidden();
+  if (!sub) return '';
+  const status = sub.getByRole('status');
+  await expect(status).not.toHaveText('');
+  const message = await status.innerText();
+  await backToSettings(page);
+  return message;
 }
 
 /** Makes navigator.share accept files and capture them as text in window.__shared. */

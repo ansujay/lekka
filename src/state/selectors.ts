@@ -54,9 +54,9 @@ export function backupStatus(
   for (const e of ds.entries) if (e.deletedAt === undefined && (last === null || e.createdAt > last)) newEntries++;
   const hasData = ds.entries.some((e) => e.deletedAt === undefined) || ds.series.some((s) => s.deletedAt === undefined);
   const since = last ?? firstRunAt;
-  const days = since === undefined ? 0 : Math.max(0, localDay(now) - localDay(since));
+  const days = since === undefined ? 0 : daysAgo(since, now);
   return {
-    daysSinceBackup: last === null ? null : Math.max(0, localDay(now) - localDay(last)),
+    daysSinceBackup: last === null ? null : daysAgo(last, now),
     newEntries,
     due: hasData && (days >= BACKUP_REMINDER_DAYS || newEntries >= BACKUP_REMINDER_ENTRIES),
   };
@@ -72,6 +72,11 @@ export function selectBackupStatus(s: AppState, now: EpochMs): BackupStatus {
   const value = backupStatus(s.dataset, s.settings, s.meta.firstRunAt, now);
   backupMemo.set(s.dataset, { key, value });
   return value;
+}
+
+/** Calendar days from `at` to `now`, never negative. */
+export function daysAgo(at: EpochMs, now: EpochMs): number {
+  return Math.max(0, localDay(now) - localDay(at));
 }
 
 /** "Today", "Yesterday", "N days ago", or "Never". */

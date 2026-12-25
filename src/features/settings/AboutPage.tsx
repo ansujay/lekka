@@ -61,8 +61,8 @@ export function AboutPage() {
           No account, no ads and no tracking. What you enter is never sent anywhere, and Lekka works offline.
         </Item>
         <Item title="Back Up Now and Then">
-          Losing your phone or removing the app loses your data too. Use Back Up Now in Settings and keep the file
-          somewhere else. A dot on the Settings tab reminds you when it’s time.
+          Losing your phone or removing the app loses your data too. In Settings, open Manage Data and tap Back Up
+          Now, and keep the file somewhere else. A dot on the Settings tab reminds you when it’s time.
         </Item>
         <Item title="Add It to Your Home Screen" className="about__item--install">
           On iPhone, open Lekka in Safari, tap Share, then Add to Home Screen. Do this before you start: Safari and the

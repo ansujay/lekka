@@ -792,8 +792,8 @@ because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: no
   in `--label-2` or a control. Separators inset 16px.
 - **A chevron means a push, and nothing else** (owner, 2026-12-24;
   decisions #21). Rows that push a page (§8.16: Settings › Expense Tags,
-  Income Tags, About Lekka, Device Diagnostics) are disclosure rows (`.row-action--nav`):
-  label in `--label-1` and a trailing chevron (`Chevron`, about 12px tall)
+  Income Tags, Snapshots, Manage Data, About Lekka, Device Diagnostics) are disclosure rows (`.row-action--nav`):
+  label in `--label-1`, an optional value ("Latest: Today"), and a trailing chevron (`Chevron`, about 12px tall)
   in `--label-3`. Every other tappable row is an action row: `--accent`
   text, no chevron, whether it acts at once (Back Up Now, Export CSV) or
   starts something modal: a file picker (Restore from Backup…), the
@@ -911,7 +911,10 @@ The iOS navigation-stack pattern, inside the Settings tab
 - **What pushes**: a chevron row. Settings › Expense Tags and Income Tags
   (the tag editor, the same `TagsBody` as the Tags sheet; Edit Tags on
   Transactions still opens it as a sheet, a modal task from the entry
-  screen), About Lekka (static help for a first-time user, `AboutPage`) and
+  screen), Snapshots (`SnapshotsPage`: up to 40 rows, too many for the root;
+  its row shows when the latest was taken), Manage Data (`DataPage`: Back Up Now,
+  Restore, Export, Import, Delete All Data; its row shows the last backup's
+  day), About Lekka (static help for a first-time user, `AboutPage`) and
   Device Diagnostics (the device checklist, `src/diag/checks.ts`,
   lazily loaded; `diag.html` keeps a standalone copy for when the app cannot
   start).

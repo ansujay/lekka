@@ -3,6 +3,8 @@ import {
   collectErrors,
   dbCounts,
   nav,
+  backToSettings,
+  openData,
   openSettings,
   restoreFile,
   sharedFiles,
@@ -53,32 +55,38 @@ test.describe('storage and safety', () => {
     await openSettings(page);
 
     // Merge a synthetic backup into the seeded device.
-    await restoreFile(page, syntheticBackup(30));
-    await expect(page.getByRole('status').first()).toContainText('32 records added');
+    expect(await restoreFile(page, syntheticBackup(30))).toContain('32 records added');
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
     // Merge leaves settings alone (never backed up on this device).
-    await expect(page.getByTestId('last-backup')).toHaveText('Last: Never');
+    await expect(page.getByTestId('last-backup')).toHaveText('Last Backup: Never');
     // A pre-restore snapshot was taken first.
+    await page.getByRole('button', { name: /^Snapshots/ }).click();
     await expect(page.getByRole('list', { name: 'Snapshots' })).toContainText('Before Restore');
+    await page.getByRole('button', { name: 'Back to Settings' }).click();
+    await expect(page.getByRole('region', { name: 'Snapshots' })).toHaveCount(0);
 
     // Back Up Now: the share sheet receives one JSON file.
-    await page.getByRole('button', { name: /^Back Up Now/ }).first().click();
-    await expect(page.getByRole('status').first()).toHaveText('Backup saved.');
+    const data = await openData(page);
+    await data.getByRole('button', { name: /^Back Up Now/ }).click();
+    await expect(data.getByRole('status')).toHaveText('Backup saved.');
+    await expect(data.getByRole('button', { name: /^Back Up Now/ })).toContainText('Last: Today');
+    await backToSettings(page);
     const shared = await sharedFiles(page);
     expect(shared).toHaveLength(1);
     expect(shared[0]?.name).toBe('lekka-backup-2026-12-23.json');
     expect(shared[0]?.type).toBe('application/json');
     const backup = JSON.parse(shared[0]?.text ?? '{}') as { app: string; schemaVersion: number; entries: unknown[] };
     expect([backup.app, backup.schemaVersion, backup.entries.length]).toEqual(['lekka', 1, 30]);
-    await expect(page.getByTestId('last-backup')).toHaveText('Last: Today');
+    await expect(page.getByTestId('last-backup')).toHaveText('Last Backup: Today');
 
     // Data survives a reload.
     await page.reload();
     await openSettings(page);
-    await expect(page.getByTestId('last-backup')).toHaveText('Last: Today');
+    await expect(page.getByTestId('last-backup')).toHaveText('Last Backup: Today');
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
 
     // Delete all: needs the typed confirmation.
+    await openData(page);
     await page.getByRole('button', { name: 'Delete All Data…' }).click();
     const sheet = page.getByRole('dialog', { name: 'Delete All Data' });
     const confirm = sheet.getByRole('button', { name: 'Delete All Data' });
@@ -99,8 +107,7 @@ test.describe('storage and safety', () => {
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
     // Merging the same backup again changes nothing and duplicates nothing.
     await openSettings(page);
-    await restoreFile(page, shared[0]?.text ?? '');
-    await expect(page.getByRole('status').first()).toContainText('already on this device');
+    expect(await restoreFile(page, shared[0]?.text ?? '')).toContain('already on this device');
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
     expect(await csp()).toEqual([]);
     expect(errors).toEqual([]);
@@ -164,6 +171,7 @@ test.describe('storage and safety', () => {
     await startFresh(page);
     await openSettings(page);
     await restoreFile(page, syntheticBackup(12));
+    await openData(page);
     await page.getByRole('button', { name: 'Delete All Data…' }).click();
     const sheet = page.getByRole('dialog', { name: 'Delete All Data' });
     await sheet.getByLabel('Type “delete” to confirm').fill('DELETE');
@@ -176,6 +184,34 @@ test.describe('storage and safety', () => {
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 12, series: 2 });
   });
 
+  test('Snapshots is its own page: the row says when the latest was taken, and a restore reports back', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    const row = page.getByRole('button', { name: /^Snapshots/ });
+    await expect(row).toHaveText('Snapshots');
+    await restoreFile(page, syntheticBackup(12));
+    await expect(row).toContainText('Latest: Today');
+    // The long list is not on the root.
+    await expect(page.getByRole('list', { name: 'Snapshots' })).toHaveCount(0);
+    await row.click();
+    const sub = page.getByRole('region', { name: 'Snapshots' });
+    await expect(sub.getByRole('heading', { level: 1, name: 'Snapshots' })).toBeFocused();
+    await expect(sub).toContainText('The last 30 are kept');
+    // The snapshot from before that restore is empty: a second restore leaves one with data.
+    await page.getByRole('button', { name: 'Back to Settings' }).click();
+    await expect(row).toBeFocused();
+    await restoreFile(page, syntheticBackup(20));
+    await row.click();
+    const first = sub.getByRole('list', { name: 'Snapshots' }).getByRole('listitem').first();
+    await expect(first).toContainText('Before Restore');
+    await expect(first).toContainText('12 entries');
+    await first.getByRole('button', { name: /^Restore/ }).click();
+    await page.getByRole('dialog', { name: 'Restore Snapshot' }).getByRole('button', { name: 'Restore Snapshot' }).click();
+    await expect(sub.getByRole('status')).toContainText('Snapshot restored');
+    expect((await dbCounts(page)).entries).toBe(12);
+  });
+
   test('without a share sheet, desktop backup and CSV export download files', async ({ page, isMobile }) => {
     test.skip(isMobile, 'desktop fallback');
     await page.clock.install({ time: NOW });
@@ -183,12 +219,13 @@ test.describe('storage and safety', () => {
     await startFresh(page);
     await openSettings(page);
     await restoreFile(page, syntheticBackup(5));
+    await openData(page);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: /^Back Up Now/ }).first().click(),
     ]);
     expect(download.suggestedFilename()).toBe('lekka-backup-2026-12-23.json');
-    await expect(page.getByTestId('last-backup')).toHaveText('Last: Today');
+    await expect(page.getByRole('button', { name: /^Back Up Now/ })).toContainText('Last: Today');
 
     const names: string[] = [];
     page.on('download', (d) => names.push(d.suggestedFilename()));
@@ -200,12 +237,13 @@ test.describe('storage and safety', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
+    const sub = await openData(page);
     await page.getByTestId('restore-file').setInputFiles({
       name: 'notes.json',
       mimeType: 'application/json',
       buffer: Buffer.from('{"hello":"world"}'),
     });
-    await expect(page.getByRole('status').first()).toHaveText('This is not a Lekka backup file.');
+    await expect(sub.getByRole('status')).toHaveText('This is not a Lekka backup file.');
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
@@ -271,8 +309,7 @@ test.describe('storage and safety', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
-    await restoreFile(page, syntheticBackup(5500), 'replace');
-    await expect(page.getByRole('status').first()).toContainText('Restored');
+    expect(await restoreFile(page, syntheticBackup(5500), 'replace')).toContain('Restored');
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 5500, series: 2 });
     const samples: { tags: number; data: number }[] = [];
     for (let i = 0; i < 3; i++) {

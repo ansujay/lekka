@@ -72,14 +72,14 @@ export function PriorImport({ count }: { readonly count: number }) {
       <p className="import__lead-text">
         To import again (for example from a newer export, or in another time zone), restore the snapshot taken just
         before the import, then import. Restoring removes the import <strong>and everything you have added or changed
-        since</strong>, so back up first (Settings → Back up now) if any of that matters.
+        since</strong>, so back up first (Settings → Manage Data → Back Up Now) if any of that matters.
       </p>
       {snap === undefined ? (
         <p className="group-footer">Looking for the snapshot…</p>
       ) : snap === null ? (
         <p className="import__lead-text">
-          The snapshot from before the import is no longer on this device. To start over, use Settings → Delete All Data
-          (back up first), or restore a backup made before the import.
+          The snapshot from before the import is no longer on this device. To start over, use Settings → Manage Data →
+          Delete All Data (back up first), or restore a backup made before the import.
         </p>
       ) : (
         <div className="import__actions">

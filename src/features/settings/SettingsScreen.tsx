@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import '../../ui/controls.css';
 import type { Settings } from '../../core/types';
 import { useApp, useAppState, useNow } from '../../state/react';
-import { lastBackupText, selectBackupStatus } from '../../state/selectors';
+import { daysAgo, lastBackupText, selectBackupStatus } from '../../state/selectors';
 import { useUpdateReady } from '../../state/updateReady';
 import { nextSegment } from '../../ui/PeriodSelector';
 import { persistenceStatus, type PersistStatus } from '../../storage/persist';
@@ -10,17 +10,15 @@ import { ChunkBoundary } from '../../ui/ChunkBoundary';
 import { Check, Chevron } from '../../ui/icons';
 import { LargeTitle } from '../../ui/LargeTitle';
 import { lazyChunk } from '../../ui/lazyChunk';
-import { Sheet } from '../../ui/Sheet';
-import { FIT_SHEET } from '../../ui/sheetMath';
 import { reducedMotion } from '../../ui/motion';
 import { applyTheme } from '../../state/theme';
 import { InstallNotice } from '../data/InstallNotice';
-import { backUpNow, backupOutcomeMessage, csvOutcomeMessage, exportCsv, formatCalendarDate } from '../data/operations';
-import { RestoreButton } from '../data/RestoreButton';
-import { SnapshotList } from '../data/SnapshotList';
-import { openImport } from '../import/importHost';
+import { backUpNow, backupOutcomeMessage, formatCalendarDate } from '../data/operations';
+import { useSnapshots } from '../data/SnapshotList';
 import type { SubpageId } from '../../state/subpage';
+import { DataPage } from './DataPage';
 import { SettingsStack, type PageDef, type Push } from './SettingsStack';
+import { SnapshotsPage } from './SnapshotsPage';
 
 // Lazy: the pages' content is only needed when one is pushed, and stays out of the initial chunk.
 const TagsBody = lazyChunk(() => import('../tags/TagsBody').then((m) => ({ default: m.TagsBody })));
@@ -146,94 +144,6 @@ function CurrencyRow() {
   );
 }
 
-function DeleteAllSheet({
-  open,
-  onClose,
-  onBackup,
-  onDone,
-}: {
-  readonly open: boolean;
-  readonly onClose: () => void;
-  readonly onBackup: () => Promise<string>;
-  readonly onDone: (message: string) => void;
-}) {
-  const app = useApp();
-  const [typed, setTyped] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState('');
-  const id = useId();
-  const confirmed = typed.trim().toLowerCase() === 'delete';
-  const close = (): void => {
-    if (busy) return;
-    setTyped('');
-    setNote('');
-    onClose();
-  };
-  const run = (): void => {
-    if (!confirmed) return;
-    setBusy(true);
-    app.deleteAll().then(
-      () => {
-        setBusy(false);
-        setTyped('');
-        onClose();
-      },
-      () => {
-        setBusy(false);
-        onDone('Could not delete the data. Nothing was changed.');
-      },
-    );
-  };
-  return (
-    <Sheet open={open} title="Delete All Data" onClose={close} {...FIT_SHEET}>
-      <p className="sheet-text">
-        This removes every entry, repeating item and tag from this device, and resets settings.
-      </p>
-      <p className="sheet-text sheet-text--secondary">
-        Back up first if you may want this data again. Internal snapshots are kept, so a mistake can still be undone
-        from Snapshots.
-      </p>
-      <button
-        type="button"
-        className="btn btn--secondary btn--large"
-        onClick={() => void onBackup().then(setNote)}
-      >
-        Back Up First
-      </button>
-      <p className="status-line" role="status" aria-live="polite">
-        {note}
-      </p>
-      <label className="field-label" htmlFor={id}>
-        Type “delete” to confirm
-      </label>
-      <input
-        id={id}
-        className="text-input"
-        type="text"
-        autoComplete="off"
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        value={typed}
-        onChange={(e) => setTyped(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') run();
-        }}
-      />
-      <div className="sheet-actions">
-        <button
-          type="button"
-          className="btn btn--destructive btn--large"
-          disabled={!confirmed || busy}
-          onClick={run}
-        >
-          {busy ? 'Deleting…' : 'Delete All Data'}
-        </button>
-      </div>
-    </Sheet>
-  );
-}
-
 /**
  * A1: a theme the user picks crossfades the whole page (a same-document View
  * Transition, Safari 18+). The theme is applied inside the callback, after the
@@ -256,13 +166,19 @@ function crossfadeTheme(apply: () => void): void {
 const PAGE_TITLES: Record<SubpageId, string> = {
   'tags-expense': 'Expense Tags',
   'tags-income': 'Income Tags',
+  snapshots: 'Snapshots',
+  data: 'Manage Data',
   about: 'About Lekka',
   diagnostics: 'Device Diagnostics',
 };
 
 function describePage(id: SubpageId): PageDef {
   const content =
-    id === 'about' ? (
+    id === 'snapshots' ? (
+      <SnapshotsPage />
+    ) : id === 'data' ? (
+      <DataPage />
+    ) : id === 'about' ? (
       <AboutPage />
     ) : id === 'diagnostics' ? (
       <DiagnosticsPage />
@@ -281,7 +197,7 @@ function describePage(id: SubpageId): PageDef {
 
 /**
  * Settings: the root list, and the pages its chevron rows push (Expense Tags,
- * Income Tags, About Lekka, Device Diagnostics). Rows that act, or start a task in a sheet
+ * Income Tags, Snapshots, Manage Data, About Lekka, Device Diagnostics). Rows that act, or start a task in a sheet
  * or the import flow, have no chevron and end in "…" where a choice follows.
  */
 export function SettingsScreen() {
@@ -302,8 +218,18 @@ export function SettingsScreen() {
   return <SettingsStack root={SettingsRoot} page={describePage} />;
 }
 
-/** One row that pushes a page: label, chevron, and `data-push` so focus can come back to it. */
-function PushRow({ id, push, disabled }: { readonly id: SubpageId; readonly push: Push; readonly disabled?: boolean }) {
+/** One row that pushes a page: label, an optional value, chevron, and `data-push` so focus can come back to it. */
+function PushRow({
+  id,
+  push,
+  disabled,
+  value,
+}: {
+  readonly id: SubpageId;
+  readonly push: Push;
+  readonly disabled?: boolean;
+  readonly value?: ReactNode;
+}) {
   return (
     <li className="group__row group__row--action">
       <button
@@ -314,7 +240,10 @@ function PushRow({ id, push, disabled }: { readonly id: SubpageId; readonly push
         onClick={() => push(id)}
       >
         <span>{PAGE_TITLES[id]}</span>
-        <Chevron className="row-action__chev" size={CHEVRON} />
+        <span className="row-action__trail">
+          {value !== undefined && <span className="row-action__value">{value}</span>}
+          <Chevron className="row-action__chev" size={CHEVRON} />
+        </span>
       </button>
     </li>
   );
@@ -327,6 +256,7 @@ function SettingsRoot({ push }: { readonly push: Push }) {
   const submitOnTag = useAppState((s) => s.settings.submitOnTag);
   const backup = useAppState((s) => selectBackupStatus(s, now));
   const persist = usePersistStatus();
+  const latest = useSnapshots()?.[0];
   const updateReady = useUpdateReady();
   const switchRef = useRef<HTMLInputElement>(null);
   // The native `switch` attribute gives the iOS haptic for free; set it directly in case React drops it.
@@ -334,16 +264,11 @@ function SettingsRoot({ push }: { readonly push: Push }) {
     switchRef.current?.setAttribute('switch', '');
   }, []);
   const [message, setMessage] = useState('');
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const submitId = useId();
 
   // Synchronous from the tap to share(): the file is built from memory inside backUpNow.
-  const backupMessage = (): Promise<string> => backUpNow(app).then(backupOutcomeMessage);
   const onBackup = (): void => {
-    void backupMessage().then(setMessage);
-  };
-  const onCsv = (): void => {
-    void exportCsv(app).then((o) => setMessage(csvOutcomeMessage(o)));
+    void backUpNow(app).then((o) => setMessage(backupOutcomeMessage(o)));
   };
 
   return (
@@ -367,56 +292,25 @@ function SettingsRoot({ push }: { readonly push: Push }) {
 
       <h2 className="group-title">Data</h2>
       <ul className="group">
-        <li className="group__row group__row--action">
-          <button type="button" className="row-action" disabled={!ready} onClick={onBackup}>
-            <span>Back Up Now</span>
-            <span className="row-action__value" data-testid="last-backup">Last: {lastBackupText(backup.daysSinceBackup)}</span>
-          </button>
-        </li>
-        <li className="group__row group__row--action">
-          <RestoreButton className="row-action" onDone={setMessage}>
-            <span>Restore from Backup…</span>
-          </RestoreButton>
-        </li>
-        <li className="group__row group__row--action">
-          <button type="button" className="row-action" disabled={!ready} onClick={onCsv}>
-            <span>Export CSV</span>
-          </button>
-        </li>
-        <li className="group__row group__row--action">
-          <button type="button" className="row-action" disabled={!ready} onClick={openImport}>
-            <span>Import from Nudget…</span>
-          </button>
-        </li>
+        <PushRow
+          id="data"
+          push={push}
+          value={<span data-testid="last-backup">Last Backup: {lastBackupText(backup.daysSinceBackup)}</span>}
+        />
+        <PushRow
+          id="snapshots"
+          push={push}
+          value={latest && `Latest: ${lastBackupText(daysAgo(latest.createdAt, now))}`}
+        />
       </ul>
       {persist === 'not-protected' && (
         <p className="group-footer" data-testid="persist-advice">
           This device may clear Lekka’s data when space is low. Back up regularly.
         </p>
       )}
-      <p className="status-line" role="status" aria-live="polite">
+      <p className={message ? 'status-line' : 'sr-only'} role="status" aria-live="polite">
         {message}
       </p>
-
-      <h2 className="group-title">Snapshots</h2>
-      <SnapshotList onDone={setMessage} />
-      <p className="group-footer">
-        Taken before your first change each day, to undo mistakes. They live on this device, so only a backup protects
-        against losing it.
-      </p>
-
-      <ul className="group">
-        <li className="group__row group__row--action">
-          <button
-            type="button"
-            className="row-action row-action--destructive"
-            disabled={!ready}
-            onClick={() => setDeleteOpen(true)}
-          >
-            Delete All Data…
-          </button>
-        </li>
-      </ul>
 
       <h2 className="group-title">Appearance</h2>
       <div className="group group--pad">
@@ -473,13 +367,6 @@ function SettingsRoot({ push }: { readonly push: Push }) {
         <PushRow id="diagnostics" push={push} />
       </ul>
       <InstallNotice />
-
-      <DeleteAllSheet
-        open={deleteOpen}
-        onClose={() => setDeleteOpen(false)}
-        onBackup={backupMessage}
-        onDone={setMessage}
-      />
     </section>
   );
 }

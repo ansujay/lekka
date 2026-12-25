@@ -32,16 +32,12 @@ function title(s: SnapshotSummary): string {
  */
 let lastList: SnapshotSummary[] | null = null;
 
-/** Internal snapshots, newest first, each with Restore (BRIEF §7.6). */
-export function SnapshotList({ onDone }: { readonly onDone: (message: string) => void }) {
+/** The snapshots, newest first; null until the first read. */
+export function useSnapshots(): SnapshotSummary[] | null {
   const app = useApp();
   // Re-read when the data is replaced and whenever a snapshot is written.
   const revision = useAppState((s) => `${s.revision}/${s.snapshotRevision}`);
-  const ready = useAppState((s) => s.status === 'ready');
   const [list, setList] = useState<SnapshotSummary[] | null>(lastList);
-  const [confirm, setConfirm] = useState<SnapshotSummary | null>(null);
-  const [busy, setBusy] = useState(false);
-
   useEffect(() => {
     let live = true;
     void Promise.all([app.db(), import('../../storage/snapshots')])
@@ -60,6 +56,16 @@ export function SnapshotList({ onDone }: { readonly onDone: (message: string) =>
       live = false;
     };
   }, [app, revision]);
+  return list;
+}
+
+/** Internal snapshots, newest first, each with Restore (BRIEF §7.6). */
+export function SnapshotList({ onDone }: { readonly onDone: (message: string) => void }) {
+  const app = useApp();
+  const ready = useAppState((s) => s.status === 'ready');
+  const list = useSnapshots();
+  const [confirm, setConfirm] = useState<SnapshotSummary | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const restore = (): void => {
     if (!confirm) return;

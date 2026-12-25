@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import '../../ui/controls.css';
 import './first-run.css';
 import { useApp, useAppState } from '../../state/react';
+import { setSubpageState } from '../../state/subpage';
 import { Sheet } from '../../ui/Sheet';
 import { InstallNotice } from '../data/InstallNotice';
 import { RestoreButton } from '../data/RestoreButton';
@@ -21,6 +22,8 @@ export function FirstRunScreen() {
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
 
   useEffect(preloadImport, []);
+  // Deleting everything happens on a pushed page: Settings opens at its root again afterwards.
+  useEffect(() => setSubpageState({ page: null, rootY: 0 }), []);
 
   useEffect(() => {
     let live = true;
