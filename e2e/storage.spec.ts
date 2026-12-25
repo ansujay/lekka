@@ -57,7 +57,7 @@ test.describe('storage and safety', () => {
     await expect(page.getByRole('status').first()).toContainText('32 records added');
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
     // Merge leaves settings alone (never backed up on this device).
-    await expect(page.getByTestId('last-backup')).toHaveText('Never');
+    await expect(page.getByTestId('last-backup')).toHaveText('Last: Never');
     // A pre-restore snapshot was taken first.
     await expect(page.getByRole('list', { name: 'Snapshots' })).toContainText('Before Restore');
 
@@ -70,12 +70,12 @@ test.describe('storage and safety', () => {
     expect(shared[0]?.type).toBe('application/json');
     const backup = JSON.parse(shared[0]?.text ?? '{}') as { app: string; schemaVersion: number; entries: unknown[] };
     expect([backup.app, backup.schemaVersion, backup.entries.length]).toEqual(['lekka', 1, 30]);
-    await expect(page.getByTestId('last-backup')).toHaveText('Today');
+    await expect(page.getByTestId('last-backup')).toHaveText('Last: Today');
 
     // Data survives a reload.
     await page.reload();
     await openSettings(page);
-    await expect(page.getByTestId('last-backup')).toHaveText('Today');
+    await expect(page.getByTestId('last-backup')).toHaveText('Last: Today');
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 30, series: 2 });
 
     // Delete all: needs the typed confirmation.
@@ -188,7 +188,7 @@ test.describe('storage and safety', () => {
       page.getByRole('button', { name: /^Back Up Now/ }).first().click(),
     ]);
     expect(download.suggestedFilename()).toBe('lekka-backup-2026-12-23.json');
-    await expect(page.getByTestId('last-backup')).toHaveText('Today');
+    await expect(page.getByTestId('last-backup')).toHaveText('Last: Today');
 
     const names: string[] = [];
     page.on('download', (d) => names.push(d.suggestedFilename()));
@@ -261,7 +261,6 @@ test.describe('storage and safety', () => {
     await openSettings(page);
     await expect(page.getByRole('switch', { name: 'Submit Expense When Tagged' })).not.toBeChecked();
     await expect(page.getByLabel('Currency Symbol')).toHaveValue('Rs');
-    await expect(page.getByTestId('persist-status')).toHaveText(/Protected|Not Protected|Unknown/);
   });
 
   test('boot timing with 5,500 entries: tags ready before data, both well under a second', async ({

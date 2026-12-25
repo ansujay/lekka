@@ -42,7 +42,7 @@ test('theme radios: one Tab stop, arrow keys move the selection', async ({ page 
   await expect(page.locator('html')).not.toHaveAttribute('data-theme');
 });
 
-test('persistent storage status refreshes when the app returns to view', async ({ page }) => {
+test('a warning shows only while storage is not protected, and refreshes when the app returns to view', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { __persisted: boolean };
     w.__persisted = false;
@@ -54,15 +54,12 @@ test('persistent storage status refreshes when the app returns to view', async (
   await page.goto('/lekka/');
   await startFresh(page);
   await openSettings(page);
-  const status = page.getByTestId('persist-status');
-  await expect(status).toHaveText('Not Protected');
-  await expect(page.getByTestId('persist-advice')).toContainText('back up regularly');
+  await expect(page.getByTestId('persist-advice')).toContainText('Back up regularly');
   await page.evaluate(() => {
     (window as unknown as { __persisted: boolean }).__persisted = true;
     document.dispatchEvent(new Event('visibilitychange'));
     window.dispatchEvent(new Event('focus'));
   });
-  await expect(status).toHaveText('Protected');
   await expect(page.getByTestId('persist-advice')).toHaveCount(0);
 });
 
