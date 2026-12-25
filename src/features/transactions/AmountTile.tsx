@@ -1,6 +1,7 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { afterSavings, amountOf, displayDigits } from './entry';
 import { Check, SwapGlyph } from '../../ui/icons';
+import { reducedMotion } from '../../ui/motion';
 import { entryStore, groupRupees, useEntry } from './useEntry';
 
 const SAVED_LABEL_MS = 900;
@@ -88,6 +89,22 @@ export const AmountTile = memo(function AmountTile({
   const labelKey = saving ? `saved-${anim.n}` : `${flips}-${seenSaved}`;
   const [mountKey] = useState(labelKey);
 
+  // Each typed digit makes the amount swell a little (owner, 2026-12-25). The
+  // digit is already on screen at full strength: only the size settles.
+  const numRef = useRef<HTMLSpanElement>(null);
+  const shownDigits = useRef(digits);
+  const swell = useRef<Animation | undefined>(undefined);
+  useLayoutEffect(() => {
+    const typed = digits.length > shownDigits.current.length;
+    shownDigits.current = digits;
+    if (!typed || reducedMotion()) return;
+    swell.current?.cancel();
+    swell.current = numRef.current?.animate([{ transform: 'scale(1.09)' }, { transform: 'scale(1)' }], {
+      duration: 260,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    });
+  }, [digits]);
+
   const amount = amountOf(digits);
   const text = groupRupees(amount);
   const income = mode === 'income';
@@ -136,6 +153,7 @@ export const AmountTile = memo(function AmountTile({
         )}
         <span
           key={animating ? `new-${anim.n}` : 'num'}
+          ref={numRef}
           className={`tile__num${amount === 0 ? ' tile__num--zero' : ''}${animating ? (up ? ' tile__num--enter' : ' tile__num--from-top') : ''}${sizeClass(text)}`}
           data-testid="amount"
         >

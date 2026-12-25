@@ -128,15 +128,18 @@ risk, and a priority:
 - Where: keypad keys and ✓.
 - Trigger: `pointerdown` presses the key; `pointerup` or `pointercancel`
   releases it.
-- What moves: on press, `scale(.95)` and fill `--surface-2` (✓ goes to
-  `--accent-pressed`). On release, scale springs back to 1.
-- Timing: press uses `--dur-press` `--ease-out`. Release uses
-  `--spring-snappy`; its 3% overshoot on a 5% travel is felt more than seen.
-  The fill returns over `--dur-fast`.
-- RM: the fill tint only, with no scale.
-- Technique: a CSS `transition` keyed off a `data-pressed` attribute, which
+- What moves (owner, 2026-12-25): on press, the digit or glyph grows to
+  `scale(1.35)` (✓ also goes to `--accent-pressed`), with no fill. On
+  release it springs back to 1. A typed digit also makes the whole amount in
+  the tile settle from `scale(1.09)`.
+- Timing: press uses `--dur-press` `--ease-out`, held at least 90ms. Release
+  uses `--spring-pop`. The amount settles over 260ms, ease-out.
+- RM: a fill tint only, with no scale; the amount does not move.
+- Technique: a CSS `transition` on the key's face (never the key, whose box
+  is the hit area) keyed off a `data-pressed` attribute, which
   the existing `pointerdown` handler already sets. The digit is applied in
-  the same handler, before any style change. No JS animation.
+  the same handler, before any style change. The amount uses one WAAPI
+  transform, cancelled by the next digit.
 - Cost: compositor only.
 - Risk: none. The digit reaches the tile in the same frame as the press.
 
@@ -707,8 +710,9 @@ Sources:
 
 - **The Transactions screen at launch or resume.** No entrance, no
   skeleton shimmer, no header roll on the first fill, no chips sliding in.
-- **Typed digits in the amount tile.** They appear instantly. A per-digit
-  effect would make fast typing look laggy.
+- **Typed digits, one by one.** They appear instantly: no fade, slide or
+  roll per digit, which would make fast typing look laggy. The amount as a
+  whole may swell (T1).
 - **Layout on Transactions.** No size, position or reflow animation of the
   tile, memo, chips or keypad, ever. A mode flip turns the tile over in
   place (design.md §8.5); nothing else moves.

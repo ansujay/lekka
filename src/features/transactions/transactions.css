@@ -593,16 +593,20 @@
   touch-action: manipulation;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  /* T1: the release springs back (3% overshoot on a 5% travel); the fill returns quickly. */
-  transition:
-    transform var(--spring-snappy-dur) var(--spring-snappy),
-    background-color var(--dur-fast) var(--ease-out);
 }
 
-.key:active,
-.key[data-pressed] {
-  background: var(--fill);
-  transform: scale(0.95);
+/* T1 (owner, 2026-12-25): what is on the key grows under the finger and
+   springs back, with no fill behind it. */
+.key__face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  transition: transform var(--spring-pop-dur) var(--spring-pop);
+}
+
+.key:active .key__face,
+.key[data-pressed] .key__face {
+  transform: scale(1.35);
   transition-duration: var(--dur-press);
   transition-timing-function: var(--ease-out);
 }
@@ -614,7 +618,7 @@
   color: var(--on-accent);
 }
 
-.key--check::before {
+.key--check .key__face::before {
   content: '';
   position: absolute;
   top: 50%;
@@ -627,21 +631,23 @@
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-.key--check > * {
+.key--check .key__face > * {
   position: relative;
 }
 
-.key--check:active::before,
-.key--check[data-pressed]::before {
+.key--check:active .key__face::before,
+.key--check[data-pressed] .key__face::before {
   background: var(--accent-pressed);
   transition-duration: var(--dur-press);
 }
 
 .key--back.is-disabled,
 .key--check.is-disabled {
-  background: transparent;
-  transform: none;
   cursor: default;
+}
+
+.key.is-disabled .key__face {
+  transform: none;
 }
 
 .key--back.is-disabled {
@@ -652,7 +658,7 @@
   color: var(--bg);
 }
 
-.key--check.is-disabled::before {
+.key--check.is-disabled .key__face::before {
   background: var(--label-4);
 }
 
@@ -1320,9 +1326,18 @@ button.pill-input:active:not(:disabled, [aria-disabled='true']) {
     animation: tx-fade-in var(--dur-fade) linear;
   }
 
-  /* T1, T2: the fill tint only, no scale. */
-  .key:active,
-  .key[data-pressed],
+  /* T1: a fill in place of the growth, so a press still shows. */
+  .key:active:not(.is-disabled),
+  .key[data-pressed]:not(.is-disabled) {
+    background: var(--fill);
+  }
+
+  .key:active .key__face,
+  .key[data-pressed] .key__face {
+    transform: none;
+  }
+
+  /* T2: the fill tint only, no scale. */
   .chip:active,
   .chip[data-pressed] {
     transform: none;

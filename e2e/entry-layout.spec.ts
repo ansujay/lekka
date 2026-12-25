@@ -407,7 +407,7 @@ test('⌫ and ✓ are a matching pair, centred with the 0 and their columns, and
   const m = await page.evaluate(() => {
     const key = (id: string) => document.querySelector<HTMLElement>(`[data-testid="key-${id}"]`)!;
     const mid = (r: DOMRect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width });
-    const disc = getComputedStyle(key('save'), '::before');
+    const disc = getComputedStyle(key('save').querySelector('.key__face')!, '::before');
     return {
       back: mid(key('backspace').querySelector('path')!.getBoundingClientRect()),
       check: mid(key('save').querySelector('svg')!.getBoundingClientRect()),
@@ -440,4 +440,49 @@ test('the Repeat field shows the focus ring for the keyboard, not after a tap', 
   await page.keyboard.press('Shift');
   await expect(repeat).toHaveCSS('outline-style', 'solid');
   await expect(repeat).toHaveCSS('outline-offset', '-5px');
+});
+
+for (const reduced of [false, true]) {
+  test(`typing ${reduced ? 'with Reduce Motion: a fill, nothing grows' : 'feels alive: the digit grows, the amount swells, no fill'}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const key = page.getByTestId('key-8');
+    const box = (await key.boundingBox())!;
+    await page.evaluate(() => {
+      const calls: string[] = [];
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
+        if (this.getAttribute('data-testid') === 'amount') calls.push(JSON.stringify(args[0]));
+        return animate.apply(this, args);
+      };
+      (window as unknown as { __swells: string[] }).__swells = calls;
+    });
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(page.getByTestId('amount')).toHaveText('₹8');
+    await expect(key.locator('.key__face')).toHaveCSS('transform', reduced ? 'none' : 'matrix(1.35, 0, 0, 1.35, 0, 0)');
+    if (!reduced) await expect(key).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    else await expect(key).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    // The key keeps its size, so its neighbours keep theirs to the touch.
+    expect(await key.boundingBox()).toEqual(box);
+    await page.mouse.up();
+    await expect(key).not.toHaveAttribute('data-pressed');
+    // Deleting does not swell the amount.
+    await page.getByTestId('key-backspace').click();
+    await expect(page.getByTestId('amount')).toHaveText('₹0');
+    expect(await page.evaluate(() => (window as unknown as { __swells: string[] }).__swells.length)).toBe(reduced ? 0 : 1);
+  });
+}
+
+test('the longest amount stays inside the tile at the top of its swell', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/lekka/');
+  await startFresh(page);
+  for (let i = 0; i < 9; i++) await page.getByTestId('key-8').click();
+  const m = await page.getByTestId('amount').evaluate((el) => ({
+    num: (el as HTMLElement).offsetWidth * 1.09,
+    tile: el.closest<HTMLElement>('.tile')!.offsetWidth,
+  }));
+  expect(m.num).toBeLessThanOrEqual(m.tile);
 });

@@ -169,3 +169,8 @@ They are settled: do not change them without asking the owner.
     this device may clear the data and to back up regularly. The Snapshots
     note says when they are taken: before the first change of a day, so a day
     without changes has none.
+25. **Typing feels livelier** (2026-12-25). The owner found typing in Nudget
+    more fun: numerals grow as you type. After trying versions on the phone,
+    they chose both: the digit on the key grows under the finger, and the
+    amount swells slightly with each digit. The grey fill behind a pressed
+    key is gone. The digit still registers and shows on touch-down.
