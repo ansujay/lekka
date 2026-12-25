@@ -161,3 +161,11 @@ They are settled: do not change them without asking the owner.
     Both are now solid shapes about 28px wide, centred on the 0's line, and
     both dim when there is nothing to delete or save. The ✓ need not be the
     loudest key: with Submit Expense When Tagged on, tapping a tag saves.
+24. **Settings shows storage protection only when it is missing**
+    (2026-12-25). The owner found the "Persistent Storage" row unclear, and
+    "Last Backup" repeated the value on Back Up Now, so both rows are gone
+    (BRIEF §7.6 lists them). The last-backup date stays on Back Up Now. If the
+    browser has not granted persistent storage, a line under Data says that
+    this device may clear the data and to back up regularly. The Snapshots
+    note says when they are taken: before the first change of a day, so a day
+    without changes has none.

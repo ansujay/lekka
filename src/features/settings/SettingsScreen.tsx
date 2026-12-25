@@ -38,12 +38,6 @@ const THEMES: readonly { id: ThemeChoice; label: string }[] = [
   { id: 'dark', label: 'Dark' },
 ];
 
-const PERSIST_TEXT: Record<PersistStatus, string> = {
-  protected: 'Protected',
-  'not-protected': 'Not Protected',
-  unknown: 'Unknown',
-};
-
 /**
  * The last status read, for the session: Settings mounts again on each visit
  * and its scroll offset is put back before paint, so whatever it shows must
@@ -376,7 +370,7 @@ function SettingsRoot({ push }: { readonly push: Push }) {
         <li className="group__row group__row--action">
           <button type="button" className="row-action" disabled={!ready} onClick={onBackup}>
             <span>Back Up Now</span>
-            <span className="row-action__value">Last: {lastBackupText(backup.daysSinceBackup)}</span>
+            <span className="row-action__value" data-testid="last-backup">Last: {lastBackupText(backup.daysSinceBackup)}</span>
           </button>
         </li>
         <li className="group__row group__row--action">
@@ -395,33 +389,20 @@ function SettingsRoot({ push }: { readonly push: Push }) {
           </button>
         </li>
       </ul>
+      {persist === 'not-protected' && (
+        <p className="group-footer" data-testid="persist-advice">
+          This device may clear Lekka’s data when space is low. Back up regularly.
+        </p>
+      )}
       <p className="status-line" role="status" aria-live="polite">
         {message}
       </p>
-      <ul className="group">
-        <li className="group__row">
-          <span>Last Backup</span>
-          <span className="group__value" data-testid="last-backup">
-            {lastBackupText(backup.daysSinceBackup)}
-          </span>
-        </li>
-        <li className="group__row">
-          <span>Persistent Storage</span>
-          <span className="group__value" data-testid="persist-status">
-            {persist ? PERSIST_TEXT[persist] : '…'}
-          </span>
-        </li>
-      </ul>
-      {persist === 'not-protected' && (
-        <p className="group-footer" data-testid="persist-advice">
-          The browser may clear this app’s data when storage runs low, so back up regularly.
-        </p>
-      )}
 
       <h2 className="group-title">Snapshots</h2>
       <SnapshotList onDone={setMessage} />
       <p className="group-footer">
-        Snapshots guard against mistakes. They live on this device, so only a backup protects against losing it.
+        Taken before your first change each day, to undo mistakes. They live on this device, so only a backup protects
+        against losing it.
       </p>
 
       <ul className="group">
