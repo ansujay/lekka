@@ -1,7 +1,7 @@
 import { expect, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
 import { serializeBackup } from '../src/core/backup.ts';
 import { seedTags } from '../src/core/tags.ts';
-import { defaultSettings, type Entry, type LocalDate, type Series } from '../src/core/types.ts';
+import { defaultSettings, type Entry, type LocalDate, type Series, type Settings } from '../src/core/types.ts';
 
 export function collectErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -147,6 +147,28 @@ export function syntheticBackup(entries: number, opts: { idPrefix?: string; expo
     { tags, entries: list, series },
     defaultSettings('synthetic-device'),
     opts.exportedAt ?? Date.UTC(2026, 11, 1),
+  );
+}
+
+/**
+ * The settings record in lekka-db. A change shows at once but is stored a
+ * moment later (longer on a slow disk), so poll this before a reload.
+ */
+export function storedSettings(page: Page): Promise<Partial<Settings>> {
+  return page.evaluate(
+    () =>
+      new Promise<Partial<Settings>>((resolve, reject) => {
+        const req = indexedDB.open('lekka-db');
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const get = db.transaction('settings', 'readonly').objectStore('settings').get('settings');
+          get.onsuccess = () => {
+            db.close();
+            resolve((get.result as Partial<Settings> | undefined) ?? {});
+          };
+        };
+      }),
   );
 }
 
