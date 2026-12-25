@@ -7,7 +7,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 // Background: a slight vertical gradient around the accent (#4646d2).
 const BG_TOP = [0x5c, 0x5c, 0xe6];
 const BG_BOTTOM = [0x3b, 0x3b, 0xc2];
-const FG = [0xff, 0xff, 0xff];
+const INK = [0xff, 0xff, 0xff];
+const GOLD = [0xff, 0xc9, 0x4a];
 
 /** Background colour at height t (0 top, 1 bottom) of the full-bleed square. */
 function bg(t) {
@@ -15,11 +16,13 @@ function bg(t) {
 }
 
 // Shapes in a 100-unit square. rr = rounded rect, c = circle. The L is 16
-// thick with round ends; the coin's top and right edges line up with the L's.
+// thick with round ends. Its arms are equal and the coin is on the diagonal, so
+// the mark is symmetric and centred (owner, 2026-12-25). Shapes do not overlap
+// in different colours.
 const SHAPES = [
-  { t: 'rr', x: 28.5, y: 22, w: 16, h: 55.5, r: 8 },
-  { t: 'rr', x: 28.5, y: 61.5, w: 47.5, h: 16, r: 8 },
-  { t: 'c', cx: 64, cy: 34, r: 12 },
+  { t: 'rr', x: 24, y: 24, w: 16, h: 52, r: 8, color: INK },
+  { t: 'rr', x: 24, y: 60, w: 52, h: 16, r: 8, color: INK },
+  { t: 'c', cx: 64, cy: 36, r: 12, color: GOLD },
 ];
 
 function inside(s, x, y) {
@@ -36,19 +39,24 @@ function render(size, scale) {
     raw[py * (size * 4 + 1)] = 0;
     for (let px = 0; px < size; px++) {
       let cov = 0;
+      let fg = INK;
       for (let sy = 0; sy < SS; sy++) {
         for (let sx = 0; sx < SS; sx++) {
           const ux = ((px + (sx + 0.5) / SS) / size) * 100;
           const uy = ((py + (sy + 0.5) / SS) / size) * 100;
           const x = (ux - 50) / scale + 50;
           const y = (uy - 50) / scale + 50;
-          if (SHAPES.some((s) => inside(s, x, y))) cov++;
+          const hit = SHAPES.find((s) => inside(s, x, y));
+          if (hit) {
+            cov++;
+            fg = hit.color;
+          }
         }
       }
       const a = cov / (SS * SS);
       const o = py * (size * 4 + 1) + 1 + px * 4;
       const back = bg((py + 0.5) / size);
-      for (let i = 0; i < 3; i++) raw[o + i] = Math.round(back[i] * (1 - a) + FG[i] * a);
+      for (let i = 0; i < 3; i++) raw[o + i] = Math.round(back[i] * (1 - a) + fg[i] * a);
       raw[o + 3] = 255;
     }
   }
@@ -97,6 +105,6 @@ writeFileSync('public/icons/apple-touch-icon.png', png(180, 1));
 const hex = (rgb) => `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
 writeFileSync(
   'public/icons/icon.svg',
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="lk-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hex(BG_TOP)}"/><stop offset="1" stop-color="${hex(BG_BOTTOM)}"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#lk-bg)"/><path d="M36.5 30v39.5H68" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><circle cx="64" cy="34" r="12" fill="#fff"/></svg>\n`,
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="lk-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hex(BG_TOP)}"/><stop offset="1" stop-color="${hex(BG_BOTTOM)}"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#lk-bg)"/><path d="M32 32v36H68" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><circle cx="64" cy="36" r="12" fill="#ffc94a"/></svg>\n`,
 );
 console.log('icons written');

@@ -199,3 +199,7 @@ They are settled: do not change them without asking the owner.
     highlights, high contrast. The choice is a setting (`palette`), so
     backups carry it. The schema version stays 1: a missing or unknown theme
     means Lekka and never stops a restore.
+30. **App icon: gold coin, symmetric L** (2026-12-25, version 1.1). The coin
+    was white and read as a dot; it is now gold. The L's arms are equal, so
+    the coin sits on its diagonal with the same gap on both sides. Installed
+    apps keep the icon they were added with.

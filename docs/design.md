@@ -918,9 +918,9 @@ because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: no
   titles, `--accent` / `--expense`); Tag outline (18px, `--label-3`, a tag
   without an emoji).
 - Signs in text stay text: "+ Income" / "− Expense", signed amounts, "·".
-- App icon (`scripts/make-icons.mjs`): a white L (16 thick, round ends) and
-  a coin (r=12, top and right edges level with the L's) on a vertical
-  gradient #5c5ce6 → #3b3bc2; maskable variant drawn at 0.78.
+- App icon (`scripts/make-icons.mjs`): a white L (16 thick, round ends, arms
+  of 52) and a gold coin (#ffc94a, r=12, on the L's diagonal, its top and
+  right edges level with the L's), centred on a vertical gradient #5c5ce6 → #3b3bc2; maskable variant drawn at 0.78.
 
 ### 8.16 Pushed pages (Settings)
 
