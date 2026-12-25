@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors, nav, restoreFile, startFresh, syntheticBackup } from './helpers.ts';
+import { collectErrors, nav, restoreFile, startFresh, storedSettings, syntheticBackup } from './helpers.ts';
 
 const TABS = ['Transactions', 'Insights', 'History', 'Settings'] as const;
 
@@ -74,6 +74,7 @@ test('both themes render, and the chosen theme persists', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(await bg()).toBe('rgb(242, 242, 246)');
   // Stored in settings: a reload keeps it.
+  await expect.poll(() => storedSettings(page)).toMatchObject({ theme: 'light' });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await nav(page).getByRole('button', { name: 'Settings' }).click();
@@ -134,6 +135,7 @@ test('a colour theme applies everywhere, in light and dark, and persists', async
   await themes.getByRole('radio', { name: 'Nudget' }).click();
 
   // Stored in settings: a reload keeps it, and the tile has the theme's own colours.
+  await expect.poll(() => storedSettings(page)).toMatchObject({ palette: 'nudget', theme: 'light' });
   await page.reload();
   await expect(html).toHaveAttribute('data-palette', 'nudget');
   const tile = page.getByTestId('amount-tile');
