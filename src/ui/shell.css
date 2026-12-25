@@ -88,6 +88,12 @@ textarea:focus-visible {
   outline: none;
 }
 
+/* iOS also matches :focus-visible on a tapped select. The ring is for the
+   keyboard: main.tsx sets data-pointer while touch or mouse came last. */
+:root[data-pointer] select:focus-visible {
+  outline: none;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

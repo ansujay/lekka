@@ -424,3 +424,20 @@ test('⌫ and ✓ are a matching pair, centred with the 0 and their columns, and
   await back.click();
   await expect(back).toHaveAttribute('aria-disabled', 'true');
 });
+
+test('the Repeat field shows the focus ring for the keyboard, not after a tap', async ({ page }) => {
+  await page.goto('/lekka/');
+  await startFresh(page);
+  await page.getByTestId('options-button').click();
+  const repeat = page.getByTestId('options-sheet').getByLabel('Repeat');
+  await expect(repeat).toBeVisible();
+  // iOS focuses a tapped select as :focus-visible; focus() from script does the same here.
+  await repeat.dispatchEvent('pointerdown');
+  await repeat.evaluate((el) => (el as HTMLSelectElement).focus());
+  await expect(repeat).toBeFocused();
+  await expect(repeat).toHaveCSS('outline-style', 'none');
+  // A key brings the ring back, inside the group so nothing cuts it off.
+  await page.keyboard.press('Shift');
+  await expect(repeat).toHaveCSS('outline-style', 'solid');
+  await expect(repeat).toHaveCSS('outline-offset', '-5px');
+});
