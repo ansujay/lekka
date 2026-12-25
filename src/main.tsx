@@ -21,6 +21,15 @@ const noZoom = (e: Event): void => e.preventDefault();
 document.addEventListener('gesturestart', noZoom, { passive: false });
 document.addEventListener('gesturechange', noZoom, { passive: false });
 
+// iOS matches :focus-visible on a <select> that was tapped, so the keyboard's
+// focus ring showed around it. Note which kind of input came last; shell.css
+// draws no ring on a select after a touch or click.
+const byPointer = (on: boolean) => (): void => {
+  document.documentElement.toggleAttribute('data-pointer', on);
+};
+document.addEventListener('pointerdown', byPointer(true), { capture: true, passive: true });
+document.addEventListener('keydown', byPointer(false), { capture: true });
+
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
 createRoot(root).render(

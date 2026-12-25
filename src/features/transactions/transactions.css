@@ -870,6 +870,12 @@
   right: 15px;
 }
 
+/* The ring follows the pill, not the clear border around it, so the group's
+   edge does not cut it off. */
+.options__row select.pill-input:focus-visible {
+  outline-offset: -5px;
+}
+
 .options__done .btn {
   width: 100%;
 }

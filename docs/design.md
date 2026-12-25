@@ -758,7 +758,9 @@ Restore / Delete, Archived toggle, a button value pill, an unselected
 segment); others `filter: brightness(.94)` (dark 1.15) and scale .98.
 Disabled: opacity .4 and `aria-disabled`. Focus (every control but text
 fields): `outline: 3px solid var(--focus-ring); outline-offset: 2px` on
-`:focus-visible` only. `:hover` styles sit inside `@media (hover: hover)`,
+`:focus-visible` only; a menu field (`<select>`) shows it only when the
+keyboard was used last, because iOS matches `:focus-visible` on a tapped one.
+`:hover` styles sit inside `@media (hover: hover)`,
 because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: none`
 (no link preview or callout on a long press); text fields keep their menu.
 
