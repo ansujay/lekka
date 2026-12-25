@@ -13,7 +13,7 @@ import { periodContaining } from '../src/core/periods.ts';
 import type { Dataset, Entry, LocalDate, Series, Tag } from '../src/core/types.ts';
 import { moneyExact, rupeesText } from '../src/features/import/importView.ts';
 import { seedTags } from '../src/core/tags.ts';
-import { collectErrors, nav, openSettings, startFresh, watchCsp } from './helpers.ts';
+import { collectErrors, nav, openData, openSettings, startFresh, watchCsp } from './helpers.ts';
 
 const TZ = 'Asia/Kolkata';
 /** Chromium lists this zone as Asia/Calcutta; the screen shows its current name. */
@@ -198,6 +198,7 @@ test('import and review: pick, edit, confirm, figures match the file; a repeat i
   await expect(page.getByRole('region', { name: 'Snapshots' })).toHaveCount(0);
 
   // A second import is not offered: restore the pre-import snapshot instead.
+  await openData(page);
   await page.getByRole('button', { name: 'Import from Nudget' }).click();
   await expect(page.getByTestId('import-prior')).toContainText('Already Imported');
   await expect(page.getByTestId('import-files')).toHaveCount(0);
@@ -285,6 +286,7 @@ test('Start Fresh, add an expense, then import: seed tags are matched, the data 
   await addExpense('280', 'Food');
 
   await openSettings(page);
+  await openData(page);
   await page.getByRole('button', { name: 'Import from Nudget' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Import from Nudget' })).toBeVisible();
   await pickFiles(page, [
@@ -362,7 +364,9 @@ test('Start Fresh, add an expense, then import: seed tags are matched, the data 
   // Something entered after the import: undoing the import says it will go too.
   await nav(page).getByRole('button', { name: 'Transactions' }).click();
   await addExpense('90', 'Food');
-  await openSettings(page);
+  // The import was opened from Manage Data, and Settings keeps its place.
+  await nav(page).getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('region', { name: 'Manage Data' })).toBeVisible();
   await page.getByRole('button', { name: 'Import from Nudget' }).click();
   await expect(page.getByTestId('import-prior')).toContainText('Already Imported');
   await expect(page.getByText('1 item added since would be removed')).toBeVisible();

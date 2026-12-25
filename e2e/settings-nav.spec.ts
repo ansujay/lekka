@@ -6,6 +6,8 @@ import { expect, test, type CDPSession, type Locator, type Page } from '@playwri
 import {
   collectErrors,
   nav,
+  backToSettings,
+  openData,
   openSettings,
   openTagsPage,
   openTagsSheet,
@@ -131,12 +133,17 @@ test.describe('Settings rows', () => {
       await expect(row).toHaveClass(/row-action--nav/);
       await expect(row.locator('.row-action__chev')).toHaveCount(1);
     }
-    for (const name of ['Back Up Now', 'Restore from Backup…', 'Export CSV', 'Import from Nudget…']) {
+    await expect(page.getByRole('button', { name: /^Manage Data/ })).toHaveClass(/row-action--nav/);
+    // The tasks themselves are on Manage Data.
+    await expect(page.getByRole('button', { name: /^(Back Up Now|Restore from|Export CSV|Import from|Delete All)/ })).toHaveCount(0);
+    await openData(page);
+    for (const name of ['Back Up Now', 'Restore from Backup…', 'Export CSV', 'Import from Nudget…', 'Delete All Data…']) {
       const row = page.getByRole('button', { name: new RegExp(`^${name}`) });
       await expect(row).toBeVisible();
       await expect(row).not.toHaveClass(/row-action--nav/);
       await expect(row.locator('.row-action__chev')).toHaveCount(0);
     }
+    await backToSettings(page);
     // No link out of the app any more.
     await expect(page.locator('a[href$="diag.html"]')).toHaveCount(0);
   });
@@ -156,6 +163,8 @@ test.describe('pushed pages', () => {
     const errors = collectErrors(page);
     await page.goto('/lekka/');
     await startFresh(page);
+    // Short enough that Settings scrolls.
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 393, height: 560 });
     await openSettings(page);
     const row = page.getByRole('button', { name: 'Income Tags', exact: true });
     await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -173,7 +182,7 @@ test.describe('pushed pages', () => {
     expect(await names(sub)).toEqual(['Salary', 'Bonus', 'Gift']);
     // The page starts at the top, and the root's content is out of the way.
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-    await expect(page.getByRole('button', { name: 'Export CSV' })).toBeHidden();
+    await expect(page.getByRole('button', { name: /^Manage Data/ })).toBeHidden();
 
     await sub.getByRole('button', { name: 'Back to Settings' }).click();
     await expect(sub).toBeHidden();
@@ -340,7 +349,7 @@ test.describe('pushed pages', () => {
     await sub.getByRole('button', { name: 'Back to Settings' }).click();
     await expect(settingsTitle(page)).toBeVisible();
     // Its styles stay inside it: the root's rows are unchanged.
-    await expect(page.getByRole('button', { name: 'Export CSV' })).toHaveCSS('border-radius', '0px');
+    await expect(page.getByRole('button', { name: /^Manage Data/ })).toHaveCSS('border-radius', '0px');
     expect(await csp()).toEqual([]);
     expect(errors).toEqual([]);
   });

@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   collectErrors,
   nav,
+  openData,
   openSettings,
   openTagsSheet,
   restoreFile,
@@ -361,6 +362,7 @@ test.describe('sheet', () => {
     await page.goto('/lekka/');
     await startFresh(page);
     await openSettings(page);
+    await openData(page);
     await page.getByTestId('restore-file').setInputFiles({
       name: 'lekka-backup-2026-12-01.json',
       mimeType: 'application/json',

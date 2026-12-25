@@ -184,3 +184,9 @@ They are settled: do not change them without asking the owner.
     kept (#13), they would push everything below them far down, so Settings
     now has one Snapshots row with the latest one's day, and the list with
     Restore is on a pushed page.
+28. **Data tasks are on Manage Data** (2026-12-25). BRIEF §7.6 lists Back Up
+    Now, Restore from Backup, Export CSV, Import from Nudget and Delete All
+    Data in Settings' Data section. The owner moved them to a pushed page;
+    its row in Settings shows the last backup's day. When a backup is due,
+    the card at the top of Settings still has its own Back Up Now, and an
+    empty device still offers Restore first, on the Welcome screen.
