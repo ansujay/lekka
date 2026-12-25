@@ -11,7 +11,7 @@ import { listSnapshots } from '../storage/snapshots';
 import { channelHub, counterIds, freshFactory, movableClock, spyTransactions, testApp } from '../test-support/storage';
 import { figuresForPeriod } from '../core/figures';
 import { periodContaining, periodsBetween } from '../core/periods';
-import { backupStatus, selectIndex } from './selectors';
+import { backupStatus, lastBackupText, selectBackupStatus, selectIndex } from './selectors';
 
 const D = (s: string) => s as LocalDate;
 const DAY = 86_400_000;
@@ -601,8 +601,26 @@ describe('backup reminder', () => {
   });
   it('is due 7 days after the last backup', () => {
     const ds = { tags: [], entries: entries(1, T0 - 10 * DAY), series: [] };
-    expect(backupStatus(ds, settings(T0 - 6 * DAY - 1000), undefined, T0)).toMatchObject({ due: false, daysSinceBackup: 6, newEntries: 0 });
+    expect(backupStatus(ds, settings(T0 - 6 * DAY), undefined, T0)).toMatchObject({ due: false, daysSinceBackup: 6, newEntries: 0 });
     expect(backupStatus(ds, settings(T0 - 7 * DAY), undefined, T0)).toMatchObject({ due: true, daysSinceBackup: 7 });
+  });
+  it('counts calendar days: yesterday afternoon is Yesterday this morning, not Today', () => {
+    const ds = { tags: [], entries: entries(1, T0 - 10 * DAY), series: [] };
+    const backedUp = new Date(2026, 11, 24, 14, 22).getTime();
+    const label = (now: Date): string => lastBackupText(backupStatus(ds, settings(backedUp), undefined, now.getTime()).daysSinceBackup);
+    expect(label(new Date(2026, 11, 24, 23, 59))).toBe('Today');
+    expect(label(new Date(2026, 11, 25, 0, 0))).toBe('Yesterday');
+    expect(label(new Date(2026, 11, 25, 8, 23))).toBe('Yesterday');
+    expect(label(new Date(2026, 11, 26, 8, 23))).toBe('2 days ago');
+  });
+  it('the remembered status is worked out again once the local day changes', () => {
+    const state = {
+      dataset: { tags: [], entries: entries(1, T0), series: [] },
+      settings: settings(new Date(2026, 11, 24, 14, 22).getTime()),
+      meta: {},
+    } as unknown as Parameters<typeof selectBackupStatus>[0];
+    expect(selectBackupStatus(state, new Date(2026, 11, 24, 23, 59).getTime()).daysSinceBackup).toBe(0);
+    expect(selectBackupStatus(state, new Date(2026, 11, 25, 0, 1).getTime()).daysSinceBackup).toBe(1);
   });
   it('is due after 50 new entries, whichever comes first', () => {
     const last = T0 - DAY;
