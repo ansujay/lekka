@@ -118,6 +118,15 @@ export default function EditLayer() {
 
 // ---------------------------------------------------------------------------
 
+/** "26 Dec 2026, 7:42 pm", in the device's time zone. */
+const addedAt = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
 type Confirm = null | 'discard' | 'apply' | 'deleteSeries';
 
 function EditSheet({
@@ -603,6 +612,12 @@ function EditSheet({
           <p id={`${ids}-problem`} className="edit__problem" role="alert">
             {showProblem && problem ? PROBLEM_TEXT[problem] : ''}
           </p>
+
+          {record.type === 'entry' && (
+            <p className="edit__note" data-testid="edit-added">
+              Added {addedAt.format(record.entry.createdAt)}
+            </p>
+          )}
 
           {repeating && (
             <p className="edit__note">

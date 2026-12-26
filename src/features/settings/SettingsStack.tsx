@@ -365,17 +365,19 @@ export function SettingsStack({
       if (e.cancelable) e.preventDefault();
       x = Math.max(0, t.clientX - startX);
       place(x);
-      const now = performance.now();
+      // The touch's own time, not the time it is handled: a busy moment must
+      // not make a quick flick look slow.
+      const now = e.timeStamp;
       samples.push({ t: now, x });
       while (samples.length > 2 && now - (samples[0] as { t: number }).t > 100) samples.shift();
     };
     /** Lets the page go: on to the pop or back, by position and speed; a cancelled touch always goes back. */
-    const settle = (cancelled: boolean): void => {
+    const settle = (cancelled: boolean, at = performance.now()): void => {
       const a = samples[0];
       const b = samples[samples.length - 1];
       samples = [];
       if (live.current !== 'drag') return;
-      const held = b ? performance.now() - b.t > 100 : true;
+      const held = b ? at - b.t > 100 : true;
       const v = a && b && !held ? ((b.x - a.x) / Math.max(b.t - a.t, 16)) * 1000 : 0;
       const w = el.offsetWidth;
       const complete = !cancelled && (v > FLICK || (x > w * COMPLETE_AT && v > -FLICK));
@@ -412,7 +414,7 @@ export function SettingsStack({
       id = null;
       if (!active) return;
       active = false;
-      settle(e.type === 'touchcancel');
+      settle(e.type === 'touchcancel', e.timeStamp);
     };
     el.addEventListener('touchstart', onStart, { passive: true });
     el.addEventListener('touchmove', onMove, { passive: false });

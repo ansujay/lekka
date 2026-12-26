@@ -9,6 +9,9 @@ export interface DiagnosticsOptions {
   readonly title?: boolean;
 }
 
+/** Whether location was already read since the app was opened (the page can be left and reopened). */
+let locationCheckedThisLaunch = false;
+
 /** Builds the checklist into `root` and starts the automatic checks. Returns a cleanup. */
 export function renderDiagnostics(root: HTMLElement, opts: DiagnosticsOptions = {}): () => void {
   const results = new Map<string, string>();
@@ -96,6 +99,81 @@ export function renderDiagnostics(root: HTMLElement, opts: DiagnosticsOptions = 
   }
   button(top, 'Copy results', copyResults, true);
   button(top, 'Run automatic checks again', () => runAuto());
+
+  // ---------- Location permission ----------
+  // Does iOS remember the permission for a Home Screen app? No web page can
+  // see the system's question, so the person says whether it appeared. Only the
+  // time, the outcome and that answer are kept (localStorage), never a place.
+  const LOC_KEY = 'lekka-diag-location';
+  interface LocCheck {
+    readonly at: number;
+    readonly launch: boolean;
+    readonly result: string;
+    readonly asked: boolean;
+  }
+  const locBox = section(
+    'Location permission test',
+    'Fully close Lekka, reopen it, tap Check Location, then say whether iOS asked for permission. Your location is not shown or saved.',
+  );
+  lines(locBox, ['location result', 'location log']);
+  function locLog(): LocCheck[] {
+    try {
+      const v: unknown = JSON.parse(localStorage.getItem(LOC_KEY) ?? '[]');
+      return Array.isArray(v) ? (v as LocCheck[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  function showLocLog(): void {
+    const log = locLog();
+    const when = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const rows = log.map(
+      (c) => `${when.format(c.at)}: ${c.asked ? 'iOS asked' : 'no popup'}, ${c.result}${c.launch ? '' : ' (same launch)'}`,
+    );
+    const asked = log.filter((c) => c.asked).length;
+    report('location log', log.length ? [`asked ${asked} of ${log.length}`, ...rows].join('\n') : 'empty');
+  }
+  /** The check waiting for an answer. */
+  let locPending: Omit<LocCheck, 'asked'> | null = null;
+  function answer(asked: boolean): void {
+    if (!locPending) {
+      report('location result', 'Tap Check Location first.');
+      return;
+    }
+    localStorage.setItem(LOC_KEY, JSON.stringify([...locLog(), { ...locPending, asked }].slice(-60)));
+    locPending = null;
+    report('location result', 'Saved in the log below.');
+    showLocLog();
+  }
+  async function locationCheck(): Promise<void> {
+    if (!('geolocation' in navigator)) {
+      report('location result', 'not available');
+      return;
+    }
+    locPending = null;
+    report('location result', 'Checking…');
+    const launch = !locationCheckedThisLaunch;
+    locationCheckedThisLaunch = true;
+    const t0 = performance.now();
+    const result = await new Promise<string>((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        (p) => resolve(`found, within ${Math.round(p.coords.accuracy)} m`),
+        (e) => resolve(['', 'denied', 'not found', 'timed out'][e.code] ?? 'failed'),
+        { enableHighAccuracy: false, maximumAge: 0, timeout: 20000 },
+      );
+    });
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    locPending = { at: Date.now(), launch, result: `${result}, ${secs} s` };
+    report('location result', `${result}, ${secs} s. Did iOS ask for permission? Tap an answer.`);
+  }
+  button(locBox, 'Check Location', locationCheck, true);
+  button(locBox, 'iOS Asked', () => answer(true));
+  button(locBox, 'No Popup', () => answer(false));
+  button(locBox, 'Clear Log', () => {
+    localStorage.removeItem(LOC_KEY);
+    showLocLog();
+  });
+  showLocLog();
 
   // ---------- 1. Environment ----------
   const envBox = section('1. Environment');
