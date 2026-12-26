@@ -23,7 +23,30 @@
      figure (about 125% on a phone): then one column, in rem so it follows the text. */
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: var(--sp-3);
+}
+
+/*
+ * All closed cards are one height, across rows too (a longer sentence made
+ * Budget taller). Not while a card is open or still closing, or every row
+ * would be as tall as its chart.
+ */
+.insights__summary:not(:has(.icard.is-open, .collapse[data-closing])) {
+  grid-auto-rows: 1fr;
+}
+
+/* A closing chart must not stretch the cards beside it. */
+.insights__summary:has(.collapse[data-closing]) {
   align-items: start;
+}
+
+/* The button fills its card, so the pressed fill and the tap area do too. */
+.insights__summary .icard {
+  display: flex;
+  flex-direction: column;
+}
+
+.insights__summary .icard__head {
+  flex: 1 0 auto;
 }
 
 .insights__tags {
@@ -527,10 +550,14 @@
 
 @media (min-width: 900px) and (min-height: 500px) {
   /*
-   * Content is capped at 720px, so four across would be 160px cards with
-   * six-line sentences. Two across keeps the phone rhythm at a larger size;
-   * highlights stay one grouped card (three across clipped their figures).
+   * Closed cards sit four across. With one open, the other pair goes two
+   * across, so it fills its row. Highlights stay one grouped card (three
+   * across clipped their figures).
    */
+  .insights__summary:has(.icard.is-open) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .icard__figure {
     font-size: var(--fs-title-1);
   }

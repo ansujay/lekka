@@ -7,7 +7,7 @@ All data stays in the browser on each device; the hosted site is static files.
 
 ## Status
 
-Version 1.1.3. Every phase of the brief is built.
+Version 1.1.4. Every phase of the brief is built.
 
 - Transactions: keypad entry, tags, note, repeating items, budget header.
 - History: virtualised list, filters, grouping, edit and delete.

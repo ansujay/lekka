@@ -663,8 +663,9 @@ nothing moves after first paint.
 - Card: `--surface`, radius `--r-lg`, padding 16, `--shadow-1`. A card that
   expands is a button with `aria-expanded`.
 - **Summary cards** (Budget, Spending, Income, Savings): 2 × 2 grid, gap 12,
-  on phone and on wide (Insights is capped at 720px, so four across would be
-  160px cards with six-line sentences). An open card spans the full row,
+  on phone; four across on wide, and 2 × 2 there too while a card is open.
+  Closed cards are all one height, whatever their sentences' lengths; while a
+  card is open, only cards in the same row match. An open card spans the full row,
   and so does its row partner (cards pair 1+2 and 3+4), collapsed: the grid
   never leaves a half-empty row and the reading order never changes (dense
   packing was rejected because it moves cards). A full-width card uses the
