@@ -210,3 +210,16 @@ They are settled: do not change them without asking the owner.
     row first. The switch is refused while another Lekka window is open
     (its files would be removed), and after 5 seconds without an answer the
     row asks to close and reopen.
+32. **"Added" time on a transaction** (2026-12-26, version 1.1.3). Edit
+    Transaction shows when a one-off entry was added (`createdAt`, which for
+    Nudget imports is the time in the export). It is not editable, and
+    repeating items have none.
+33. **Location: test first** (2026-12-26). The owner wants each entry to
+    record where it was made, with no popup after the first permission. It is
+    not documented whether iOS remembers the permission for a Home Screen
+    app, so Device Diagnostics has a temporary test that logs whether iOS
+    asked, never the place. Remove it once the question is settled. The
+    feature is not built. If it is,
+    Location on an entry opens that spot in Apple Maps (no embedded map).
+    The owner accepts that the tap shares that one place with Apple, an
+    exception to "no network calls with user data" for this feature only.

@@ -343,6 +343,19 @@ test.describe('Edit Transaction', () => {
     await expect.poll(async () => (await readDb(page)).entries.find((e) => e.id === 's-e-2')?.deletedAt).toBeUndefined();
   });
 
+  test('an entry says when it was added; a repeating item does not', async ({ page }) => {
+    await boot(page, smallBackup());
+    const list = await openHistory(page);
+    const home = list.getByRole('button', { name: /^Home, repeating monthly/ }).first();
+    await home.click();
+    await expect(sheet(page).getByTestId('edit-sheet')).toBeVisible();
+    await expect(sheet(page).getByTestId('edit-added')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(sheet(page)).toBeHidden();
+    await list.getByRole('button', { name: /^Food, ₹280, 14 Dec, note: lunch$/ }).click();
+    await expect(sheet(page).getByTestId('edit-added')).toHaveText(/^Added \d{1,2} \w{3,4} \d{4}, \d{1,2}:\d{2} [ap]m$/i);
+  });
+
   test('edit a series from a date onward: the old series ends the day before, a new one starts (BRIEF §11)', async ({ page }) => {
     await boot(page, smallBackup());
     const list = await openHistory(page);

@@ -39,13 +39,18 @@ async function restingX(el: Locator): Promise<number> {
 async function touchDrag(cdp: CDPSession, points: readonly { x: number; y: number }[], hold = 0): Promise<void> {
   const [first, ...rest] = points;
   if (!first) return;
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] });
+  // Each touch carries its own time, 16 ms apart, so the finger's speed does
+  // not depend on how busy the machine running the test is.
+  let at = Date.now() / 1000;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first], timestamp: at });
   for (const p of rest) {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] });
+    at += 0.016;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p], timestamp: at });
     await new Promise((r) => setTimeout(r, 16));
   }
   if (hold) await new Promise((r) => setTimeout(r, hold));
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  at += (hold || 1) / 1000;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: at });
 }
 
 function line(from: { x: number; y: number }, to: { x: number; y: number }, steps: number) {
@@ -561,6 +566,29 @@ test.describe('pushed pages: interruptions and edits', () => {
     await expect(alert).toBeHidden();
   });
 
+  test('the location test logs whether iOS asked, and never the place', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'location is emulated in Chromium');
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ latitude: 12.3456, longitude: 65.4321, accuracy: 30 });
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    await page.getByRole('button', { name: 'Device Diagnostics' }).click();
+    const diag = page.getByTestId('diagnostics');
+    await expect(diag).toContainText('location log: empty');
+    await diag.getByRole('button', { name: 'Check Location' }).click();
+    await expect(diag).toContainText('found, within 30 m');
+    await diag.getByRole('button', { name: 'No Popup' }).click();
+    await expect(diag).toContainText('asked 0 of 1');
+    const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+    expect(stored).toContain('lekka-diag-location');
+    expect(stored).not.toMatch(/12\.34|65\.43/);
+    await page.reload();
+    await openSettings(page);
+    await page.getByRole('button', { name: 'Device Diagnostics' }).click();
+    await expect(diag).toContainText('asked 0 of 1');
+  });
+
   test('wide: the page sits in the content column beside the sidebar', async ({ page, isMobile }) => {
     test.skip(isMobile, 'wide layout');
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -623,6 +651,27 @@ test.describe('edge swipe back (touch)', () => {
     expect(await names(sub)).toEqual(['Salary', 'Bonus', 'Gift']);
 
     // Short, but fast and rightward: a flick.
+    await touchDrag(cdp, line({ x: 6, y: 420 }, { x: 96, y: 420 }, 3));
+    await expect(sub).toBeHidden();
+    await expect(settingsTitle(page)).toBeVisible();
+  });
+
+  test('a quick flick pops even when the app is busy', async ({ page }) => {
+    await page.goto('/lekka/');
+    await startFresh(page);
+    const sub = await openTagsPage(page, 'Income');
+    // Every move is handled 120 ms late: the finger's own times still say it was fast.
+    await page.evaluate(() => {
+      document.addEventListener(
+        'touchmove',
+        () => {
+          const until = performance.now() + 120;
+          while (performance.now() < until);
+        },
+        { capture: true, passive: true },
+      );
+    });
+    const cdp = await page.context().newCDPSession(page);
     await touchDrag(cdp, line({ x: 6, y: 420 }, { x: 96, y: 420 }, 3));
     await expect(sub).toBeHidden();
     await expect(settingsTitle(page)).toBeVisible();
