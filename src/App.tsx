@@ -237,20 +237,6 @@ function Shell() {
   const backupDue = useAppState((s) => s.status === 'ready' && selectBackupStatus(s, now).due);
   const badge: TabId | null = backupDue && tab !== 'settings' ? 'settings' : null;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (!e.metaKey || e.ctrlKey || e.altKey) return;
-      const n = Number(e.key);
-      const target = Number.isInteger(n) ? TABS[n - 1] : undefined;
-      if (target) {
-        e.preventDefault();
-        go(target.id);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [go]);
-
   return (
     <div className="app">
       <Sidebar active={tab} badge={badge} onSelect={select} />

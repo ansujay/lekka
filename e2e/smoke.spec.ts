@@ -55,8 +55,35 @@ test('wide layout shows the sidebar instead of the tab bar', async ({ page, isMo
   await page.goto('/lekka/');
   await startFresh(page);
   await expect(page.locator('.sidebar')).toBeVisible();
+  // Every item, so its hover fill and click area, is as wide as the selected fill.
+  const fill = await page.locator('.sidebar__fill').boundingBox();
+  for (const item of await page.locator('.sidebar__item').all()) {
+    const box = await item.boundingBox();
+    expect([box?.x, box?.width]).toEqual([fill?.x, fill?.width]);
+  }
   await expect(page.locator('.tabbar')).toBeHidden();
 });
+
+for (const touch of [false, true]) {
+  test.describe(touch ? 'wide, touch' : 'wide, mouse', () => {
+    test.use({ viewport: { width: 1180, height: 820 }, hasTouch: touch, isMobile: touch });
+    test('the selected fill sits on the selected item', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'pointer type is emulated in Chromium only');
+      await page.goto('/lekka/');
+      await startFresh(page);
+      await nav(page).getByRole('button', { name: 'Settings' }).click();
+      const item = page.locator('.sidebar__item.is-active');
+      expect((await item.boundingBox())?.height).toBe(touch ? 44 : 36);
+      // Polled: the fill slides there.
+      await expect
+        .poll(async () => {
+          const [f, i] = [await page.locator('.sidebar__fill').boundingBox(), await item.boundingBox()];
+          return f && i ? Math.max(Math.abs(f.y - i.y), Math.abs(f.height - i.height)) : 99;
+        })
+        .toBeLessThan(0.5);
+    });
+  });
+}
 
 test('both themes render, and the chosen theme persists', async ({ page }) => {
   await page.goto('/lekka/');

@@ -483,9 +483,9 @@ test.describe('pushed pages: interruptions and edits', () => {
     sub = await openTagsPage(page, 'Expense');
     expect((await names(sub))[0]).toBe('Meals');
 
-    // Typed, then away to another tab by the keyboard shortcut (no blur first).
+    // Typed, then away to another tab without moving focus (a tap on iOS does not blur).
     await sub.getByRole('textbox', { name: 'Rename Groceries' }).fill('Market');
-    await page.keyboard.press('Meta+3');
+    await nav(page).getByRole('button', { name: 'History' }).evaluate((el: HTMLElement) => el.click());
     await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
     await nav(page).getByRole('button', { name: 'Settings' }).click();
     await expect(sub).toBeVisible();
@@ -503,7 +503,7 @@ test.describe('pushed pages: interruptions and edits', () => {
     expect(await names(sub)).toEqual(before);
     // The same, left by a tab switch (the row's own unmount, no blur at all).
     await sub.getByRole('textbox', { name: 'Rename Meals' }).fill('Market');
-    await page.keyboard.press('Meta+3');
+    await nav(page).getByRole('button', { name: 'History' }).evaluate((el: HTMLElement) => el.click());
     await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
     await nav(page).getByRole('button', { name: 'Settings' }).click();
     await expect(sub).toBeVisible();

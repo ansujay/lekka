@@ -321,11 +321,18 @@ textarea:focus-visible {
   font-weight: 700;
 }
 
+/* The items and the sliding fill share one height, so they stay aligned. */
+.sidebar__items {
+  --item-h: 36px;
+}
+
 .sidebar__item {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  height: 36px;
+  /* A button shrinks to its text by default: fill the column, as the selected fill does. */
+  width: calc(100% - 2 * var(--sp-2));
+  height: var(--item-h);
   margin: 0 var(--sp-2);
   padding: 0 var(--sp-3);
   border-radius: var(--r-sm);
@@ -334,8 +341,8 @@ textarea:focus-visible {
 }
 
 @media (pointer: coarse) {
-  .sidebar__item {
-    height: 44px;
+  .sidebar__items {
+    --item-h: 44px;
   }
 }
 
@@ -371,27 +378,16 @@ textarea:focus-visible {
   top: 0;
   left: var(--sp-2);
   right: var(--sp-2);
-  height: 36px;
+  height: var(--item-h);
   border-radius: var(--r-sm);
   background: var(--accent-tint);
-  transform: translateY(calc(var(--i) * 38px));
+  transform: translateY(calc(var(--i) * (var(--item-h) + 2px)));
   transition: transform var(--spring-soft-dur) var(--spring-soft);
   pointer-events: none;
 }
 
 .sidebar__item span {
   flex: 1;
-}
-
-.sidebar__kbd {
-  flex: none;
-  font: inherit;
-  font-size: var(--fs-footnote);
-  color: var(--label-3);
-}
-
-.sidebar__item.is-active .sidebar__kbd {
-  color: inherit;
 }
 
 @media (min-width: 900px) and (min-height: 500px) {

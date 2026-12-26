@@ -45,10 +45,6 @@ export function Sidebar({ active, badge = null, onSelect }: SidebarProps) {
             <TabIcon id={t.id} active={isActive} size={20} />
             <span>{t.label}</span>
             {badge === t.id && <NavBadge inline />}
-            <kbd className="sidebar__kbd" aria-hidden="true">
-              {'\u2318'}
-              {i + 1}
-            </kbd>
           </button>
         );
       })}
