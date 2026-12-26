@@ -1,5 +1,5 @@
 // Small shared pieces of the Insights cards.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Direction } from '../../core/projections';
 import type { ChartPoint } from '../../core/insights';
@@ -7,6 +7,7 @@ import type { PeriodType } from '../../core/types';
 import { formatMoney } from '../../core/money';
 import { BarChart, type ChartBar } from './BarChart';
 import { Chevron } from '../../ui/icons';
+import { ms } from '../../ui/motion';
 
 /** One up arrow, turned to show the direction (I2): down is 180°, flat is 90°. It turns on a spring. No comparison yet: a dash. */
 export function Arrow({ dir }: { readonly dir: Direction }) {
@@ -53,8 +54,21 @@ export function useSessionOpen(key: string): readonly [boolean, (open: boolean) 
 export function Collapse({ id, open, children }: { readonly id: string; readonly open: boolean; readonly children: ReactNode }) {
   const [seen, setSeen] = useState(open);
   if (open && !seen) setSeen(true);
+  // Marked until the closing animation ends: the summary grid waits for it
+  // before it makes its rows equal (insights.css).
+  const [was, setWas] = useState(open);
+  const [closing, setClosing] = useState(false);
+  if (open !== was) {
+    setWas(open);
+    setClosing(!open);
+  }
+  useEffect(() => {
+    if (!closing) return;
+    const t = window.setTimeout(() => setClosing(false), ms('dur-fast'));
+    return () => window.clearTimeout(t);
+  }, [closing]);
   return (
-    <div id={id} className="collapse" data-open={open}>
+    <div id={id} className="collapse" data-open={open} data-closing={closing || undefined}>
       <div className="collapse__inner" inert={!open}>
         {seen && children}
       </div>

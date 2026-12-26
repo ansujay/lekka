@@ -134,6 +134,54 @@ test.describe('Insights accessibility (C3)', () => {
   }
 });
 
+test.describe('Summary card sizes', () => {
+  for (const [name, width, height] of [
+    ['phone', 390, 844],
+    ['laptop', 1280, 800],
+  ] as const) {
+    test(`${name}: closed cards are one height, and an open one leaves no gap`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await seeded(page);
+      await openInsights(page);
+      const cards = page.locator('.insights__summary .icard');
+      await expect(cards).toHaveCount(4);
+      // Budget's sentence made longer than any other, whatever the font.
+      await page.getByTestId('summary-budget-sentence').evaluate((el) => {
+        el.textContent = 'A much longer sentence than the others have. '.repeat(4);
+      });
+      const boxes = () =>
+        cards.evaluateAll((els) =>
+          els.map((el) => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left, right: r.right, height: r.height, button: el.querySelector('button')!.getBoundingClientRect().height };
+          }),
+        );
+      const equal = async (): Promise<boolean> => {
+        const b = await boxes();
+        return b.every((x) => Math.abs(x.height - b[0]!.height) < 1 && Math.abs(x.button - x.height) < 1);
+      };
+      expect(await equal()).toBe(true);
+
+      const budget = page.getByTestId('summary-budget').getByRole('button').first();
+      await budget.click();
+      await expect(budget).toHaveAttribute('aria-expanded', 'true');
+      await expect
+        .poll(async () => {
+          const b = await boxes();
+          return b[0]!.height > b[2]!.height + 50;
+        })
+        .toBe(true);
+      const open = await boxes();
+      // Income and Savings together fill the row that Budget fills.
+      expect(Math.abs(open[2]!.left - open[0]!.left)).toBeLessThan(1);
+      expect(Math.abs(open[3]!.right - open[0]!.right)).toBeLessThan(1);
+
+      await budget.click();
+      await expect.poll(equal).toBe(true);
+    });
+  }
+});
+
 test.describe('Insights', () => {
   test('Budget headline equals the Transactions header in M view', async ({ page }) => {
     const errors = await seeded(page);
