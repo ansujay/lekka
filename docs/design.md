@@ -379,8 +379,9 @@ Dimensions are CSS px (= iOS points).
   window start 52px from the top to clear the window controls.
 - Items: 36px tall (pointer input), 8px side margin, radius `--r-sm`, icon
   20px + label `--fs-body`. Hover `--fill`. Selected: `--accent-tint` fill,
-  `--accent` icon and label. Keyboard: arrows move, Enter activates; ⌘1–⌘4
-  jump to the four destinations.
+  `--accent` icon and label. Hover and selected fills
+  span the column. Keyboard: arrows move, Enter activates. No ⌘1–⌘4: the
+  browser uses them for its own tabs (owner, 2026-12-26).
 
 ### 8.3 Large title and collapsed title
 
