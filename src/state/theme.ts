@@ -20,7 +20,25 @@ export const CHROME: Record<Palette, Record<'light' | 'dark', string>> = {
   monsoon: { light: '#ebeef1', dark: '#0a0e12' },
   kgf: { light: '#dccfb9', dark: '#030201' },
   ink: { light: '#f3f3f3', dark: '#000000' },
+  graphite: { light: '#ffffff', dark: '#1d1e20' },
 };
+
+/** What is on the page now, so that a repeat does nothing to the status bar. */
+let painted = '';
+
+/**
+ * iOS 26 ignores theme-color in an installed app. It takes the status bar's
+ * colour from the page, and looks again only when a fixed element at the top
+ * comes or goes, so the old theme's colour stayed until a tab switch. A strip
+ * in the new page colour, there for two frames, makes it look.
+ */
+function refreshStatusBar(): void {
+  const strip = document.createElement('div');
+  strip.className = 'status-tint';
+  strip.setAttribute('aria-hidden', 'true');
+  document.body.append(strip);
+  requestAnimationFrame(() => requestAnimationFrame(() => strip.remove()));
+}
 
 function paint(choice: ThemeChoice, palette: Palette): void {
   const root = document.documentElement;
@@ -33,10 +51,17 @@ function paint(choice: ThemeChoice, palette: Palette): void {
     const own = media.includes('dark') ? 'dark' : 'light';
     meta.content = CHROME[palette][choice === 'system' ? own : choice];
   }
+  painted = `${choice} ${palette}`;
 }
 
-export function applyTheme(choice: ThemeChoice, palette: Palette): void {
+/** `settled`: when the page shows the new colours, if a crossfade is running. */
+export function applyTheme(choice: ThemeChoice, palette: Palette, settled?: Promise<unknown>): void {
+  const before = painted;
   paint(choice, palette);
+  if (painted !== before) {
+    if (settled) void settled.then(refreshStatusBar, refreshStatusBar);
+    else refreshStatusBar();
+  }
   try {
     if (choice === 'system') localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, choice);
@@ -56,4 +81,8 @@ export function applyCachedTheme(): void {
   } catch {
     // Ignore: falls back to the system theme until settings load.
   }
+  // Light or dark changed in iOS while Lekka is open.
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (painted.startsWith('system')) refreshStatusBar();
+  });
 }

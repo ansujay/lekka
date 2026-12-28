@@ -223,3 +223,13 @@ They are settled: do not change them without asking the owner.
     Location on an entry opens that spot in Apple Maps (no embedded map).
     The owner accepts that the tap shares that one place with Apple, an
     exception to "no network calls with user data" for this feature only.
+34. **Graphite, and fewer themes on offer** (2026-12-28, version 1.1.5).
+    Graphite has the colours of the Bear app, read from the owner's own
+    screens: red `#d24145` in light, blue `#4fa6e4` in dark, both on the
+    expense tile, with a graphite income tile. The red is kept exact although
+    it is 4.2:1 on a card, below our 4.5:1 rule, so in light only the tab bar
+    and icons use it; words that act are graphite (`--action`), and only a
+    destructive one is red. Settings offers five themes, in this order: Lekka,
+    Nudget, Graphite, Ink, Filter Coffee. Mysore Silk, Monsoon and KGF are
+    hidden, not removed: a device or backup that has one keeps it until
+    another theme is chosen.

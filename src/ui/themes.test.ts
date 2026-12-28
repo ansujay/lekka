@@ -39,10 +39,10 @@ describe('colour themes', () => {
   it.each(cases)('%s %s: text has 4.5:1 contrast', (id, mode) => {
     const t = of(id, mode);
     const pairs: [string, string][] = [
-      ...['label-1', 'label-2', 'label-3', 'accent', 'expense', 'income', 'under', 'danger'].flatMap(
+      ...['label-1', 'label-2', 'label-3', 'accent', 'action', 'expense', 'income', 'under', 'danger'].flatMap(
         (text): [string, string][] => [[text, 'bg'], [text, 'surface']],
       ),
-      ['accent', 'accent-tint'],
+      ['action', 'accent-tint'],
       ['expense', 'expense-tint'],
       ['income', 'income-tint'],
       ['under', 'under-tint'],
@@ -56,8 +56,12 @@ describe('colour themes', () => {
     const low = pairs
       .filter(([text, on]) => contrast(t[text] ?? '', t[on] ?? '') < 4.5)
       .map(([text, on]) => `${text} on ${on}`);
-    // Nudget's own dark tiles have white text: kept as the original (decisions #29).
-    const kept = id === 'nudget' && mode === 'dark' ? ['tile-e-ink on tile-e', 'tile-i-ink on tile-i'] : [];
-    expect(low).toEqual(kept);
+    const kept: Record<string, string[]> = {
+      // Its own dark tiles have white text: kept as the original (decisions #29).
+      'nudget dark': ['tile-e-ink on tile-e', 'tile-i-ink on tile-i'],
+      // The red is Bear's own (4.2:1): tab bar and icons only, never text actions (decisions #34).
+      'graphite light': ['accent on surface'],
+    };
+    expect(low).toEqual(kept[`${id} ${mode}`] ?? []);
   });
 });

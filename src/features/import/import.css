@@ -113,7 +113,7 @@
    that is for a row that pushes a page). */
 .import-zone .row-action__value {
   text-align: right;
-  color: var(--accent);
+  color: var(--action);
 }
 
 .import-zone__offset,
@@ -132,7 +132,7 @@
 }
 
 .import-zone__option[aria-current='true'] {
-  color: var(--accent);
+  color: var(--action);
   font-weight: 600;
 }
 
@@ -286,7 +286,7 @@
   align-items: center;
   min-height: var(--hit);
   padding: 0 var(--sp-4);
-  color: var(--accent);
+  color: var(--action);
   cursor: pointer;
   list-style: none;
 }
@@ -534,7 +534,7 @@
   padding: 2px 8px;
   border-radius: var(--r-full);
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--action);
   font-weight: 600;
 }
 

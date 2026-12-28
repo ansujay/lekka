@@ -306,6 +306,64 @@ export const THEMES = {
       'expense-tint': '#363636',
     },
   },
+  // The Bear app's own colours, read from its screens (decisions #34): red in
+  // light, blue in dark. Text actions are graphite in light, so that only a
+  // destructive one is red.
+  graphite: {
+    light: {
+      bg: '#ffffff',
+      surface: '#f4f4f5',
+      'surface-2': '#e6e7e8',
+      sheet: '#ffffff',
+      'sheet-group': '#f4f4f5',
+      'sheet-fill': '#e6e7e8',
+      'label-1': '#3a3a3a',
+      'label-2': '#58595b',
+      'label-3': '#606060',
+      accent: '#d24145',
+      'accent-pressed': '#b13236',
+      'accent-tint': '#fbe6e6',
+      'on-accent': '#ffffff',
+      action: '#2d3235',
+      expense: '#2d3235',
+      'expense-tint': '#dfe1e2',
+      income: '#23703f',
+      'income-tint': '#ddefe2',
+      danger: '#b8272c',
+      'danger-tint': '#fbe6e6',
+      'tile-e': '#d24145',
+      'tile-e-ink': '#ffffff',
+      'tile-i': '#2d3235',
+      'tile-i-ink': '#ffffff',
+      'chip-bg': '#ffffff',
+    },
+    dark: {
+      bg: '#1d1e20',
+      surface: '#2c2d2f',
+      'surface-2': '#3a3b3d',
+      sheet: '#2c2d2f',
+      'sheet-group': '#3a3b3d',
+      'sheet-fill': '#48494c',
+      'label-1': '#cdd9e3',
+      'label-2': '#b4b6b8',
+      'label-3': '#a5a6a6',
+      thumb: '#5b5c5f',
+      accent: '#4fa6e4',
+      'accent-pressed': '#3c8fcb',
+      'accent-tint': '#1f374c',
+      'on-accent': '#14181d',
+      expense: '#cdd9e3',
+      'expense-tint': '#434549',
+      income: '#7fd49b',
+      'income-tint': '#294535',
+      danger: '#f58a8b',
+      'danger-tint': '#4c2f30',
+      'tile-e': '#4fa6e4',
+      'tile-e-ink': '#14181d',
+      'tile-i': '#404246',
+      'tile-i-ink': '#ffffff',
+    },
+  },
 };
 
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -342,6 +400,8 @@ export function themeTokens() {
       // On a solid tile the small text takes the numeral's colour.
       t['tile-sub'] = own['tile-e'] ? 'currentColor' : t['label-2'];
       t['tile-faint'] = own['tile-e'] ? 'currentColor' : t['label-3'];
+      // Accent-coloured words that act; the accent itself unless a theme parts them.
+      t.action = own.action ?? t.accent;
       t['focus-ring'] = t.accent;
       const glass = own['sheet-group'] ?? base[mode]['sheet-group'];
       t['glass-bg'] = alpha(glass, mode === 'light' ? 0.8 : 0.74);
