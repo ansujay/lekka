@@ -125,7 +125,7 @@ test('a colour theme applies everywhere, in light and dark, and persists', async
   await nav(page).getByRole('button', { name: 'Settings' }).click();
   const themes = page.getByRole('radiogroup', { name: 'Theme' });
   await expect(themes.getByRole('radio')).toHaveText([
-    /Lekka/, /Nudget/, /Filter Coffee/, /Mysore Silk/, /Monsoon/, /KGF/, /Ink/,
+    /Lekka/, /Nudget/, /Graphite/, /Ink/, /Filter Coffee/,
   ]);
   await expect(themes.getByRole('radio', { name: 'Lekka' })).toHaveAttribute('aria-checked', 'true');
 
@@ -136,7 +136,7 @@ test('a colour theme applies everywhere, in light and dark, and persists', async
   // The previews keep their own colours whatever the current theme.
   await expect(swatch('Lekka')).toHaveCSS('background-color', 'rgb(229, 229, 249)');
   await expect(swatch('Nudget')).toHaveCSS('background-color', 'rgb(0, 242, 182)');
-  await expect(swatch('KGF')).toHaveCSS('background-color', 'rgb(23, 17, 11)');
+  await expect(swatch('Graphite')).toHaveCSS('background-color', 'rgb(210, 65, 69)');
 
   // It follows the system's scheme, and the manual one.
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -149,15 +149,15 @@ test('a colour theme applies everywhere, in light and dark, and persists', async
   // Arrow keys move and select.
   await themes.getByRole('radio', { name: 'Nudget' }).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(themes.getByRole('radio', { name: 'Filter Coffee' })).toBeFocused();
-  await expect(html).toHaveAttribute('data-palette', 'coffee');
+  await expect(themes.getByRole('radio', { name: 'Graphite' })).toBeFocused();
+  await expect(html).toHaveAttribute('data-palette', 'graphite');
   await themes.getByRole('radio', { name: 'Nudget' }).click();
 
   // A theme chosen at the row's end is fully in view, clear of the edge.
-  const ink = themes.getByRole('radio', { name: 'Ink' });
-  await ink.click();
+  const last = themes.getByRole('radio', { name: 'Filter Coffee' });
+  await last.click();
   await expect
-    .poll(() => ink.evaluate((el) => (el.parentElement?.getBoundingClientRect().right ?? 0) - el.getBoundingClientRect().right))
+    .poll(() => last.evaluate((el) => (el.parentElement?.getBoundingClientRect().right ?? 0) - el.getBoundingClientRect().right))
     .toBeGreaterThan(8);
   await themes.getByRole('radio', { name: 'Nudget' }).click();
 

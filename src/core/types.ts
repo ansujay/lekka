@@ -29,7 +29,7 @@ export const FREQUENCIES: readonly Frequency[] = Object.freeze([
 ] as const);
 
 /** The colour themes, in the order Settings shows them. */
-export const PALETTES = Object.freeze(['lekka', 'nudget', 'coffee', 'silk', 'monsoon', 'kgf', 'ink'] as const);
+export const PALETTES = Object.freeze(['lekka', 'nudget', 'coffee', 'silk', 'monsoon', 'kgf', 'ink', 'graphite'] as const);
 export type Palette = (typeof PALETTES)[number];
 
 export type Result<T, E> =

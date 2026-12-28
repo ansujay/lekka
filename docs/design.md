@@ -126,9 +126,10 @@ Notes:
 ### 2.2 Colour themes
 
 `<html data-palette>` picks a theme (decisions #29): Lekka (no attribute; the
-values above), Nudget, Filter Coffee, Mysore Silk, Monsoon, KGF, Ink. Each has
-light and dark colours, chosen as above. A theme changes colours only, never
-layout, shape or type.
+values above), Nudget, Graphite, Ink, Filter Coffee, and three that Settings
+does not offer (decisions #34): Mysore Silk, Monsoon, KGF. Each has light and
+dark colours, chosen as above. A theme changes colours only, never layout,
+shape or type.
 
 - `scripts/make-themes.mjs` holds the colours and writes `src/ui/themes.css`.
   `themes.test.ts` checks that the file is current and every pair in 2.1.
@@ -136,10 +137,16 @@ layout, shape or type.
   has its own (`--tile-e`, `--tile-i` and their `-ink`; `--tile-sub`,
   `--tile-faint`), because Nudget and light KGF have solid tiles; the chips
   have `--chip-bg` and `--chip-edge`, because Nudget outlines them.
-- The one exception to 4.5:1 is Nudget's white on its dark-mode tiles
+- `--action` colours words that act (row actions, plain and secondary buttons).
+  It is the accent, except in light Graphite, where it is graphite.
+- Two exceptions to 4.5:1. Light Graphite's red is 4.2:1 on a card (tab bar and
+  icons). The other is Nudget's white on its dark-mode tiles
   (2.0:1 and 2.5:1), kept as the original app at the owner's request.
 - Settings → Appearance shows the themes in a row under System / Light /
   Dark. A preview is the theme's page with its expense and income tiles.
+- After a change `theme.ts` adds a page-coloured strip at the top edge for two
+  frames. iOS 26 ignores `theme-color` in an installed app, and rereads the
+  status bar's colour only when a fixed element there comes or goes.
 - The launch image and app icon stay Lekka's: iOS fixes them at install.
 
 ## 3. Type

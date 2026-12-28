@@ -518,7 +518,7 @@
 }
 
 .chip--selected .chip__name {
-  color: var(--accent);
+  color: var(--action);
   font-weight: 600;
 }
 

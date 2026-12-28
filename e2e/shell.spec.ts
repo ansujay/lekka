@@ -21,6 +21,42 @@ test('theme-color meta follows a manual theme, system restores it, and boot appl
   await expect.poll(() => themeColors(page)).toEqual(['#f2f2f6', '#0a0a0c']);
 });
 
+for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+  test(`a new theme makes iOS read the status bar colour again (motion: ${reducedMotion})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion });
+    await page.goto('/lekka/');
+    await startFresh(page);
+    await openSettings(page);
+    // iOS looks when a fixed element at the top edge comes or goes: note each strip as it comes.
+    await page.evaluate(() => {
+      const w = window as unknown as { __strips: string[] };
+      w.__strips = [];
+      new MutationObserver((list) => {
+        for (const n of list.flatMap((m) => [...m.addedNodes])) {
+          if (!(n instanceof HTMLElement) || !n.matches('.status-tint')) continue;
+          const cs = getComputedStyle(n);
+          const r = n.getBoundingClientRect();
+          w.__strips.push([cs.position, cs.backgroundColor, r.top, r.height, r.width === document.documentElement.clientWidth].join(' '));
+        }
+      }).observe(document.body, { childList: true });
+    });
+    const strips = () => page.evaluate(() => (window as unknown as { __strips: string[] }).__strips);
+
+    await page.getByRole('radio', { name: 'Graphite' }).click();
+    await expect.poll(strips).toEqual(['fixed rgb(255, 255, 255) 0 16 true']);
+    await page.getByRole('radio', { name: 'Dark' }).click();
+    await expect.poll(strips).toEqual(['fixed rgb(255, 255, 255) 0 16 true', 'fixed rgb(29, 30, 32) 0 16 true']);
+    // The system's scheme counts only when the theme follows it.
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion });
+    await page.getByRole('radio', { name: 'System' }).click();
+    await expect.poll(async () => (await strips()).length).toBe(3);
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion });
+    await expect.poll(async () => (await strips()).at(-1)).toBe('fixed rgb(255, 255, 255) 0 16 true');
+    expect((await strips()).length).toBe(4);
+    await expect(page.locator('.status-tint')).toHaveCount(0);
+  });
+}
+
 test('theme radios: one Tab stop, arrow keys move the selection', async ({ page }) => {
   await page.goto('/lekka/');
   await startFresh(page);

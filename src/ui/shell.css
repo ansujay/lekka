@@ -742,7 +742,7 @@ textarea:focus-visible {
 
 .btn-plain {
   min-height: var(--hit);
-  color: var(--accent);
+  color: var(--action);
   justify-self: start;
 }
 
@@ -1010,6 +1010,18 @@ textarea:focus-visible {
 ::view-transition-new(root) {
   animation-duration: 240ms;
   animation-timing-function: var(--ease-in-out);
+}
+
+/* For two frames after a theme change (theme.ts): iOS 26 colours the status bar
+   from an opaque fixed element at the top edge, and looks again only when one
+   comes or goes. Needs more than 10px of height to count. */
+.status-tint {
+  position: fixed;
+  z-index: 2147483647;
+  inset: 0 0 auto;
+  height: 16px;
+  background: var(--bg);
+  pointer-events: none;
 }
 
 /* ---------- A2: glass depth, a static specular top edge ---------- */

@@ -2,7 +2,7 @@
 // small page with the theme's expense and income tiles, in the current light or
 // dark mode. Its colours come from themes.css, scoped by data-palette.
 import { useEffect, useRef, type KeyboardEvent } from 'react';
-import { PALETTES, type Palette, type Settings } from '../../core/types';
+import type { Palette, Settings } from '../../core/types';
 import type { App } from '../../state/app';
 import { useApp, useAppState } from '../../state/react';
 import { applyTheme } from '../../state/theme';
@@ -18,7 +18,14 @@ const NAMES: Record<Palette, string> = {
   monsoon: 'Monsoon',
   kgf: 'KGF',
   ink: 'Ink',
+  graphite: 'Graphite',
 };
+
+/**
+ * The themes on offer, in the owner's order (decisions #34). The others still
+ * work, so a device or a backup that has one keeps it until another is chosen.
+ */
+const SHOWN: readonly Palette[] = ['lekka', 'nudget', 'graphite', 'ink', 'coffee'];
 
 /** A chosen theme nearer than this to the row's edge is brought to the middle (px). */
 const EDGE = 24;
@@ -30,18 +37,19 @@ const EDGE = 24;
  * once. A change of the system's scheme is never animated (theme.ts).
  */
 export function crossfadeTheme(app: App, patch: Pick<Partial<Settings>, 'theme' | 'palette'>): void {
+  let fade: { readonly finished: Promise<unknown> } | undefined;
   const apply = (): void => {
     const s = { ...app.getState().settings, ...patch };
-    applyTheme(s.theme, s.palette ?? 'lekka');
+    applyTheme(s.theme, s.palette ?? 'lekka', fade?.finished);
     void app.updateSettings(patch);
   };
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => { readonly finished: Promise<unknown> } };
   if (typeof doc.startViewTransition !== 'function' || reducedMotion() || document.visibilityState !== 'visible') {
     apply();
     return;
   }
   try {
-    doc.startViewTransition(apply);
+    fade = doc.startViewTransition(apply);
   } catch {
     apply();
   }
@@ -69,8 +77,8 @@ export function ThemePicker() {
   // As the segmented control: arrow keys move and select, one Tab stop.
   const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const next = nextSegment(e.key, PALETTES.indexOf(palette), PALETTES.length);
-    const id = next < 0 ? undefined : PALETTES[next];
+    const next = nextSegment(e.key, Math.max(0, SHOWN.indexOf(palette)), SHOWN.length);
+    const id = next < 0 ? undefined : SHOWN[next];
     if (!id) return;
     e.preventDefault();
     choose(id);
@@ -78,13 +86,13 @@ export function ThemePicker() {
   };
   return (
     <div ref={ref} className="themes" role="radiogroup" aria-label="Theme" onKeyDown={onKey}>
-      {PALETTES.map((id) => (
+      {SHOWN.map((id, i) => (
         <button
           key={id}
           type="button"
           role="radio"
           aria-checked={id === palette}
-          tabIndex={id === palette ? 0 : -1}
+          tabIndex={id === palette || (i === 0 && !SHOWN.includes(palette)) ? 0 : -1}
           className="theme"
           onClick={() => choose(id)}
         >

@@ -33,6 +33,7 @@
   --accent-pressed: #3838b4;
   --accent-tint: #e5e5f9;
   --on-accent: #ffffff;
+  --action: var(--accent); /* words that act; a theme may part them (make-themes.mjs) */
   --focus-ring: #4646d2;
 
   /* Colour: semantics (always paired with a sign, word or icon) */

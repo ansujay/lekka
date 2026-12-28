@@ -133,6 +133,7 @@ test.describe('storage and safety', () => {
     await expect(page.getByTestId('amount-tile')).toBeVisible();
     expect(await dbCounts(page)).toEqual({ tags: 20, entries: 5, series: 2 });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    // KGF is no longer on offer (decisions #34), but a backup that has it keeps it.
     await expect(page.locator('html')).toHaveAttribute('data-palette', 'kgf');
     await page.reload();
     await openSettings(page);
