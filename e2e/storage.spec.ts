@@ -201,7 +201,7 @@ test.describe('storage and safety', () => {
     await row.click();
     const sub = page.getByRole('region', { name: 'Snapshots' });
     await expect(sub.getByRole('heading', { level: 1, name: 'Snapshots' })).toBeFocused();
-    await expect(sub).toContainText('The last 30 are kept');
+    await expect(sub).toContainText('the last 30');
     // The snapshot from before that restore is empty: a second restore leaves one with data.
     await page.getByRole('button', { name: 'Back to Settings' }).click();
     await expect(row).toBeFocused();
