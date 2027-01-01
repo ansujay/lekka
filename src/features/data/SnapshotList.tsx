@@ -1,29 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { SnapshotReason } from '../../storage/schema';
 import type { SnapshotSummary } from '../../storage/snapshots';
 import { useApp, useAppState } from '../../state/react';
 import { Sheet } from '../../ui/Sheet';
 import { FIT_SHEET } from '../../ui/sheetMath';
-import { formatDateTime, plural } from './operations';
-
-const REASON: Record<SnapshotReason, string> = {
-  daily: 'Daily',
-  'pre-import': 'Before Import',
-  'pre-restore': 'Before Restore',
-  'pre-migration': 'Before App Update',
-  'pre-delete-all': 'Before Delete All',
-  'pre-remove-locations': 'Before Removing Locations',
-};
-
-const day = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-
-function title(s: SnapshotSummary): string {
-  if (s.kind === 'daily' && s.day) {
-    const [y, m, d] = s.day.split('-').map(Number);
-    return `Start of ${day.format(new Date(y ?? 2000, (m ?? 1) - 1, d ?? 1))}`;
-  }
-  return REASON[s.reason];
-}
+import { plural } from './operations';
+import { snapshotText } from './snapshotText';
 
 /**
  * The last list read, for the session. Settings mounts again on each visit
@@ -85,6 +66,8 @@ export function SnapshotList({ onDone }: { readonly onDone: (message: string) =>
     );
   };
 
+  const now = new Date();
+  const asked = confirm && snapshotText(confirm, now);
   if (list === null) return <p className="group-footer">Loading snapshots…</p>;
   return (
     <>
@@ -92,33 +75,36 @@ export function SnapshotList({ onDone }: { readonly onDone: (message: string) =>
         <p className="group-footer">No snapshots yet. One is taken on each day you change something.</p>
       ) : (
         <ul className="group" aria-label="Snapshots">
-          {list.map((s) => (
-            <li key={s.id} className="group__row">
-              <span className="row-text">
-                <span>{title(s)}</span>
-                <span className="row-text__sub">
-                  {formatDateTime(s.createdAt)} · {plural(s.counts.entries, 'entry', 'entries')}
+          {list.map((s) => {
+            const { title, when } = snapshotText(s, now);
+            return (
+              <li key={s.id} className="group__row">
+                <span className="row-text">
+                  <span>{title}</span>
+                  <span className="row-text__sub">
+                    {when} · {plural(s.counts.entries, 'entry', 'entries')}
+                  </span>
                 </span>
-              </span>
-              <button
-                type="button"
-                className="btn-plain"
-                disabled={!ready}
-                aria-label={`Restore ${title(s)}, ${formatDateTime(s.createdAt)}`}
-                onClick={() => setConfirm(s)}
-              >
-                Restore
-              </button>
-            </li>
-          ))}
+                <button
+                  type="button"
+                  className="btn-plain"
+                  disabled={!ready}
+                  aria-label={`Restore ${title}, ${when}`}
+                  onClick={() => setConfirm(s)}
+                >
+                  Restore
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
       <Sheet open={confirm !== null} title="Restore Snapshot" onClose={() => !busy && setConfirm(null)} {...FIT_SHEET}>
-        {confirm && (
+        {confirm && asked && (
           <>
             <p className="sheet-text">
-              Replace the data on this device with “{title(confirm)}” ({formatDateTime(confirm.createdAt)},{' '}
-              {plural(confirm.counts.entries, 'entry', 'entries')})?
+              Replace the data on this device with the snapshot from {asked.from}? It has{' '}
+              {plural(confirm.counts.entries, 'entry', 'entries')}.
             </p>
             <p className="sheet-text sheet-text--secondary">
               A snapshot of the current data is taken first, so this can be undone. Settings are not changed.

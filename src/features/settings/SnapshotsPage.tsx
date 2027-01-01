@@ -8,8 +8,8 @@ export function SnapshotsPage() {
   return (
     <div data-testid="snapshots-page">
       <p className="group-footer">
-        Taken before your first change each day, to undo mistakes. The last 30 are kept, plus the last 10 from before an
-        import, a restore, Delete All Data or Remove Saved Locations. They live on this device, so only a backup protects against losing it.
+        Taken before your first change each day, to undo mistakes. Lekka keeps the last 30, plus 10 from before big
+        changes like a restore. They’re only on this device, so back up too.
       </p>
       <p className={message ? 'status-line' : 'sr-only'} role="status" aria-live="polite">
         {message}
