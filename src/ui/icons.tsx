@@ -158,6 +158,22 @@ export function InlineRepeat() {
   return <RepeatGlyph className="glyph-inline" strokeWidth={2.25} />;
 }
 
+/** Leaves the app: opens in another one. */
+export function ExternalGlyph({ size = 16, className }: GlyphProps) {
+  return (
+    <Svg size={size} className={className}>
+      <path
+        d="M6.5 17.5 18 6M8.5 6H18v9.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={strokeFor(size)}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 export function MoreGlyph({ size = 20, className }: GlyphProps) {
   return (
     <Svg size={size} className={className}>

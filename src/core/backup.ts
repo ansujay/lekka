@@ -1,8 +1,9 @@
 // Backup schema v1: serialise, parse, validate, replace (docs/core-api.md §13.3).
 import { isLocalDate } from './dates';
 import { canonicalJson } from './merge';
+import { makePlace } from './ops';
 import { normalizeTagName } from './tags';
-import type { Dataset, Entry, EpochMs, LocalDate, Result, Series, Settings, Tag } from './types';
+import type { Dataset, Entry, EpochMs, LocalDate, Place, Result, Series, Settings, Tag } from './types';
 import { FREQUENCIES, PALETTES } from './types';
 
 export const BACKUP_SCHEMA_VERSION = 1;
@@ -47,6 +48,7 @@ function settingsJson(s: Settings): string {
     theme: s.theme,
     palette: s.palette, // left out when absent
     submitOnTag: s.submitOnTag,
+    saveLocation: s.saveLocation, // left out when absent
     historyGrouping: s.historyGrouping,
     historyView: s.historyView,
     lastBackupAt: s.lastBackupAt,
@@ -175,6 +177,12 @@ class Reader {
     return this.raw(key, true, 'boolean') as boolean | undefined;
   }
 
+  /** An extra: a place that is missing or damaged is left out and never stops a restore. */
+  place(key: string): Place | undefined {
+    const v = this.obj[key];
+    return isObject(v) ? makePlace(v['lat'], v['lng'], v['acc']) : undefined;
+  }
+
   /** Safe integer >= 0 or null (required key). */
   timestampOrNull(key: string): EpochMs | null | undefined {
     const has = Object.prototype.hasOwnProperty.call(this.obj, key);
@@ -223,6 +231,7 @@ function readEntry(r: Reader): Draft {
   readMoneyRecord(r, d);
   put(d, 'date', r.date('date', true));
   put(d, 'createdAt', r.int('createdAt', true, 0));
+  put(d, 'place', r.place('place'));
   return d;
 }
 
@@ -321,6 +330,7 @@ export function parseBackup(text: string): Result<BackupFileV1, BackupError> {
     const palette = rawSettings['palette'];
     put(settings, 'palette', PALETTES.find((p) => p === palette));
     put(settings, 'submitOnTag', r.bool('submitOnTag'));
+    if (typeof rawSettings['saveLocation'] === 'boolean') put(settings, 'saveLocation', rawSettings['saveLocation']);
     put(settings, 'historyGrouping', r.oneOf('historyGrouping', GROUPINGS));
     put(settings, 'historyView', r.oneOf('historyView', VIEWS));
     put(settings, 'lastBackupAt', r.timestampOrNull('lastBackupAt'));

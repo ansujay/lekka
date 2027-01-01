@@ -49,7 +49,7 @@ export interface Migration {
 export const MIGRATIONS: readonly Migration[] = [];
 
 export type SnapshotKind = 'daily' | 'op';
-export type SnapshotReason = 'daily' | 'pre-import' | 'pre-restore' | 'pre-migration' | 'pre-delete-all';
+export type SnapshotReason = 'daily' | 'pre-import' | 'pre-restore' | 'pre-migration' | 'pre-delete-all' | 'pre-remove-locations';
 
 export interface SnapshotRecord {
   readonly id: string;

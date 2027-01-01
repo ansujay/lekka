@@ -14,6 +14,7 @@ import { backUpNow, backupOutcomeMessage, formatCalendarDate } from '../data/ope
 import { useSnapshots } from '../data/SnapshotList';
 import type { SubpageId } from '../../state/subpage';
 import { DataPage } from './DataPage';
+import { LocationPage } from './LocationPage';
 import { SettingsStack, type PageDef, type Push } from './SettingsStack';
 import { SnapshotsPage } from './SnapshotsPage';
 import { crossfadeTheme, ThemePicker } from './ThemePicker';
@@ -145,6 +146,7 @@ const PAGE_TITLES: Record<SubpageId, string> = {
   'tags-income': 'Income Tags',
   snapshots: 'Snapshots',
   data: 'Manage Data',
+  location: 'Save Location',
   about: 'About Lekka',
   diagnostics: 'Device Diagnostics',
 };
@@ -155,6 +157,8 @@ function describePage(id: SubpageId): PageDef {
       <SnapshotsPage />
     ) : id === 'data' ? (
       <DataPage />
+    ) : id === 'location' ? (
+      <LocationPage />
     ) : id === 'about' ? (
       <AboutPage />
     ) : id === 'diagnostics' ? (
@@ -174,7 +178,7 @@ function describePage(id: SubpageId): PageDef {
 
 /**
  * Settings: the root list, and the pages its chevron rows push (Expense Tags,
- * Income Tags, Snapshots, Manage Data, About Lekka, Device Diagnostics). Rows that act, or start a task in a sheet
+ * Income Tags, Snapshots, Manage Data, Save Location, About Lekka, Device Diagnostics). Rows that act, or start a task in a sheet
  * or the import flow, have no chevron and end in "…" where a choice follows.
  */
 export function SettingsScreen() {
@@ -231,6 +235,7 @@ function SettingsRoot({ push }: { readonly push: Push }) {
   const now = useNow();
   const ready = useAppState((s) => s.status === 'ready');
   const submitOnTag = useAppState((s) => s.settings.submitOnTag);
+  const saveLocation = useAppState((s) => s.settings.saveLocation === true);
   const backup = useAppState((s) => selectBackupStatus(s, now));
   const persist = usePersistStatus();
   const latest = useSnapshots()?.[0];
@@ -305,6 +310,7 @@ function SettingsRoot({ push }: { readonly push: Push }) {
 
       <h2 className="group-title">Entry</h2>
       <ul className="group">
+        <PushRow id="location" push={push} value={saveLocation ? 'On' : 'Off'} />
         <li className="group__row">
           <label className="toggle-row" htmlFor={submitId}>
             Submit Expense When Tagged

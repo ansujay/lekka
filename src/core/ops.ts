@@ -2,7 +2,7 @@
 import type { IdGen } from './clock';
 import { addDays } from './dates';
 import { emojiForName, normalizeTagName } from './tags';
-import type { Dataset, Entry, EpochMs, Frequency, Kind, LocalDate, Paise, Series, Tag } from './types';
+import type { Dataset, Entry, EpochMs, Frequency, Kind, LocalDate, Paise, Place, Series, Tag } from './types';
 
 export interface EntryInput {
   kind: Kind;
@@ -117,7 +117,7 @@ function applyPatch<T extends object>(target: Mutable<T>, patch: object, keys: r
   }
 }
 
-const ENTRY_KEYS = ['tagId', 'amountMinor', 'date', 'memo', 'savingsPct'] as const;
+const ENTRY_KEYS = ['tagId', 'amountMinor', 'date', 'memo', 'savingsPct', 'place'] as const;
 const ENTRY_REQUIRED = ['tagId', 'amountMinor', 'date'] as const;
 const SERIES_KEYS = ['tagId', 'amountMinor', 'memo', 'savingsPct', 'frequency', 'startDate', 'endDate'] as const;
 const SERIES_REQUIRED = ['tagId', 'amountMinor', 'frequency', 'startDate'] as const;
@@ -128,9 +128,12 @@ function stripUndefinedRequired(patch: object, required: readonly string[]): obj
   return p;
 }
 
+/** What an edit can change. A place can be removed, not set: only placeEntry sets one. */
+export type EntryPatch = Patch<Omit<EntryInput, 'kind'>> & { place?: undefined };
+
 /** Applies a patch. A key present with value `undefined` removes that optional field. */
-export function editEntry(e: Entry, patch: Patch<Omit<EntryInput, 'kind'>>, now: EpochMs): Entry {
-  const p = stripUndefinedRequired(patch, ENTRY_REQUIRED) as Patch<Omit<EntryInput, 'kind'>>;
+export function editEntry(e: Entry, patch: EntryPatch, now: EpochMs): Entry {
+  const p = stripUndefinedRequired(patch, ENTRY_REQUIRED) as EntryPatch;
   if (p.amountMinor !== undefined) assertAmount(p.amountMinor);
   assertPct(p.savingsPct);
   const out: Mutable<Entry> = { ...e };
@@ -138,6 +141,23 @@ export function editEntry(e: Entry, patch: Patch<Omit<EntryInput, 'kind'>>, now:
   normaliseOptional(out);
   out.updatedAt = bump(e, now);
   return out;
+}
+
+/**
+ * A well-formed place, or undefined. Rounded to 5 decimals (about a metre) and
+ * whole metres, with its keys in canonical (ascending) order so that equal
+ * places serialise alike.
+ */
+export function makePlace(lat: unknown, lng: unknown, acc: unknown): Place | undefined {
+  if (typeof lat !== 'number' || typeof lng !== 'number' || typeof acc !== 'number') return undefined;
+  if (!(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180) || !(acc >= 0) || !Number.isFinite(acc)) return undefined;
+  const r = (n: number): number => Math.round(n * 1e5) / 1e5 || 0;
+  return { acc: Math.round(acc), lat: r(lat), lng: r(lng) };
+}
+
+/** Records where an entry was added. */
+export function placeEntry(e: Entry, place: Place, now: EpochMs): Entry {
+  return { ...e, place, updatedAt: bump(e, now) };
 }
 
 export function editSeries(s: Series, patch: Patch<Omit<SeriesInput, 'kind'>>, now: EpochMs): Series {

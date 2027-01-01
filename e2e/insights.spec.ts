@@ -16,8 +16,7 @@ function nodeToday(): LocalDate {
 }
 
 /** Nine months of synthetic spending: Groceries high before and low now, Travel new this month, Food the top variable tag. */
-function seed(): string {
-  const today = nodeToday();
+function seed(today = nodeToday()): string {
   const { y, m } = ymd(today);
   const tags = seedTags();
   const entries: Entry[] = [];
@@ -72,11 +71,11 @@ function seed(): string {
   return serializeBackup({ tags, entries, series }, defaultSettings('ins-device'), Date.now());
 }
 
-async function seeded(page: Page): Promise<string[]> {
+async function seeded(page: Page, today?: LocalDate): Promise<string[]> {
   const errors = collectErrors(page);
   await page.goto('/lekka/');
   await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Lekka' })).toBeVisible();
-  await restoreFile(page, seed());
+  await restoreFile(page, seed(today));
   await expect(page.getByRole('heading', { level: 1, name: 'Transactions' })).toBeAttached();
   await expect(page.getByTestId('budget-header')).toContainText('budget this month');
   return errors;
@@ -226,7 +225,10 @@ test.describe('Insights', () => {
   });
 
   test('highlights name tags', async ({ page }) => {
-    await seeded(page);
+    // Mid-month: on the 1st almost everything is still projected, so there is no drop to show.
+    const today = toLocalDate('2026-11-16');
+    await page.clock.setFixedTime(new Date(2026, 10, 16, 12));
+    await seeded(page, today);
     await openInsights(page);
     const spendy = page.getByTestId('highlight-spendy');
     await expect(spendy).toContainText('Most Spendy');

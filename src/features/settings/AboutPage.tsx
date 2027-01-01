@@ -60,6 +60,10 @@ export function AboutPage() {
         <Item title="Only on This Device">
           No account, no ads and no tracking. What you enter is never sent anywhere, and Lekka works offline.
         </Item>
+        <Item title="Where You Were">
+          Turn on Save Location in Settings to remember where you added each entry. It stays on this device and in your
+          backups. Only when you tap Location on an entry does that one place open in Google Maps.
+        </Item>
         <Item title="Back Up Now and Then">
           Losing your phone or removing the app loses your data too. In Settings, open Manage Data and tap Back Up
           Now, and keep the file somewhere else. A dot on the Settings tab reminds you when it’s time.

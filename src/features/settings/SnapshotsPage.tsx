@@ -9,7 +9,7 @@ export function SnapshotsPage() {
     <div data-testid="snapshots-page">
       <p className="group-footer">
         Taken before your first change each day, to undo mistakes. The last 30 are kept, plus the last 10 from before an
-        import, a restore or Delete All Data. They live on this device, so only a backup protects against losing it.
+        import, a restore, Delete All Data or Remove Saved Locations. They live on this device, so only a backup protects against losing it.
       </p>
       <p className={message ? 'status-line' : 'sr-only'} role="status" aria-live="polite">
         {message}
