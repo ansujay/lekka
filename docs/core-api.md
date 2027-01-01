@@ -129,6 +129,7 @@ export interface Entry {          // a one-off transaction
   readonly amountMinor: Paise;    // integer >= 1
   readonly date: LocalDate;
   readonly createdAt: EpochMs;
+  readonly place?: Place;                     // { acc, lat, lng }: where it was added (decisions #35)
   readonly memo?: string;         // trimmed; absent when empty
   readonly savingsPct?: number;   // income only; integer 0..100; absent = 0
   readonly updatedAt: EpochMs;
@@ -156,6 +157,7 @@ export interface Settings {
   readonly currencySymbol: string;            // default '₹'
   readonly theme: 'system' | 'light' | 'dark';// default 'system'
   readonly palette?: Palette;                 // colour theme; absent: 'lekka'
+  readonly saveLocation?: boolean;            // absent: off
   readonly submitOnTag: boolean;              // default true
   readonly historyGrouping: HistoryGrouping;  // default 'date'
   readonly historyView: HistoryView;          // default 'all'

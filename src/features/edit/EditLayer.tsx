@@ -8,11 +8,12 @@ import './edit.css';
 import { addDays, isLocalDate } from '../../core/dates';
 import { chipTags } from '../../core/tags';
 import { FREQUENCIES, type Entry, type Frequency, type Kind, type LocalDate, type Series, type Tag } from '../../core/types';
+import { mapsUrl, roughly } from '../../state/location';
 import { useApp, useAppState, useClock } from '../../state/react';
 import { nextSegment } from '../../ui/PeriodSelector';
 import { Sheet } from '../../ui/Sheet';
 import { FIT_SHEET } from '../../ui/sheetMath';
-import { CrossGlyph, MinusGlyph, PlusGlyph, UpDownGlyph } from '../../ui/icons';
+import { CrossGlyph, ExternalGlyph, MinusGlyph, PlusGlyph, UpDownGlyph } from '../../ui/icons';
 import { groupRupees } from '../transactions/useEntry';
 import { closeEdit, noteRestored, useEditTarget, type EditTarget } from './editTarget';
 import {
@@ -165,6 +166,12 @@ function EditSheet({
   // A record deleted elsewhere (another tab, a restore) while open, or before
   // it opened: nothing to edit, and a save would land on a deleted record.
   const live = useAppState((s) => findRecord(target, s.dataset.entries, s.dataset.series) !== null);
+  // Read live: the place can arrive a moment after the entry was saved.
+  const place = useAppState((s) =>
+    target.type === 'entry' ? s.dataset.entries.find((e) => e.id === target.id)?.place : undefined,
+  );
+  const hasPlace = place !== undefined && form?.dropPlace === false;
+  const rough = hasPlace ? roughly(place) : undefined;
   const gone = !record || !live;
   useEffect(() => {
     if (open && gone) closeEdit();
@@ -549,6 +556,36 @@ function EditSheet({
                 />
               </span>
             </li>
+            {hasPlace && (
+              <li className="group__row edit__tag-row">
+                <a
+                  className="row-action edit__place"
+                  href={mapsUrl(place)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="edit-location"
+                >
+                  <span className="edit__label">Location</span>
+                  <span className="edit__maps">
+                    Google Maps
+                    <ExternalGlyph />
+                  </span>
+                </a>
+                <button
+                  type="button"
+                  className="edit__clear"
+                  aria-label="Remove Location"
+                  onClick={() => {
+                    set({ dropPlace: true });
+                    tagBtnRef.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  <span aria-hidden="true">
+                    <CrossGlyph strokeWidth={3} />
+                  </span>
+                </button>
+              </li>
+            )}
           </ul>
 
           {kind === 'income' && (
@@ -616,6 +653,7 @@ function EditSheet({
           {record.type === 'entry' && (
             <p className="edit__note" data-testid="edit-added">
               Added {addedAt.format(record.entry.createdAt)}
+              {rough && `. Location is approximate, ${rough}.`}
             </p>
           )}
 

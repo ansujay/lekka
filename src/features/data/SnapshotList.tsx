@@ -12,6 +12,7 @@ const REASON: Record<SnapshotReason, string> = {
   'pre-restore': 'Before Restore',
   'pre-migration': 'Before App Update',
   'pre-delete-all': 'Before Delete All',
+  'pre-remove-locations': 'Before Removing Locations',
 };
 
 const day = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });

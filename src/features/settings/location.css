@@ -1,0 +1,35 @@
+/* Settings › Save Location. */
+.location__blocked {
+  color: var(--danger);
+}
+
+.location__guide {
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  line-height: var(--lh-body);
+}
+
+.location__guide p {
+  margin: 0 0 var(--sp-3);
+}
+
+.location__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding-left: 1.5em;
+  list-style: decimal;
+}
+
+/* The body turns selection off; an address must be copyable. */
+.location__address {
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+.location__copy {
+  display: flex;
+  margin-top: var(--sp-2);
+}

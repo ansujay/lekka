@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { importAdditions, planNudgetImport, priorImportCount } from '../core/import';
 import expensesCsv from '../../tests/fixtures/nudget/expenses.csv?raw';
 import incomesCsv from '../../tests/fixtures/nudget/incomes.csv?raw';
@@ -11,6 +11,7 @@ import { listSnapshots } from '../storage/snapshots';
 import { channelHub, counterIds, freshFactory, movableClock, spyTransactions, testApp } from '../test-support/storage';
 import { figuresForPeriod } from '../core/figures';
 import { periodContaining, periodsBetween } from '../core/periods';
+import { addEntryHere } from './location';
 import { backupStatus, lastBackupText, selectBackupStatus, selectIndex } from './selectors';
 
 const D = (s: string) => s as LocalDate;
@@ -705,5 +706,113 @@ describe('Nudget import', () => {
     (undo as (() => void) | null)?.();
     expect(sortedJson(t.app.getState().dataset)).toEqual(before);
     expect(sortedJson(await loadDataset(db))).toEqual(before);
+  });
+});
+
+describe('placeEntry (Save Location)', () => {
+  const PLACE = { acc: 10, lat: 12.3, lng: 65.4 };
+  const add = (t: Awaited<ReturnType<typeof freshWithTags>>) =>
+    t.app.addEntry({ kind: 'expense', tagId: 'seed-expense-food', amountMinor: 100, date: D('2026-12-23') });
+
+  it('adds the place durably and keeps an edit made meanwhile', async () => {
+    const t = await freshWithTags();
+    const e = await add(t);
+    void t.app.editEntry(e.id, { memo: 'Tea' });
+    await t.app.placeEntry(e.id, PLACE);
+    const stored = (await loadDataset(await t.app.db())).entries[0];
+    expect(stored).toMatchObject({ memo: 'Tea', place: PLACE });
+    await t.app.editEntry(e.id, { place: undefined });
+    expect((await loadDataset(await t.app.db())).entries[0]).not.toHaveProperty('place');
+  });
+
+  it('never brings back an entry that is deleted, or being deleted with everything else', async () => {
+    const t = await freshWithTags();
+    const gone = await add(t);
+    await t.app.deleteEntry(gone.id);
+    await t.app.placeEntry(gone.id, PLACE);
+    expect(t.app.getState().dataset.entries[0]).not.toHaveProperty('place');
+
+    const e = await add(t);
+    // At every moment of the deletion, not only before it starts.
+    const all = t.app.deleteAll();
+    const late: Promise<void>[] = [];
+    const off = t.app.subscribe(() => late.push(t.app.placeEntry(e.id, PLACE)));
+    for (let i = 0; i < 20; i++) {
+      late.push(t.app.placeEntry(e.id, PLACE));
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    await all;
+    off();
+    await Promise.all(late);
+    expect(t.app.getState().dataset.entries).toEqual([]);
+    expect((await loadDataset(await t.app.db())).entries).toEqual([]);
+  });
+
+  it('a place that cannot be written is dropped without an alarm, and the entry stays', async () => {
+    const t = await freshWithTags();
+    const e = await add(t);
+    const restore = failWrites(await t.app.db());
+    await expect(t.app.placeEntry(e.id, PLACE)).rejects.toBeDefined();
+    restore();
+    await settle();
+    expect(t.app.getState().alert).toBeNull();
+    expect(t.app.getState().dataset.entries).toEqual([e]);
+  });
+});
+
+describe('removePlaces', () => {
+  it('takes every place off, keeps the rest, and can be undone from its snapshot', async () => {
+    const t = await freshWithTags();
+    const add = (amountMinor: number) =>
+      t.app.addEntry({ kind: 'expense', tagId: 'seed-expense-food', amountMinor, date: D('2026-12-23'), memo: 'Tea' });
+    const [a, b, plain] = [await add(100), await add(200), await add(300)];
+    for (const e of [a, b]) await t.app.placeEntry(e.id, { acc: 10, lat: 12.3, lng: 65.4 });
+    await t.app.deleteEntry(b.id);
+    const before = t.app.getState().dataset.entries;
+    expect(await t.app.removePlaces()).toBe(1); // live entries; the deleted one is cleared as well
+    const db = await t.app.db();
+    const stored = (await loadDataset(db)).entries;
+    expect(JSON.stringify(stored)).not.toContain('"place"');
+    expect(stored).toHaveLength(3);
+    expect(stored.find((e) => e.id === a.id)).toMatchObject({ amountMinor: 100, memo: 'Tea' });
+    expect(stored.find((e) => e.id === plain.id)).toEqual(plain);
+    const snap = (await listSnapshots(db)).find((s) => s.reason === 'pre-remove-locations');
+    await t.app.restoreSnapshot(snap?.id ?? '');
+    expect(t.app.getState().dataset.entries.map(canonicalJson).sort()).toEqual(before.map(canonicalJson).sort());
+
+    // A failure changes nothing, and is left to the page to report.
+    const mid = t.app.getState().dataset.entries;
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...a: Parameters<typeof put>) {
+      if (this.name === 'entries') this.transaction.abort();
+      return put.apply(this, a);
+    };
+    await expect(t.app.removePlaces()).rejects.toBeDefined();
+    IDBObjectStore.prototype.put = put;
+    await settle();
+    expect(t.app.getState().alert).toBeNull();
+    expect(t.app.getState().dataset.entries.map(canonicalJson).sort()).toEqual(mid.map(canonicalJson).sort());
+  });
+});
+
+describe('addEntryHere', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('drops the place when Save Location was turned off while looking', async () => {
+    const t = await freshWithTags();
+    const found: PositionCallback[] = [];
+    vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: (ok: PositionCallback) => found.push(ok) } });
+    const fix = { coords: { latitude: 12.3, longitude: 65.4, accuracy: 10 } } as GeolocationPosition;
+    const input = { kind: 'expense', tagId: 'seed-expense-food', amountMinor: 100, date: D('2026-12-23') } as const;
+    await t.app.updateSettings({ saveLocation: true });
+    for (const on of [false, true]) {
+      const e = await addEntryHere(t.app, input, D('2026-12-23'));
+      await settle();
+      await t.app.updateSettings({ saveLocation: on });
+      found.pop()?.(fix);
+      await settle();
+      expect(t.app.getState().dataset.entries.find((x) => x.id === e.id)?.place !== undefined).toBe(on);
+      await t.app.updateSettings({ saveLocation: true });
+    }
   });
 });

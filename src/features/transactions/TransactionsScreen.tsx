@@ -3,9 +3,11 @@
 // after first paint. Keys act on pointerdown through the entry store.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chipTags } from '../../core/tags';
+import type { EntryInput } from '../../core/ops';
 import type { Tag } from '../../core/types';
 import type { AppState } from '../../state/app';
 import { useApp, useAppState, useClock, useNow } from '../../state/react';
+import { addEntryHere } from '../../state/location';
 import { ChunkBoundary } from '../../ui/ChunkBoundary';
 import { lazyChunk } from '../../ui/lazyChunk';
 import { AmountTile } from './AmountTile';
@@ -114,7 +116,9 @@ export function TransactionsScreen() {
     (tagId: string): void => {
       mark('lekka-entry-save-start');
       // "Today" is read at the tap, so an app left open past midnight saves under the new day.
-      const c = saveDraft(entryStore, app, tagId, clock.today(), onSaved, onFailed);
+      const day = clock.today();
+      const sink = { addSeries: app.addSeries, addEntry: (input: EntryInput) => addEntryHere(app, input, day) };
+      const c = saveDraft(entryStore, sink, tagId, day, onSaved, onFailed);
       if (c) setFlash((f) => ({ tagId, n: (f?.n ?? 0) + 1 }));
     },
     [app, clock, onSaved, onFailed],

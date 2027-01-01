@@ -97,6 +97,54 @@ function DeleteAllSheet({
   );
 }
 
+const entriesText = (n: number): string => `${n.toLocaleString('en-IN')} ${n === 1 ? 'entry' : 'entries'}`;
+
+function RemoveLocationsSheet({
+  open,
+  saved,
+  onClose,
+  onDone,
+}: {
+  readonly open: boolean;
+  readonly saved: number;
+  readonly onClose: () => void;
+  readonly onDone: (message: string) => void;
+}) {
+  const app = useApp();
+  const [busy, setBusy] = useState(false);
+  // The sheet slides away after the count has dropped to 0: keep what it said.
+  const [count, setCount] = useState(saved);
+  if (open && !busy && count !== saved) setCount(saved);
+  const run = (): void => {
+    setBusy(true);
+    app
+      .removePlaces()
+      .then(
+        (n) => onDone(n > 0 ? `Removed the location from ${entriesText(n)}.` : 'Removed the saved locations.'),
+        () => onDone('Could not remove the locations. Nothing was changed.'),
+      )
+      .finally(() => {
+        setBusy(false);
+        onClose();
+      });
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title="Remove Locations?" closeLabel="Cancel" {...FIT_SHEET}>
+      <p className="sheet-text">
+        This removes the saved location from {count > 0 ? entriesText(count) : 'entries you deleted'}, and nothing else.
+      </p>
+      <p className="sheet-text sheet-text--secondary">
+        Earlier backups and snapshots still have the locations. To undo this, restore the snapshot Lekka takes first.
+      </p>
+      <div className="sheet-actions">
+        <button type="button" className="btn btn--large btn--destructive" disabled={busy} onClick={run}>
+          Remove Locations
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
 export function DataPage() {
   const app = useApp();
   const now = useNow();
@@ -104,6 +152,10 @@ export function DataPage() {
   const ready = useAppState((s) => s.status === 'ready');
   const [message, setMessage] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const places = useAppState((s) => s.dataset.entries.filter((e) => e.place && e.deletedAt === undefined).length);
+  // Deleted entries keep their place (Undo needs it), and backups carry them.
+  const anyPlace = useAppState((s) => s.dataset.entries.some((e) => e.place));
   return (
     <div data-testid="data-page">
       <ul className="group">
@@ -152,6 +204,18 @@ export function DataPage() {
       </p>
 
       <ul className="group">
+        {anyPlace && (
+          <li className="group__row group__row--action">
+            <button
+              type="button"
+              className="row-action row-action--destructive"
+              disabled={!ready}
+              onClick={() => setRemoveOpen(true)}
+            >
+              Remove Saved Locations…
+            </button>
+          </li>
+        )}
         <li className="group__row group__row--action">
           <button
             type="button"
@@ -164,6 +228,12 @@ export function DataPage() {
         </li>
       </ul>
 
+      <RemoveLocationsSheet
+        open={removeOpen}
+        saved={places}
+        onClose={() => setRemoveOpen(false)}
+        onDone={setMessage}
+      />
       <DeleteAllSheet
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}

@@ -203,6 +203,19 @@
   min-height: 0;
 }
 
+.edit__place {
+  min-width: 0;
+  padding-right: var(--sp-2);
+}
+
+.edit__maps {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-input);
+}
+
 .edit__note {
   margin: 0 var(--sp-4);
   color: var(--label-2);

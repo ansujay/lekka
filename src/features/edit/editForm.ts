@@ -4,7 +4,7 @@
 import { addDays, isLocalDate, maxDate, minDate } from '../../core/dates';
 import { roundRupees, rupeesToPaise } from '../../core/money';
 import { nextOccurrenceOnOrAfter } from '../../core/recurrence';
-import type { Patch, SeriesInput, EntryInput } from '../../core/ops';
+import type { EntryPatch, Patch, SeriesInput } from '../../core/ops';
 import type { Entry, Frequency, Kind, LocalDate, Paise, Series } from '../../core/types';
 
 export const AMOUNT_MAX_DIGITS = 9;
@@ -22,6 +22,8 @@ export interface EditForm {
   readonly amount: string;
   /** Income only, 0–100. */
   readonly savingsPct: number;
+  /** One-off: remove the saved location. */
+  readonly dropPlace: boolean;
 }
 
 export type EditRecord = { readonly type: 'entry'; readonly entry: Entry } | { readonly type: 'series'; readonly series: Series };
@@ -37,6 +39,7 @@ export function formOf(r: EditRecord): EditForm {
       frequency: 'monthly',
       amount: String(roundRupees(e.amountMinor)),
       savingsPct: e.savingsPct ?? 0,
+      dropPlace: false,
     };
   }
   const s = r.series;
@@ -48,6 +51,7 @@ export function formOf(r: EditRecord): EditForm {
     frequency: s.frequency,
     amount: String(roundRupees(s.amountMinor)),
     savingsPct: s.savingsPct ?? 0,
+    dropPlace: false,
   };
 }
 
@@ -67,6 +71,7 @@ export function sameForm(a: EditForm, b: EditForm, kind: Kind, type: EditRecord[
     a.memo.trim() === b.memo.trim() &&
     a.date === b.date &&
     a.amount === b.amount &&
+    a.dropPlace === b.dropPlace &&
     (kind === 'expense' || a.savingsPct === b.savingsPct) &&
     (type === 'entry' || (a.endDate === b.endDate && a.frequency === b.frequency))
   );
@@ -98,8 +103,8 @@ function amountPaise(f: EditForm, initial: EditForm, original: Paise): Paise {
 }
 
 /** Patch for a one-off: only the fields that changed. */
-export function entryPatch(e: Entry, initial: EditForm, f: EditForm): Patch<Omit<EntryInput, 'kind'>> {
-  const p: Patch<Omit<EntryInput, 'kind'>> = {};
+export function entryPatch(e: Entry, initial: EditForm, f: EditForm): EntryPatch {
+  const p: EntryPatch = {};
   if (f.tagId !== null && f.tagId !== e.tagId) p.tagId = f.tagId;
   const memo = f.memo.trim();
   if (memo !== (e.memo ?? '')) p.memo = memo === '' ? undefined : memo;
@@ -109,6 +114,7 @@ export function entryPatch(e: Entry, initial: EditForm, f: EditForm): Patch<Omit
   if (e.kind === 'income' && f.savingsPct !== (e.savingsPct ?? 0)) {
     p.savingsPct = f.savingsPct === 0 ? undefined : f.savingsPct;
   }
+  if (f.dropPlace) p.place = undefined;
   return p;
 }
 

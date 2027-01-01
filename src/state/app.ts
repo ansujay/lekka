@@ -15,6 +15,7 @@ import {
   newEntry,
   newSeries,
   newTag,
+  placeEntry as placeEntryOp,
   reorderTags as reorderTagsOp,
   restoreDeleted,
   softDelete,
@@ -22,6 +23,7 @@ import {
   unarchiveTag as unarchiveTagOp,
   upsert,
   type EntryInput,
+  type EntryPatch,
   type Patch,
   type SeriesInput,
 } from '../core/ops';
@@ -35,6 +37,7 @@ import {
   type Kind,
   type LocalDate,
   type Paise,
+  type Place,
   type Series,
   type Settings,
   type Tag,
@@ -368,8 +371,8 @@ export function createApp(deps: AppDeps) {
    * back out of memory by re-reading the database, the returned promise
    * rejects, and `alert` makes the app say so on whatever screen is showing.
    */
-  function saveFailed(): void {
-    if (state.alert === null) set({ alert: 'save-failed' });
+  function saveFailed(quiet = false): void {
+    if (!quiet && state.alert === null) set({ alert: 'save-failed' });
     void reload().catch(() => {
       // Not even a read works: the connection is gone. Memory may now hold
       // changes that are not stored, so the app must be reloaded.
@@ -377,7 +380,8 @@ export function createApp(deps: AppDeps) {
     });
   }
 
-  function commit(changes: Changes): Promise<void> {
+  /** `quiet`: a failure is undone but raises no alert (an extra nobody is waiting for, or the caller reports it). */
+  function commit(changes: Changes, quiet = false): Promise<void> {
     const daily = dailySnapshotTask();
     inflight.add(changes);
     for (const log of logs) log.push(changes);
@@ -398,7 +402,7 @@ export function createApp(deps: AppDeps) {
         inflight.delete(changes);
         failed.add(changes);
         daily?.cancel();
-        saveFailed();
+        saveFailed(quiet);
       },
     );
     return p;
@@ -427,9 +431,22 @@ export function createApp(deps: AppDeps) {
     const e = newEntry(input, clock.now(), ids);
     return saving(e, commit({ entries: [e] }));
   }
-  function editEntry(id: string, patch: Patch<Omit<EntryInput, 'kind'>>): Saving<Entry> {
+  function editEntry(id: string, patch: EntryPatch): Saving<Entry> {
     const e = editEntryOp(findLive(state.dataset.entries, id), patch, clock.now());
     return saving(e, commit({ entries: [e] }));
+  }
+  /**
+   * Adds where an entry was made, once the device has found it. The entry may
+   * have been deleted or replaced by a restore meanwhile: then there is
+   * nothing to do. Queued behind bulk operations and reloads, so that it can
+   * never write back an entry that one of them is taking away.
+   */
+  function placeEntry(id: string, place: Place): Promise<void> {
+    return serial(async () => {
+      const e = state.dataset.entries.find((x) => x.id === id);
+      if (!e || e.deletedAt !== undefined) return;
+      await commit({ entries: [placeEntryOp(e, place, clock.now())] }, true);
+    });
   }
   function deleteEntry(id: string): Saving<Entry> {
     const e = softDelete(find(state.dataset.entries, id), clock.now());
@@ -525,7 +542,7 @@ export function createApp(deps: AppDeps) {
     trackWrite(p);
     // On failure the reload puts the stored settings back (for example, a
     // backup time that was never recorded must not look recorded).
-    p.then(broadcast, saveFailed);
+    p.then(broadcast, () => saveFailed());
     return p;
   }
 
@@ -696,6 +713,23 @@ export function createApp(deps: AppDeps) {
   }
 
   /**
+   * "Remove Saved Locations": takes the place off every entry, deleted ones
+   * too, in one transaction. An operation snapshot comes first, so a mistake
+   * can be undone from Snapshots. Resolves to how many live entries changed.
+   */
+  function removePlaces(): Promise<number> {
+    return serial(async () => {
+      await opSnapshot('pre-remove-locations');
+      const now = clock.now();
+      const entries = state.dataset.entries
+        .filter((e) => e.place !== undefined)
+        .map((e) => editEntryOp(e, { place: undefined }, now));
+      if (entries.length > 0) await commit({ entries }, true); // the page reports a failure
+      return entries.filter((e) => e.deletedAt === undefined).length;
+    });
+  }
+
+  /**
    * Commits a reviewed Nudget import (BRIEF §9.3). `plan` is the import's
    * commit plan (core importAdditions, passed in so the importer stays out of
    * the initial bundle). It is called against the data as it stands: first to
@@ -771,6 +805,7 @@ export function createApp(deps: AppDeps) {
     clock,
     addEntry,
     editEntry,
+    placeEntry,
     deleteEntry,
     restoreEntry,
     addSeries,
@@ -792,6 +827,7 @@ export function createApp(deps: AppDeps) {
     restoreBackup,
     restoreSnapshot,
     deleteAll,
+    removePlaces,
     noteFirstRun,
     commitImport,
     /** Takes an operation snapshot now, unless there is no data. */

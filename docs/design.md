@@ -820,7 +820,7 @@ because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: no
   in `--label-2` or a control. Separators inset 16px.
 - **A chevron means a push, and nothing else** (owner, 2026-12-24;
   decisions #21). Rows that push a page (§8.16: Settings › Expense Tags,
-  Income Tags, Snapshots, Manage Data, About Lekka, Device Diagnostics) are disclosure rows (`.row-action--nav`):
+  Income Tags, Snapshots, Manage Data, Save Location, About Lekka, Device Diagnostics) are disclosure rows (`.row-action--nav`):
   label in `--label-1`, an optional value ("Latest: Today"), and a trailing chevron (`Chevron`, about 12px tall)
   in `--label-3`. Every other tappable row is an action row: `--accent`
   text, no chevron, whether it acts at once (Back Up Now, Export CSV) or
@@ -862,6 +862,11 @@ because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: no
   − / + round buttons around a 1%-step slider: 6px track, savings
   `--income` from the left up to the thumb, spending `--accent` after it,
   28px white knob with a shadow.
+- Location (a one-off entry that has a place): last row of the Date and
+  Amount group, `--action` "Google Maps" and an up-right arrow (leaves the app), then the
+  same × as Tag, "Remove Location", which takes effect on Save. When the place is known only to
+  500 m or worse, the "Added" line goes on "Location is approximate, within
+  3 km."
 - Delete is a separate group: one centred `--expense` text row.
 - Choice sheets (Apply Change): radio options are grouped rows, padding
   12 / 16, the sub-line under the title, a hairline between options inset
@@ -941,8 +946,10 @@ The iOS navigation-stack pattern, inside the Settings tab
   Transactions still opens it as a sheet, a modal task from the entry
   screen), Snapshots (`SnapshotsPage`: up to 40 rows, too many for the root;
   its row shows when the latest was taken), Manage Data (`DataPage`: Back Up Now,
-  Restore, Export, Import, Delete All Data; its row shows the last backup's
-  day), About Lekka (static help for a first-time user, `AboutPage`) and
+  Restore, Export, Import, Remove Saved Locations while there are any, Delete
+  All Data; its row shows the last backup's day), Save Location
+  (`LocationPage`: the switch, and the Safari steps while it is on; its row
+  shows On or Off), About Lekka (static help for a first-time user, `AboutPage`) and
   Device Diagnostics (the device checklist, `src/diag/checks.ts`,
   lazily loaded; `diag.html` keeps a standalone copy for when the app cannot
   start).

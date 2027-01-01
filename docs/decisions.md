@@ -233,3 +233,23 @@ They are settled: do not change them without asking the owner.
     Nudget, Graphite, Ink, Filter Coffee. Mysore Silk, Monsoon and KGF are
     hidden, not removed: a device or backup that has one keeps it until
     another theme is chosen.
+35. **Save Location** (2027-01-01, version 1.2). Settles #33. Without help iOS
+    asked again within a day or so; after the owner allowed the site in
+    Safari's Website Settings, the Home Screen app went 39 hours without a
+    popup (one long gap, so not proven). Built as a setting, off by default.
+    It has its own page, so the Settings list grows by one row. Turning it on
+    asks for permission there and then, and on Safari shows that one-time step
+    under the switch.
+    The entry is saved first and the place added after (`entry.place`, rounded
+    to about a metre); entry never waits for it or mentions it. Only one-off
+    entries for today get one, and a fix that took over a minute is dropped.
+    Location in Edit Transaction is a link to Google Maps with the coordinates
+    only (the owner agreed to Google in place of Apple, #33: one documented
+    link that drops a pin on every platform). Backups and snapshots carry places; CSV does not. The schema version
+    stays 1: a missing or damaged place never stops a restore. A place can be
+    removed in Edit Transaction, not changed. While any are
+    saved, Manage Data offers Remove Saved Locations…: a snapshot, then every
+    place goes in one transaction (these entries then win a later merge). Left out on purpose: a map screen, place
+    names, History icons, search by place and tag suggestions. Restoring with Replace brings the
+    setting too, so a new device asks for permission at its first entry. The location
+    test is gone from Device Diagnostics.

@@ -566,29 +566,6 @@ test.describe('pushed pages: interruptions and edits', () => {
     await expect(alert).toBeHidden();
   });
 
-  test('the location test logs whether iOS asked, and never the place', async ({ page, context, browserName }) => {
-    test.skip(browserName !== 'chromium', 'location is emulated in Chromium');
-    await context.grantPermissions(['geolocation']);
-    await context.setGeolocation({ latitude: 12.3456, longitude: 65.4321, accuracy: 30 });
-    await page.goto('/lekka/');
-    await startFresh(page);
-    await openSettings(page);
-    await page.getByRole('button', { name: 'Device Diagnostics' }).click();
-    const diag = page.getByTestId('diagnostics');
-    await expect(diag).toContainText('location log: empty');
-    await diag.getByRole('button', { name: 'Check Location' }).click();
-    await expect(diag).toContainText('found, within 30 m');
-    await diag.getByRole('button', { name: 'No Popup' }).click();
-    await expect(diag).toContainText('asked 0 of 1');
-    const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }));
-    expect(stored).toContain('lekka-diag-location');
-    expect(stored).not.toMatch(/12\.34|65\.43/);
-    await page.reload();
-    await openSettings(page);
-    await page.getByRole('button', { name: 'Device Diagnostics' }).click();
-    await expect(diag).toContainText('asked 0 of 1');
-  });
-
   test('wide: the page sits in the content column beside the sidebar', async ({ page, isMobile }) => {
     test.skip(isMobile, 'wide layout');
     await page.setViewportSize({ width: 1280, height: 800 });

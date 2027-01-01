@@ -47,6 +47,13 @@ export interface Tag {
   readonly deletedAt?: EpochMs;
 }
 
+/** Where an entry was added (decisions #35). Degrees, and the radius of certainty in metres. */
+export interface Place {
+  readonly lat: number;
+  readonly lng: number;
+  readonly acc: number;
+}
+
 export interface Entry {
   readonly id: string;
   readonly kind: Kind;
@@ -54,6 +61,8 @@ export interface Entry {
   readonly amountMinor: Paise;
   readonly date: LocalDate;
   readonly createdAt: EpochMs;
+  /** Only on one-off entries added for today with Save Location on. */
+  readonly place?: Place;
   readonly memo?: string;
   readonly savingsPct?: number;
   readonly updatedAt: EpochMs;
@@ -83,6 +92,8 @@ export interface Settings {
   /** The colour theme. Absent (data from before 1.1): Lekka. */
   readonly palette?: Palette;
   readonly submitOnTag: boolean;
+  /** Save Location. Absent: off. */
+  readonly saveLocation?: boolean;
   readonly historyGrouping: HistoryGrouping;
   readonly historyView: HistoryView;
   readonly lastBackupAt: EpochMs | null;
