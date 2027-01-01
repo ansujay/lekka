@@ -253,3 +253,13 @@ They are settled: do not change them without asking the owner.
     names, History icons, search by place and tag suggestions. Restoring with Replace brings the
     setting too, so a new device asks for permission at its first entry. The location
     test is gone from Device Diagnostics.
+36. **Graphite by default, and a graphite icon** (2027-01-01, version 1.2.1).
+    Graphite is the theme of anyone who has not chosen one, and comes first in
+    Settings; the order is Graphite, Nudget, Ink, Filter Coffee. Lekka is
+    hidden like the others in #34: a device or backup where it was chosen keeps
+    it until another is. An older backup with no theme in it now opens in
+    Graphite. The icon is graphite with the same white L and gold coin, and the
+    launch images match the new default. Installed apps keep the icon they were
+    added with. The owner also likes a red one: About shows it in light mode
+    (`icon-red.svg`), and `node scripts/make-icons.mjs red` would make it the
+    app's icon.

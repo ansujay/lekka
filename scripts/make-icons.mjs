@@ -1,12 +1,19 @@
 // Generates the app icons (PNG, pure Node: no rasteriser needed) and the SVG
 // favicon. Original mark: an "L" (for Lekka, "ledger") with a coin beside it.
-// Run: node scripts/make-icons.mjs   (outputs are committed in public/)
+// Run: node scripts/make-icons.mjs [red]   (outputs are committed in public/)
+// 'red' makes the red icon the app's own. It is the owner's second choice, shown
+// in About in light mode (icon-red.svg, decisions #36).
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-// Background: a slight vertical gradient around the accent (#4646d2).
-const BG_TOP = [0x5c, 0x5c, 0xe6];
-const BG_BOTTOM = [0x3b, 0x3b, 0xc2];
+// Background: a slight vertical gradient around Graphite's dark tile (#2d3235).
+const GROUNDS = {
+  graphite: [[0x43, 0x49, 0x4d], [0x23, 0x28, 0x2a]],
+  red: [[0xde, 0x50, 0x54], [0xbd, 0x34, 0x38]],
+};
+const ground = process.argv[2] ?? 'graphite';
+if (!(ground in GROUNDS)) throw new Error(`unknown icon: ${ground}`);
+const [BG_TOP, BG_BOTTOM] = GROUNDS[ground];
 const INK = [0xff, 0xff, 0xff];
 const GOLD = [0xff, 0xc9, 0x4a];
 
@@ -103,8 +110,8 @@ writeFileSync('public/icons/apple-touch-icon.png', png(180, 1));
 
 // The favicon draws the same mark: the L as one round stroke, and the coin.
 const hex = (rgb) => `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
-writeFileSync(
-  'public/icons/icon.svg',
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="lk-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hex(BG_TOP)}"/><stop offset="1" stop-color="${hex(BG_BOTTOM)}"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#lk-bg)"/><path d="M32 32v36H68" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><circle cx="64" cy="36" r="12" fill="#ffc94a"/></svg>\n`,
-);
+const svg = ([top, bottom]) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="lk-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hex(top)}"/><stop offset="1" stop-color="${hex(bottom)}"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#lk-bg)"/><path d="M32 32v36H68" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><circle cx="64" cy="36" r="12" fill="#ffc94a"/></svg>\n`;
+writeFileSync('public/icons/icon.svg', svg(GROUNDS[ground]));
+writeFileSync('public/icons/icon-red.svg', svg(GROUNDS.red));
 console.log('icons written');

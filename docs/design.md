@@ -125,9 +125,9 @@ Notes:
 
 ### 2.2 Colour themes
 
-`<html data-palette>` picks a theme (decisions #29): Lekka (no attribute; the
-values above), Nudget, Graphite, Ink, Filter Coffee, and three that Settings
-does not offer (decisions #34): Mysore Silk, Monsoon, KGF. Each has light and
+`<html data-palette>` picks a theme (decisions #29): Graphite (the
+default), Nudget, Ink, Filter Coffee, and four that Settings does not offer
+(decisions #34, #36): Lekka (the values above), Mysore Silk, Monsoon, KGF. Each has light and
 dark colours, chosen as above. A theme changes colours only, never layout,
 shape or type.
 
@@ -147,7 +147,9 @@ shape or type.
 - After a change `theme.ts` adds a page-coloured strip at the top edge for two
   frames. iOS 26 ignores `theme-color` in an installed app, and rereads the
   status bar's colour only when a fixed element there comes or goes.
-- The launch image and app icon stay Lekka's: iOS fixes them at install.
+- The launch image and app icon have the default theme's colours whatever theme
+  is chosen: iOS fixes them at install. `index.html` names the default too, for
+  the first paint.
 
 ## 3. Type
 
@@ -934,7 +936,7 @@ because iOS keeps `:hover` after a tap. The body sets `-webkit-touch-callout: no
 - Signs in text stay text: "+ Income" / "− Expense", signed amounts, "·".
 - App icon (`scripts/make-icons.mjs`): a white L (16 thick, round ends, arms
   of 52) and a gold coin (#ffc94a, r=12, on the L's diagonal, its top and
-  right edges level with the L's), centred on a vertical gradient #5c5ce6 → #3b3bc2; maskable variant drawn at 0.78.
+  right edges level with the L's), centred on a vertical gradient #43494d → #23282a; maskable variant drawn at 0.78.
 
 ### 8.16 Pushed pages (Settings)
 

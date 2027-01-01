@@ -1,4 +1,4 @@
-import { PALETTES, type Palette, type Settings } from '../core/types';
+import { DEFAULT_PALETTE, PALETTES, type Palette, type Settings } from '../core/types';
 
 export type ThemeChoice = Settings['theme'];
 
@@ -44,8 +44,7 @@ function paint(choice: ThemeChoice, palette: Palette): void {
   const root = document.documentElement;
   if (choice === 'system') root.removeAttribute('data-theme');
   else root.setAttribute('data-theme', choice);
-  if (palette === 'lekka') root.removeAttribute('data-palette');
-  else root.setAttribute('data-palette', palette);
+  root.setAttribute('data-palette', palette);
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
     const media = meta.getAttribute('media') ?? '';
     const own = media.includes('dark') ? 'dark' : 'light';
@@ -65,8 +64,7 @@ export function applyTheme(choice: ThemeChoice, palette: Palette, settled?: Prom
   try {
     if (choice === 'system') localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, choice);
-    if (palette === 'lekka') localStorage.removeItem(PALETTE_KEY);
-    else localStorage.setItem(PALETTE_KEY, palette);
+    localStorage.setItem(PALETTE_KEY, palette);
   } catch {
     // Storage may be unavailable; the database copy is the real one.
   }
@@ -77,7 +75,7 @@ export function applyCachedTheme(): void {
   try {
     const v = localStorage.getItem(KEY);
     const p = localStorage.getItem(PALETTE_KEY);
-    paint(v === 'light' || v === 'dark' ? v : 'system', PALETTES.find((x) => x === p) ?? 'lekka');
+    paint(v === 'light' || v === 'dark' ? v : 'system', PALETTES.find((x) => x === p) ?? DEFAULT_PALETTE);
   } catch {
     // Ignore: falls back to the system theme until settings load.
   }

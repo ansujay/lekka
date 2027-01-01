@@ -2,7 +2,7 @@
 // small page with the theme's expense and income tiles, in the current light or
 // dark mode. Its colours come from themes.css, scoped by data-palette.
 import { useEffect, useRef, type KeyboardEvent } from 'react';
-import type { Palette, Settings } from '../../core/types';
+import { DEFAULT_PALETTE, type Palette, type Settings } from '../../core/types';
 import type { App } from '../../state/app';
 import { useApp, useAppState } from '../../state/react';
 import { applyTheme } from '../../state/theme';
@@ -22,10 +22,10 @@ const NAMES: Record<Palette, string> = {
 };
 
 /**
- * The themes on offer, in the owner's order (decisions #34). The others still
+ * The themes on offer, in the owner's order (decisions #34, #36). The others still
  * work, so a device or a backup that has one keeps it until another is chosen.
  */
-const SHOWN: readonly Palette[] = ['lekka', 'nudget', 'graphite', 'ink', 'coffee'];
+const SHOWN: readonly Palette[] = ['graphite', 'nudget', 'ink', 'coffee'];
 
 /** A chosen theme nearer than this to the row's edge is brought to the middle (px). */
 const EDGE = 24;
@@ -40,7 +40,7 @@ export function crossfadeTheme(app: App, patch: Pick<Partial<Settings>, 'theme' 
   let fade: { readonly finished: Promise<unknown> } | undefined;
   const apply = (): void => {
     const s = { ...app.getState().settings, ...patch };
-    applyTheme(s.theme, s.palette ?? 'lekka', fade?.finished);
+    applyTheme(s.theme, s.palette ?? DEFAULT_PALETTE, fade?.finished);
     void app.updateSettings(patch);
   };
   const doc = document as Document & { startViewTransition?: (cb: () => void) => { readonly finished: Promise<unknown> } };
@@ -57,7 +57,7 @@ export function crossfadeTheme(app: App, patch: Pick<Partial<Settings>, 'theme' 
 
 export function ThemePicker() {
   const app = useApp();
-  const palette = useAppState((s) => s.settings.palette ?? 'lekka');
+  const palette = useAppState((s) => s.settings.palette ?? DEFAULT_PALETTE);
   const ref = useRef<HTMLDivElement>(null);
 
   // The chosen theme is fully in view, without scrolling the page itself.

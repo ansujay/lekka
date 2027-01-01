@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { DEFAULT_PALETTE } from './core/types';
 import { INITIAL_TAB, TABS, type TabId } from './state/tabs';
 import { useApp, useAppState, useNow } from './state/react';
 import { selectBackupStatus } from './state/selectors';
@@ -160,7 +161,7 @@ function Content() {
   const firstRun = useAppState((s) => s.firstRun);
   const failed = useAppState((s) => s.status === 'error');
   const theme = useAppState((s) => (s.status === 'loading' ? null : s.settings.theme));
-  const palette = useAppState((s) => s.settings.palette ?? 'lekka');
+  const palette = useAppState((s) => s.settings.palette ?? DEFAULT_PALETTE);
 
   useEffect(() => {
     if (theme) applyTheme(theme, palette);

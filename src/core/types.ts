@@ -31,6 +31,8 @@ export const FREQUENCIES: readonly Frequency[] = Object.freeze([
 /** The colour themes, in the order Settings shows them. */
 export const PALETTES = Object.freeze(['lekka', 'nudget', 'coffee', 'silk', 'monsoon', 'kgf', 'ink', 'graphite'] as const);
 export type Palette = (typeof PALETTES)[number];
+/** The theme of someone who never chose one (decisions #36). index.html has it too, for the first paint. */
+export const DEFAULT_PALETTE: Palette = 'graphite';
 
 export type Result<T, E> =
   | { readonly ok: true; readonly value: T }
@@ -89,7 +91,7 @@ export type HistoryView = 'all' | 'nonRecurring' | 'recurring';
 export interface Settings {
   readonly currencySymbol: string;
   readonly theme: 'system' | 'light' | 'dark';
-  /** The colour theme. Absent (data from before 1.1): Lekka. */
+  /** The colour theme. Absent (never chosen): DEFAULT_PALETTE. */
   readonly palette?: Palette;
   readonly submitOnTag: boolean;
   /** Save Location. Absent: off. */
