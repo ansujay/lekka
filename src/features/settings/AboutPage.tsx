@@ -17,7 +17,9 @@ export function AboutPage() {
   return (
     <div className="about" data-testid="about">
       <header className="about__head">
-        <img className="about__icon" src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="" width={72} height={72} />
+        {/* Red in light mode, graphite in dark (decisions #36): about.css shows one. */}
+        <img className="about__icon about__icon--light" src={`${import.meta.env.BASE_URL}icons/icon-red.svg`} alt="" width={72} height={72} />
+        <img className="about__icon about__icon--dark" src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="" width={72} height={72} />
         <p className="about__name">Lekka</p>
         <p className="about__lead">A quick, private way to keep track of what you spend and earn.</p>
       </header>
@@ -61,8 +63,8 @@ export function AboutPage() {
           No account, no ads and no tracking. What you enter is never sent anywhere, and Lekka works offline.
         </Item>
         <Item title="Where You Were">
-          Turn on Save Location in Settings to remember where you added each entry. It stays on this device and in your
-          backups. Only when you tap Location on an entry does that one place open in Google Maps.
+          Turn on Save Location in Settings to remember where you were when you add an entry for today. It stays on this
+          device and in your backups. Only when you tap Location on an entry does that one place open in Google Maps.
         </Item>
         <Item title="Back Up Now and Then">
           Losing your phone or removing the app loses your data too. In Settings, open Manage Data and tap Back Up

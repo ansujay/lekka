@@ -91,15 +91,15 @@ test('both themes render, and the chosen theme persists', async ({ page }) => {
   const bg = (): Promise<string> => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
   await page.emulateMedia({ colorScheme: 'light' });
-  expect(await bg()).toBe('rgb(242, 242, 246)');
+  expect(await bg()).toBe('rgb(255, 255, 255)');
   await page.emulateMedia({ colorScheme: 'dark' });
-  expect(await bg()).toBe('rgb(10, 10, 12)');
+  expect(await bg()).toBe('rgb(29, 30, 32)');
 
   // Manual override beats the system scheme.
   await nav(page).getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('radio', { name: 'Light' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  expect(await bg()).toBe('rgb(242, 242, 246)');
+  expect(await bg()).toBe('rgb(255, 255, 255)');
   // Stored in settings: a reload keeps it.
   await expect.poll(() => storedSettings(page)).toMatchObject({ theme: 'light' });
   await page.reload();
@@ -108,7 +108,7 @@ test('both themes render, and the chosen theme persists', async ({ page }) => {
   await expect(page.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('radio', { name: 'System' }).click();
   await expect(page.locator('html')).not.toHaveAttribute('data-theme');
-  expect(await bg()).toBe('rgb(10, 10, 12)');
+  expect(await bg()).toBe('rgb(29, 30, 32)');
 });
 
 test('a colour theme applies everywhere, in light and dark, and persists', async ({ page }) => {
@@ -125,30 +125,30 @@ test('a colour theme applies everywhere, in light and dark, and persists', async
   await nav(page).getByRole('button', { name: 'Settings' }).click();
   const themes = page.getByRole('radiogroup', { name: 'Theme' });
   await expect(themes.getByRole('radio')).toHaveText([
-    /Lekka/, /Nudget/, /Graphite/, /Ink/, /Filter Coffee/,
+    /Graphite/, /Nudget/, /Ink/, /Filter Coffee/,
   ]);
-  await expect(themes.getByRole('radio', { name: 'Lekka' })).toHaveAttribute('aria-checked', 'true');
+  await expect(themes.getByRole('radio', { name: 'Graphite' })).toHaveAttribute('aria-checked', 'true');
+  await expect(html).toHaveAttribute('data-palette', 'graphite');
 
   await themes.getByRole('radio', { name: 'Nudget' }).click();
   await expect(html).toHaveAttribute('data-palette', 'nudget');
   expect(await bg()).toBe('rgb(255, 255, 255)');
   expect([await chrome('light'), await chrome('dark')]).toEqual(['#ffffff', '#000000']);
   // The previews keep their own colours whatever the current theme.
-  await expect(swatch('Lekka')).toHaveCSS('background-color', 'rgb(229, 229, 249)');
   await expect(swatch('Nudget')).toHaveCSS('background-color', 'rgb(0, 242, 182)');
   await expect(swatch('Graphite')).toHaveCSS('background-color', 'rgb(210, 65, 69)');
 
   // It follows the system's scheme, and the manual one.
   await page.emulateMedia({ colorScheme: 'dark' });
   expect(await bg()).toBe('rgb(0, 0, 0)');
-  await expect(swatch('Lekka')).toHaveCSS('background-color', 'rgb(57, 57, 80)');
+  await expect(swatch('Graphite')).toHaveCSS('background-color', 'rgb(79, 166, 228)');
   await page.getByRole('radio', { name: 'Light' }).click();
   expect(await bg()).toBe('rgb(255, 255, 255)');
-  await expect(swatch('Lekka')).toHaveCSS('background-color', 'rgb(229, 229, 249)');
+  await expect(swatch('Graphite')).toHaveCSS('background-color', 'rgb(210, 65, 69)');
 
   // Arrow keys move and select.
   await themes.getByRole('radio', { name: 'Nudget' }).focus();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
   await expect(themes.getByRole('radio', { name: 'Graphite' })).toBeFocused();
   await expect(html).toHaveAttribute('data-palette', 'graphite');
   await themes.getByRole('radio', { name: 'Nudget' }).click();
@@ -171,10 +171,50 @@ test('a colour theme applies everywhere, in light and dark, and persists', async
   await expect(tile).toHaveCSS('background-color', 'rgb(0, 204, 255)');
 
   await nav(page).getByRole('button', { name: 'Settings' }).click();
-  await themes.getByRole('radio', { name: 'Lekka' }).click();
-  await expect(html).not.toHaveAttribute('data-palette');
-  expect(await bg()).toBe('rgb(242, 242, 246)');
+  await themes.getByRole('radio', { name: 'Graphite' }).click();
+  await expect(html).toHaveAttribute('data-palette', 'graphite');
+  expect(await bg()).toBe('rgb(255, 255, 255)');
   expect(errors).toEqual([]);
+});
+
+test('a hidden theme that was chosen before is kept until another is chosen', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.goto('/lekka/');
+  await startFresh(page);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('lekka-db');
+        open.onerror = () => reject(open.error ?? new Error('open failed'));
+        open.onsuccess = () => {
+          const tx = open.result.transaction('settings', 'readwrite');
+          const store = tx.objectStore('settings');
+          const cursor = store.openCursor();
+          cursor.onsuccess = () => {
+            const c = cursor.result;
+            if (!c) return;
+            const v = c.value as Record<string, unknown>;
+            if ('submitOnTag' in v) c.update({ ...v, palette: 'lekka' });
+            c.continue();
+          };
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error ?? new Error('write failed'));
+        };
+      }),
+  );
+  await page.reload();
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-palette', 'lekka');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(242, 242, 246)');
+  await nav(page).getByRole('button', { name: 'Settings' }).click();
+  const themes = page.getByRole('radiogroup', { name: 'Theme' });
+  await expect(themes.locator('[aria-checked="true"]')).toHaveCount(0);
+  await themes.getByRole('radio', { name: 'Graphite' }).click();
+  await expect(html).toHaveAttribute('data-palette', 'graphite');
+  await expect.poll(() => storedSettings(page)).toMatchObject({ palette: 'graphite' });
 });
 
 test('works offline after the first load', async ({ page, context }) => {

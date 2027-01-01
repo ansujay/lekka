@@ -67,3 +67,23 @@
     display: none;
   }
 }
+
+/* The icon follows light and dark as the colours do (tokens.css). */
+.about__icon--dark,
+:root[data-theme="dark"] .about__icon--light {
+  display: none;
+}
+
+:root[data-theme="dark"] .about__icon--dark {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .about__icon--light {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .about__icon--dark {
+    display: block;
+  }
+}

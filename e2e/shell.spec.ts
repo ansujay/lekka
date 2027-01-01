@@ -7,18 +7,18 @@ const themeColors = (page: Page): Promise<string[]> =>
 test('theme-color meta follows a manual theme, system restores it, and boot applies the cache', async ({ page }) => {
   await page.goto('/lekka/');
   await startFresh(page);
-  expect(await themeColors(page)).toEqual(['#f2f2f6', '#0a0a0c']);
+  expect(await themeColors(page)).toEqual(['#ffffff', '#1d1e20']);
   await openSettings(page);
   await page.getByRole('radio', { name: 'Dark' }).click();
-  await expect.poll(() => themeColors(page)).toEqual(['#0a0a0c', '#0a0a0c']);
+  await expect.poll(() => themeColors(page)).toEqual(['#1d1e20', '#1d1e20']);
   await page.reload();
   // The cached theme is applied before React renders.
-  await expect.poll(() => themeColors(page)).toEqual(['#0a0a0c', '#0a0a0c']);
+  await expect.poll(() => themeColors(page)).toEqual(['#1d1e20', '#1d1e20']);
   await openSettings(page);
   await page.getByRole('radio', { name: 'Light' }).click();
-  await expect.poll(() => themeColors(page)).toEqual(['#f2f2f6', '#f2f2f6']);
+  await expect.poll(() => themeColors(page)).toEqual(['#ffffff', '#ffffff']);
   await page.getByRole('radio', { name: 'System' }).click();
-  await expect.poll(() => themeColors(page)).toEqual(['#f2f2f6', '#0a0a0c']);
+  await expect.poll(() => themeColors(page)).toEqual(['#ffffff', '#1d1e20']);
 });
 
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {
@@ -42,10 +42,10 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     });
     const strips = () => page.evaluate(() => (window as unknown as { __strips: string[] }).__strips);
 
-    await page.getByRole('radio', { name: 'Graphite' }).click();
+    await page.getByRole('radio', { name: 'Nudget' }).click();
     await expect.poll(strips).toEqual(['fixed rgb(255, 255, 255) 0 16 true']);
     await page.getByRole('radio', { name: 'Dark' }).click();
-    await expect.poll(strips).toEqual(['fixed rgb(255, 255, 255) 0 16 true', 'fixed rgb(29, 30, 32) 0 16 true']);
+    await expect.poll(strips).toEqual(['fixed rgb(255, 255, 255) 0 16 true', 'fixed rgb(0, 0, 0) 0 16 true']);
     // The system's scheme counts only when the theme follows it.
     await page.emulateMedia({ colorScheme: 'dark', reducedMotion });
     await page.getByRole('radio', { name: 'System' }).click();

@@ -7,8 +7,8 @@
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
-// --bg in src/ui/tokens.css (light, dark).
-const BG = { light: [0xf2, 0xf2, 0xf6], dark: [0x0a, 0x0a, 0x0c] };
+// --bg of the default theme, Graphite, in src/ui/themes.css (light, dark).
+const BG = { light: [0xff, 0xff, 0xff], dark: [0x1d, 0x1e, 0x20] };
 
 // CSS portrait width × height and pixel ratio of current iPhones.
 const DEVICES = [

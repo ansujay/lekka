@@ -312,11 +312,27 @@ test.describe('pushed pages', () => {
     await page.getByRole('button', { name: 'About Lekka', exact: true }).click();
     const sub = page.getByRole('region', { name: 'About Lekka' });
     await expect(sub.getByRole('heading', { level: 1, name: 'About Lekka' })).toBeFocused();
+    // The icon is red in light mode, graphite in dark.
+    const icon = sub.locator('.about__icon:visible');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(icon).toHaveAttribute('src', /icon-red\.svg$/);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(icon).toHaveAttribute('src', /icon\.svg$/);
+    // A manual choice beats the system's scheme.
+    const choose = (theme: string) => page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+    await choose('light');
+    await expect(icon).toHaveAttribute('src', /icon-red\.svg$/);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await choose('dark');
+    await expect(icon).toHaveAttribute('src', /icon\.svg$/);
     for (const name of ['Getting Started', 'How the Numbers Work', 'Your Data']) {
       await expect(sub.getByRole('heading', { level: 2, name })).toBeVisible();
     }
-    // The icon really loaded.
-    expect(await sub.locator('img').evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBeGreaterThan(0);
+    // Both icons really load.
+    const widths = await sub
+      .locator('img')
+      .evaluateAll((all) => Promise.all((all as HTMLImageElement[]).map((i) => i.decode().then(() => i.naturalWidth))));
+    expect(widths.map((w) => w > 0)).toEqual([true, true]);
     const install = sub.getByRole('heading', { name: 'Add It to Your Home Screen' });
     await expect(install).toBeVisible();
     await asInstalled(page);
