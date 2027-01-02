@@ -328,6 +328,10 @@ test.describe('pushed pages', () => {
     for (const name of ['Getting Started', 'How the Numbers Work', 'Your Data']) {
       await expect(sub.getByRole('heading', { level: 2, name })).toBeVisible();
     }
+    // The shortcut's address can be selected, to copy it.
+    const address = sub.getByText('webapp://ansujay.github.io/lekka/', { exact: true });
+    await expect(address).toBeVisible();
+    expect(await address.evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-user-select'))).toBe('text');
     // Both icons really load.
     const widths = await sub
       .locator('img')

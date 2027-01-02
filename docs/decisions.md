@@ -263,3 +263,7 @@ They are settled: do not change them without asking the owner.
     added with. The owner also likes a red one: About shows it in light mode
     (`icon-red.svg`), and `node scripts/make-icons.mjs red` would make it the
     app's icon.
+37. **Control Centre shortcut, in About and the README** (2027-01-02, version
+    1.2.3). `webapp://ansujay.github.io/lekka/` in a shortcut opens the Home
+    Screen app with its data; the owner uses it daily. Apple does not document
+    the scheme, so both places say it may stop working and what to do then.

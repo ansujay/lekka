@@ -39,6 +39,13 @@ export function AboutPage() {
           Edit Tags is at the end of the tag list. Put the ones you use most at the top, so they’re always in reach.
         </Item>
         <Item title="Fix a Mistake">Tap anything in History to change or delete it.</Item>
+        {/* webapp:// is undocumented (decisions #37). The address is the live site's, wherever this runs. */}
+        <Item title="Open It from Control Centre">
+          On iPhone, add Lekka to your Home Screen first. In the Shortcuts app, make a shortcut with Open URLs and the
+          address <span className="about__address">webapp://ansujay.github.io/lekka/</span>, then add it to Control
+          Centre. Apple doesn’t document this, so an iOS update could stop it working. If Lekka ever opens empty, don’t
+          add anything there. Open it from the Home Screen instead.
+        </Item>
       </div>
 
       <h2 className="group-title">How the Numbers Work</h2>
