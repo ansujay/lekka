@@ -7,7 +7,7 @@ All data stays in the browser on each device; the hosted site is static files.
 
 ## Status
 
-Version 1.2.2. Every phase of the brief is built.
+Version 1.2.3. Every phase of the brief is built.
 
 - Transactions: keypad entry, tags, note, repeating items, budget header.
 - History: virtualised list, filters, grouping, edit and delete.
@@ -19,6 +19,15 @@ Version 1.2.2. Every phase of the brief is built.
 
 [BRIEF.md](BRIEF.md) is the full specification. Design and decisions are in
 `docs/`.
+
+## Open it from Control Centre (iPhone)
+
+With Lekka on the Home Screen, make a shortcut in the Shortcuts app with the
+Open URLs action and `webapp://ansujay.github.io/lekka/`, then add it to
+Control Centre. An `https://` link would open Safari's separate, empty copy.
+Apple does not document `webapp://`, so an iOS update could break it. If Lekka
+opens empty, add nothing there and open it from the Home Screen: the data is
+still in that copy.
 
 ## Privacy
 

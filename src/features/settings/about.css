@@ -54,6 +54,14 @@
   color: var(--label-2);
 }
 
+/* Touch and hold to copy it. */
+.about__address {
+  color: var(--label-1);
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 /* The three dots are thin at the text's own size. */
 .about__text .glyph-inline {
   width: 1.2em;
